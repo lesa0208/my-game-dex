@@ -3,7 +3,7 @@ import "server-only";
 import { createSupabaseServerClient } from "@/features/auth/server";
 
 import { claimErrorMessage } from "./details";
-import type { CopyIdentity } from "./types";
+import type { CopyIdentity, ExpectedCopy } from "./types";
 import { UUID, UUID_V7 } from "./uuid";
 
 /**
@@ -85,14 +85,16 @@ function wellFormed(identity: CopyIdentity): boolean {
  * Changes a copy's identity: identify it as a release, leave it unidentified, or correct
  * its claim. The platform never changes. Recorded in the copy's private history.
  */
-export async function setMyCopyIdentity(itemId: string, identity: CopyIdentity): Promise<IdentityOutcome> {
-  if (!UUID.test(itemId) || !wellFormed(identity)) return failed(null);
+export async function setMyCopyIdentity(itemId: string, identity: CopyIdentity, expected: ExpectedCopy | null): Promise<IdentityOutcome> {
+  if (!UUID.test(itemId) || !wellFormed(identity) || !expected) return failed(null);
   const supabase = await createSupabaseServerClient();
   if (!supabase) return failed(null);
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, reason: "signed_out", message: "Sign in to change your collection." };
 
-  const { data, error } = await supabase.rpc("set_my_copy_identity", { p_item: itemId, p_identity: identity });
+  // 4B-1c: set_my_copy_claim corrects a claim or leaves a copy unidentified, within its game and
+  // platform, checking the copy is still what the owner reviewed (the database compares).
+  const { data, error } = await supabase.rpc("set_my_copy_claim", { p_item: itemId, p_claim: identity, p_expected_copy: expected });
   if (error) return failed(error.message);
   const result = data as { changed?: unknown; identity?: unknown; release_id?: unknown; record_status?: unknown } | null;
   return {

@@ -230,16 +230,35 @@ export function ReleaseCard({
       {/* The collector's actions: a copy of this release for their collection, or a wish for it. */}
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/[0.06] bg-black/15 px-4 py-3 sm:px-5" data-release-actions="">
         {action ? <div className="empty:hidden [&_button]:h-10 [&_button]:px-3 [&_button]:text-sm max-sm:[&_button]:h-11 [&_form]:items-stretch">{action}</div> : null}
-        <Link
-          href={addHref}
-          scroll={false}
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 text-sm font-medium text-primary-solid-foreground outline-none hover:bg-primary-solid/90 focus-visible:ring-3 focus-visible:ring-ring max-sm:h-11"
-          data-release-add=""
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          Add to collection
-          <span className="sr-only">, a copy of this release: {releaseName(release)}</span>
-        </Link>
+        {release.exactCopy ? (
+          <Link
+            href={addHref}
+            scroll={false}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 text-sm font-medium text-primary-solid-foreground outline-none hover:bg-primary-solid/90 focus-visible:ring-3 focus-visible:ring-ring max-sm:h-11"
+            data-release-add=""
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Add to collection
+            <span className="sr-only">, a copy of this release: {releaseName(release)}</span>
+          </Link>
+        ) : (
+          // 4B-1c: not confirmed by accepted evidence now, so never presented as one a copy can be.
+          <>
+            <p className="mr-auto text-xs text-muted-foreground" data-release-exact-copy="unavailable">
+              Not yet confirmed for exact-copy tracking
+            </p>
+            <Link
+              href={addHref}
+              scroll={false}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3.5 text-sm font-medium outline-none hover:bg-white/[0.05] focus-visible:ring-3 focus-visible:ring-ring max-sm:h-11"
+              data-release-add="unavailable"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Add your copy
+              <span className="sr-only">, without this release as its exact release: {releaseName(release)}</span>
+            </Link>
+          </>
+        )}
       </div>
     </article>
   );

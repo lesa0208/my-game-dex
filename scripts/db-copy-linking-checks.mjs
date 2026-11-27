@@ -17,6 +17,7 @@
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
+import { claimSql } from "./lib/identity-calls.mjs";
 import { dbContainer, guardDevStack, stackName } from "./lib/stack.mjs";
 
 if (stackName !== "scratch" && stackName !== "test") {
@@ -255,7 +256,8 @@ update public.games set status = 'excluded' where id = '${game}';`,
     const item = claim(game);
     const reviewed = link(item, us);
     const [a, b] = await race(
-      `${as(collector)}\nselect public.set_my_copy_identity('${item}', '{"game_id": "${game}", "platform_id": "${snes}", "region_code": "pal"}');`,
+      // 4B-1c: the correction is set_my_copy_claim, with the copy as it is.
+      `${as(collector)}\n${claimSql(psql, item, { game_id: game, platform_id: snes, region_code: "pal" })}`,
       reviewed,
     );
     check("the correction is made", a.code === 0, firstLine(a));

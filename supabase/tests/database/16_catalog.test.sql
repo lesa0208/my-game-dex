@@ -5,6 +5,98 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(162);
 
+-- 4B-1c test support (scratch fixtures only). Publication now needs accepted physical evidence
+-- for the release's revision (20261226100000): publish_with_evidence and approve_with_evidence
+-- first give the release clearly synthetic accepted evidence, recorded and accepted by two
+-- dedicated test identities that never publish, then call the real functions as the caller.
+-- The gate itself is unchanged (its own cases are in 67). legacy_identity and legacy_relink
+-- route the revoked set_my_copy_identity and relink_my_copy to link_my_copy_to_release,
+-- move_my_copy (confirming another game) and set_my_copy_claim, with the copy's current
+-- identity as the expected one, and answer in the old shape.
+create function pg_temp.qualify_release(p_release uuid) returns void language plpgsql as $q4b$
+declare
+  v_role text := current_setting('role', true);
+  v_rec uuid := '00000000-0000-4000-8000-0000000e71d1';
+  v_acc uuid := '00000000-0000-4000-8000-0000000e71d2';
+begin
+  perform set_config('role', 'none', true);
+  if not exists (select 1 from auth.users where id = v_acc) then
+    insert into auth.users (id, aud, role, email, email_confirmed_at, instance_id)
+    values (v_rec, 'authenticated', 'authenticated', 'synthetic-evidence-recorder@example.test', now(), '00000000-0000-0000-0000-000000000000'),
+           (v_acc, 'authenticated', 'authenticated', 'synthetic-evidence-acceptor@example.test', now(), '00000000-0000-0000-0000-000000000000');
+  end if;
+  insert into private.release_physical_evidence (release_id, recorded_revision, kind, note, recorded_by, status, attested_revision, accepted_by, accepted_at, decided_by, decided_at)
+  select r.id, r.revision, 'item_photos', 'Synthetic test evidence, scratch only, never real evidence', v_rec, 'accepted', r.revision, v_acc, now(), v_acc, now()
+  from public.releases r
+  where r.id = p_release
+    and not exists (select 1 from private.release_physical_evidence e where e.release_id = r.id and e.status = 'accepted' and e.attested_revision = r.revision);
+  perform set_config('role', coalesce(nullif(v_role, ''), 'none'), true);
+end $q4b$;
+create function pg_temp.publish_with_evidence(p_release uuid, p_reason text, p_revision bigint) returns boolean language plpgsql as $q4b$
+begin
+  perform pg_temp.qualify_release(p_release);
+  return public.publish_release(p_release, p_reason, p_revision);
+end $q4b$;
+create function pg_temp.approve_with_evidence(p_request uuid, p_version integer, p_release_revision bigint, p_game_revision bigint, p_reason text, p_note text default null)
+returns jsonb language plpgsql as $q4b$
+declare v_role text := current_setting('role', true); v_release uuid;
+begin
+  perform set_config('role', 'none', true);
+  select s.release_id into v_release from public.catalog_change_requests s where s.id = p_request;
+  perform set_config('role', coalesce(nullif(v_role, ''), 'none'), true);
+  if v_release is not null then
+    perform pg_temp.qualify_release(v_release);
+  end if;
+  return public.approve_submission(p_request, p_version, p_release_revision, p_game_revision, p_reason, p_note);
+end $q4b$;
+create function pg_temp.legacy_identity(p_item uuid, p_identity jsonb) returns jsonb language plpgsql as $q4b$
+declare
+  v_item public.collection_items;
+  v_expected jsonb;
+  v_target uuid;
+  v_game uuid;
+  v_revision bigint;
+  v_result jsonb;
+begin
+  select * into v_item from public.collection_items c where c.id = p_item;
+  v_expected := case when v_item.id is null then '{}'::jsonb
+                     when v_item.release_id is not null then jsonb_build_object('release_id', v_item.release_id)
+                     else jsonb_build_object('game_id', v_item.claimed_game_id, 'platform_id', v_item.claimed_platform_id, 'region_code', v_item.claimed_region_code,
+                                             'edition_kind', v_item.claimed_edition_kind, 'edition_name', v_item.claimed_edition_name) end;
+  if p_identity ? 'release_id' and jsonb_typeof(p_identity) = 'object' and (select count(*) from jsonb_object_keys(p_identity)) = 1 then
+    begin
+      v_target := (p_identity ->> 'release_id')::uuid;
+    exception when others then
+      raise exception 'invalid identity' using errcode = '22023';
+    end;
+    select r.game_id, r.revision into v_game, v_revision from public.releases r where r.id = v_target;
+    if v_item.id is not null and v_item.release_id is null and v_game = v_item.claimed_game_id then
+      v_result := public.link_my_copy_to_release(p_item, v_target, coalesce(v_revision, 0), v_expected);
+    else
+      v_result := public.move_my_copy(p_item, v_target, v_expected, coalesce(v_revision, 0), true);
+    end if;
+  elsif p_identity ? 'release_id' then
+    raise exception 'invalid identity' using errcode = '22023';
+  else
+    v_result := public.set_my_copy_claim(p_item, p_identity, v_expected);
+  end if;
+  select * into v_item from public.collection_items c where c.id = p_item;
+  return jsonb_build_object('changed', (v_result ->> 'changed')::boolean, 'identity', case when v_item.release_id is null then 'claim' else 'release' end,
+    'release_id', v_item.release_id, 'record_status', v_item.record_status);
+end $q4b$;
+create function pg_temp.legacy_relink(p_item uuid, p_release uuid) returns jsonb language plpgsql as $q4b$
+declare v jsonb;
+begin
+  if p_release is null then
+    raise exception 'release unavailable' using errcode = 'P0001';
+  end if;
+  v := pg_temp.legacy_identity(p_item, jsonb_build_object('release_id', p_release));
+  return jsonb_build_object('moved', (v ->> 'changed')::boolean, 'release_id', p_release, 'record_status', v ->> 'record_status');
+end $q4b$;
+grant execute on function pg_temp.qualify_release(uuid), pg_temp.publish_with_evidence(uuid, text, bigint),
+  pg_temp.approve_with_evidence(uuid, integer, bigint, bigint, text, text), pg_temp.legacy_identity(uuid, jsonb), pg_temp.legacy_relink(uuid, uuid)
+  to authenticated, anon;
+
 -- M11b-1b: this file predates the packaging and cartridge-shell publication rules, which
 -- 45_release_identity.test.sql covers. Within this rolled-back transaction only: a release
 -- it creates without a packaging type gets 'cardboard-box', and the legacy rom-cartridge
@@ -60,7 +152,7 @@ end $t$;
 -- What a client does: read the record's revision, then act on it.
 create function pg_temp.verify_game(p uuid, r text) returns boolean language sql as $$ select public.verify_game(p, r, (select revision from public.games where id = p)) $$;
 create function pg_temp.verify_release(p uuid, r text) returns boolean language sql as $$ select public.verify_release(p, r, (select revision from public.releases where id = p)) $$;
-create function pg_temp.publish_release(p uuid, r text) returns boolean language sql as $$ select public.publish_release(p, r, (select revision from public.releases where id = p)) $$;
+create function pg_temp.publish_release(p uuid, r text) returns boolean language sql as $$ select pg_temp.publish_with_evidence(p, r, (select revision from public.releases where id = p)) $$;
 grant execute on function pg_temp.verify_game(uuid, text), pg_temp.verify_release(uuid, text), pg_temp.publish_release(uuid, text) to authenticated, anon;
 
 create temp table ids (name text primary key, id uuid not null);
@@ -395,14 +487,14 @@ select is((select (metadata ->> 'revision')::bigint from private.audit_events wh
   'the audit row records the revision verified');
 -- A change after verification ends it (M10c, D-7), and publishing needs a new review.
 update public.releases set local_title = 'Super Metroid JP' where id = pg_temp.id('r7');
-select is(pg_temp.as_user('e9', format($$select public.publish_release(%L, 'Publish', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'error: record changed',
+select is(pg_temp.as_user('e9', format($$select pg_temp.publish_with_evidence(%L, 'Publish', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'error: record changed',
   'publishing a release that changed since it was reviewed is refused');
 select is((select status::text from public.releases where id = pg_temp.id('r7')), 'under_review', 'and publishes nothing');
 update seen set revision = (select revision from public.releases where id = pg_temp.id('r7')) where name = 'r7';
-select is(pg_temp.as_user('e9', format($$select public.publish_release(%L, 'Publish', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'error: release not verified',
+select is(pg_temp.as_user('e9', format($$select pg_temp.publish_with_evidence(%L, 'Publish', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'error: release not verified',
   'the change ended its verification, so the current revision isn''t verified');
 select is(pg_temp.as_user('e9', format($$select public.verify_release(%L, 'Checked again', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'true', 'it''s verified again as it is');
-select is(pg_temp.as_user('e9', format($$select public.publish_release(%L, 'Publish', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'true', 'publishing the current revision works');
+select is(pg_temp.as_user('e9', format($$select pg_temp.publish_with_evidence(%L, 'Publish', %s)::text$$, pg_temp.id('r7'), (select revision from seen where name = 'r7'))), 'true', 'publishing the current revision works');
 select lives_ok('set constraints all immediate', 'and the publication rules hold at commit');
 set constraints all deferred;
 update public.releases set revision = 1 where id = pg_temp.id('r7');

@@ -35,6 +35,7 @@ import {
 } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { footprint } from "./lib/footprint.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 
 const plain = (html) => decode(html.replace(/<[^>]+>/g, ""));
 const users = [];
@@ -137,6 +138,9 @@ try {
   const repeat = await editor.browser.submit(`/admin/catalog/${first}`, correction, { ...fields, product_code: productCode, edition_name: "Deluxe", reason: "Again" });
   check("a correction from a page read before the last one is refused", repeat.response.status !== 303
     && psql(`select edition_name from public.releases where id = '${releaseOf(first)}';`) === "Standard");
+  // 4B-1c: approval publishes the release, which needs accepted evidence (synthetic here, until the
+  // editorial evidence interface exists).
+  psql(syntheticEvidenceSql(`r.id = '${releaseOf(first)}'`));
   const approved = await decide(editor, first, "approve", { reason: "Matches the box", note: "Thanks for the photos." });
   check("approving lands on the review page", location(approved.response) === `/admin/catalog/${first}?notice=approved` && status(first) === "approved");
   check("the release is published", psql(`select status from public.releases where id = '${releaseOf(first)}';`) === "published");
@@ -148,8 +152,10 @@ try {
 
   section("Correcting the listed pieces");
   const pieced = await submitRelease(owner, { piece_label_0: "Instruction manual", piece_kind_0: "insert" });
-  const piecedPage = await owner.browser.get(`/submissions/${pieced}`);
-  await owner.browser.submit(`/submissions/${pieced}`, formWith(piecedPage.html, "release_id"), { component_0: "included" });
+  // 4B-1c (decision B): the submission page no longer adds a copy onto the pending release. A copy made on
+  // one before, with its piece record, is kept: this section reads such a record, inserted as it exists.
+  psql(`with c as (insert into public.collection_items (id, owner_id, release_id) values (private.uuid_v7(), '${owner.id}', '${releaseOf(pieced)}') returning id)
+    insert into public.collection_item_components (item_id, owner_id, kind, label) select c.id, '${owner.id}', 'insert', 'Instruction manual' from c;`);
   const recorded = () => count(`select count(*) from public.collection_item_components c join public.collection_items i on i.id = c.item_id
     where i.owner_id = '${owner.id}' and i.release_id = '${releaseOf(pieced)}' and c.label = 'Instruction manual';`);
   check("the submitter's copy records the listed manual", recorded() === 1);
@@ -237,6 +243,7 @@ commit;`);
   psql("delete from private.handle_holds where kind = 'released' and handle like 'rw\\_%';");
   const all = [...new Set([...deleted, ...users])].map((id) => `'${id}'`).join(",");
   if (all) psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${all}) or target_profile_id in (${all}); commit;`);
+  psql(syntheticEvidenceCleanupSql);
   removeFixture();
   check("no submissions, copies, notifications or catalog data are left behind",
     footprint(psql, LEFTOVER_TABLES) === startingFootprint);

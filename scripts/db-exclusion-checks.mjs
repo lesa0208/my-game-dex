@@ -13,6 +13,8 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { claimsFor, elevate } from "./lib/mfa-session.mjs";
+import { relinkSql } from "./lib/identity-calls.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
 
 const projectId = /project_id\s*=\s*"([^"]+)"/.exec(readFileSync(stackConfigPath, "utf8"))[1];
@@ -197,6 +199,8 @@ function makeRelease(game, region = "ntsc-uc") {
   codes += 1;
   const code = `EXX-${codes}-${randomBytes(2).toString("hex")}`;
   sqlAs(maker.id, `select public.create_release('${game}', '${snes()}', 'snes-game-pak-na', '${region}', '{"edition_name": "${code}", "edition_kind": "standard", "media_count": 1, "product_code": "${code}", "packaging_code": "cardboard-box"}', 'Exclusion checks');`);
+  // 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here).
+  psql(syntheticEvidenceSql(`r.product_code = '${code}'`));
   return sqlAs(editor.id, `select public.verify_release(r.id, 'Exclusion checks', r.revision) from public.releases r where r.product_code = '${code}';
     select public.publish_release(r.id, 'Exclusion checks', r.revision) from public.releases r where r.product_code = '${code}';
     select id from public.releases where product_code = '${code}';`);
@@ -205,6 +209,15 @@ function submit(user, game, region) {
   codes += 1;
   return JSON.parse(sqlAs(user.id, `select public.submit_release('${game}', 'snes', 'snes-game-pak-na', '${region}', '{"product_code": "EXX-S${codes}"}', '[]', null, true)::text;`));
 }
+// 4B-1c (A, B): no copy is added onto a pending submission any more (the submitter's copy is
+// added unidentified). Copies made on them before are kept: these races use such records,
+// inserted as they exist, with the same note.
+const legacyCopy = (user, release) => {
+  const id = uuidv7();
+  psql(`insert into public.collection_items (id, owner_id, release_id) values ('${id}', '${user.id}', '${release}');
+    insert into public.collection_item_private (item_id, owner_id, notes) values ('${id}', '${user.id}', 'Kept');`);
+  return id;
+};
 const addCopy = (user, release) => {
   const id = uuidv7();
   sqlAs(user.id, `select public.add_collection_item('${id}', '${release}', '{"notes": "Kept"}');`);
@@ -220,6 +233,7 @@ const exclusionVersion = (id) => psql(`select version from private.catalog_exclu
 const requestOf = (release) => psql(`select id || ' ' || version from public.catalog_change_requests where release_id = '${release}' order by id desc limit 1;`).split(" ");
 
 async function cleanup() {
+  psql(syntheticEvidenceCleanupSql);
   const ids = [...everyUser].map((id) => `'${id}'`).join(",") || "null";
   // Not in replica mode: foreign-key cascades must run, so copies take their private
   // details and piece records with them, and games their pairings.
@@ -344,7 +358,7 @@ try {
     const submitter = await createUser();
     const w = await createUser("catalog_editor");
     const s = submit(submitter, g, "pal");
-    addCopy(submitter, s.release_id);
+    legacyCopy(submitter, s.release_id);
     let [req, ver] = requestOf(s.release_id);
     ver = sqlAs(w.id, `select public.start_submission_review('${req}', ${ver}, 'Checking');`);
     sqlAs(w.id, `select public.request_submission_changes('${req}', ${ver}, 'Add a photo', 'Needs evidence');`);
@@ -460,8 +474,8 @@ try {
     makeRelease(g);
     const m = await createUser("catalog_editor");
     const s = submit(m, g, "pal");
-    addCopy(m, s.release_id);
-    const keep = addCopy(m, s.release_id);
+    legacyCopy(m, s.release_id);
+    const keep = legacyCopy(m, s.release_id);
     psql(`update public.games set verified_by = '${m.id}' where id = '${g}';`);
     await a.run("begin;");
     const first = await a.asUser(editor.id, excludeSql(s.release_id, token(s.release_id)));
@@ -476,7 +490,7 @@ try {
 
     const m2 = await createUser("catalog_editor");
     const s2 = submit(m2, g, "ntsc-j");
-    addCopy(m2, s2.release_id);
+    legacyCopy(m2, s2.release_id);
     psql(`update public.games set verified_by = '${m2.id}' where id = '${g}';`);
     const tok = token(s2.release_id);
     await b.run(`begin; delete from auth.users where id = '${m2.id}';`);
@@ -626,7 +640,7 @@ try {
     const keep = addCopy(owner, r);
     const tok = token(r);
     await b.run("begin;");
-    const moving = await b.asUser(owner.id, `select public.relink_my_copy('${away}', '${target}');`);
+    const moving = await b.asUser(owner.id, relinkSql(psql, away, target));
     check("an owner is relinking a copy away", !moving.err, moving.err);
     await a.run("begin;");
     const waiting = a.asUser(editor.id, excludeSql(r, tok));
@@ -650,7 +664,7 @@ try {
     check("and is refused once it's excluded", errorOf(refused) === "release unavailable", refused.err);
 
     await b.run("begin;");
-    const recovering = await b.asUser(owner.id, `select public.relink_my_copy('${keep}', '${makeRelease(g, "pal")}');`);
+    const recovering = await b.asUser(owner.id, relinkSql(psql, keep, makeRelease(g, "pal")));
     check("an owner is relinking a preserved copy away", !recovering.err, recovering.err);
     await a.run("begin;");
     const restoring = a.asUser(admin.id, `select public.restore_exclusion('${x}', ${exclusionVersion(x)}, 'Restore check');`);

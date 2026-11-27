@@ -14,6 +14,8 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { claimsFor, elevate } from "./lib/mfa-session.mjs";
+import { relinkRpc, relinkSql } from "./lib/identity-calls.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
 
 const projectId = /project_id\s*=\s*"([^"]+)"/.exec(readFileSync(stackConfigPath, "utf8"))[1];
@@ -198,6 +200,8 @@ function makeRelease(game, region = "ntsc-uc") {
   codes += 1;
   const code = `MXX-${codes}-${randomBytes(2).toString("hex")}`;
   sqlAs(maker.id, `select public.create_release('${game}', '${snes()}', 'snes-game-pak-na', '${region}', '{"edition_name": "${code}", "edition_kind": "standard", "media_count": 1, "product_code": "${code}", "packaging_code": "cardboard-box"}', 'Merge checks');`);
+  // 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here).
+  psql(syntheticEvidenceSql(`r.product_code = '${code}'`));
   return sqlAs(editor.id, `select public.verify_release(r.id, 'Merge checks', r.revision) from public.releases r where r.product_code = '${code}';
     select public.publish_release(r.id, 'Merge checks', r.revision) from public.releases r where r.product_code = '${code}';
     select id from public.releases where product_code = '${code}';`);
@@ -206,6 +210,15 @@ function submit(user, game, region) {
   codes += 1;
   return JSON.parse(sqlAs(user.id, `select public.submit_release('${game}', 'snes', 'snes-game-pak-na', '${region}', '{"product_code": "MXX-S${codes}"}', '[]', null, true)::text;`));
 }
+// 4B-1c (A, B): no copy is added onto a pending submission any more (the submitter's copy is
+// added unidentified). Copies made on them before are kept: these races use such records,
+// inserted as they exist, with the same note.
+const legacyCopy = (user, release) => {
+  const id = uuidv7();
+  psql(`insert into public.collection_items (id, owner_id, release_id) values ('${id}', '${user.id}', '${release}');
+    insert into public.collection_item_private (item_id, owner_id, notes) values ('${id}', '${user.id}', 'Kept');`);
+  return id;
+};
 const addCopy = (user, release) => {
   const id = uuidv7();
   sqlAs(user.id, `select public.add_collection_item('${id}', '${release}', '{"notes": "Kept"}');`);
@@ -229,6 +242,7 @@ const startReview = (release) => {
 const merges = (release) => psql(`select count(*) from private.catalog_merges where source_release_id = '${release}';`);
 
 async function cleanup() {
+  psql(syntheticEvidenceCleanupSql);
   const ids = [...everyUser].map((id) => `'${id}'`).join(",") || "null";
   // Merge records are permanent by design; this test data is removed with the
   // triggers off, then everything else with them on, so cascades run.
@@ -307,7 +321,7 @@ try {
     check("which leaves the copy's updated_at as its owner last left it", touched() === touchedBefore);
     // The owner's own move is their edit: it still moves updated_at on.
     const other = makeRelease(g, "pal");
-    const relinked = await rpc(owner.headers, "relink_my_copy", { p_item: item, p_release: other });
+    const relinked = await rpc(owner.headers, ...relinkRpc(psql, item, other));
     check("an owner's own relink afterwards still moves its updated_at on", relinked.status === 200 && copyOn(item) === other
       && psql(`select updated_at > '${touchedBefore}'::timestamptz from public.collection_items where id = '${item}';`) === "t", relinked.text);
     const resolved = await rpc(anon, "resolve_merged_release", { p_release: s });
@@ -364,7 +378,7 @@ try {
     const t = makeRelease(g, "ntsc-uc");
     const submitter = await createUser();
     const sub = submit(submitter, g, "ntsc-uc");
-    const subCopy = addCopy(submitter, sub.release_id);
+    const subCopy = legacyCopy(submitter, sub.release_id);
     const [req] = startReview(sub.release_id);
     await begin(a);
     const first = await a.asUser(editor.id, mergeSql(sub.release_id, t));
@@ -381,7 +395,7 @@ try {
     const submitter2 = await createUser();
     const w = await createUser("catalog_editor");
     const sub2 = submit(submitter2, g, "ntsc-uc");
-    addCopy(submitter2, sub2.release_id);
+    legacyCopy(submitter2, sub2.release_id);
     let [req2, ver2] = requestOf(sub2.release_id);
     sqlAs(w.id, `select public.start_submission_review('${req2}', ${ver2}, 'Checking');`);
     // As if w had decided on it before: the request names its reviewer.
@@ -507,7 +521,7 @@ try {
     const staying = addCopy(owner, s);
     const p = preview(editor, s, t);
     await b.run("begin;");
-    const relinked = await b.asUser(owner.id, `select public.relink_my_copy('${moving}', '${other}');`);
+    const relinked = await b.asUser(owner.id, relinkSql(psql, moving, other));
     check("a relink holds its locks", !relinked.err, relinked.err);
     await begin(a);
     const waiting = a.asUser(admin.id, mergeSql(s, t, p));
@@ -523,7 +537,9 @@ try {
     const first = await a.asUser(admin.id, mergeSql(s2, t));
     check("the merge holds its locks", !first.err, first.err);
     await b.run("begin;");
-    const relinking = b.asUser(owner.id, `select public.relink_my_copy('${c2}', '${other}');`);
+    // 4B-1c: built now, with the copy as it is; once the merge has moved it, the move is refused
+    // as "copy changed" (L4), and the copy is never lost either way.
+    const relinking = b.asUser(owner.id, relinkSql(psql, c2, other));
     check("a relink of one of its copies waits for it", await waitingOnLock("mrg_b"));
     await a.run("commit;");
     const r2 = await relinking;

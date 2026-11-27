@@ -36,6 +36,8 @@ import {
   verifyBrowser,
 } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
+import { relinkRpc } from "./lib/identity-calls.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { claimsFor, decodeClaims } from "./lib/mfa-session.mjs";
 import { footprint } from "./lib/footprint.mjs";
 
@@ -109,6 +111,8 @@ try {
       '{"edition_name": "Standard", "edition_kind": "standard", "media_count": 1, "product_code": "MGA-DUP", "packaging_code": "cardboard-box"}', 'Merge checks');
     select set_config('request.jwt.claims', '${claimsFor(admin.id)}', true);
     select public.verify_release(r.id, 'Merge checks', r.revision) from public.releases r where r.product_code = 'MGA-DUP';
+    -- 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here).
+    reset role; ${syntheticEvidenceSql("r.product_code = 'MGA-DUP'")} set local role authenticated;
     select public.publish_release(r.id, 'Merge checks', r.revision) from public.releases r where r.product_code = 'MGA-DUP';
     reset role; update public.platform_media_formats f set accepts_new_publications = false from public.platforms p
       where p.id = f.platform_id and p.slug in ('nes', 'snes') and f.media_format_code = 'rom-cartridge';
@@ -196,7 +200,8 @@ try {
     }).then(async (r) => ({ status: r.status, message: (await r.json())?.message }));
   const addToMerged = await attempt("add_collection_item", { p_item_id: uuidv7(), p_release: dup, p_details: {} });
   check("adding a copy to the merged release is refused", addToMerged.status >= 400 && addToMerged.message === "release unavailable");
-  const relinkToMerged = await attempt("relink_my_copy", { p_item: copy, p_release: dup });
+  // 4B-1c: moving a copy is move_my_copy now (relink_my_copy is no longer callable by clients).
+  const relinkToMerged = await attempt(...relinkRpc(psql, copy, dup));
   check("and so is moving a copy to it", relinkToMerged.status >= 400 && relinkToMerged.message === "release unavailable" && onRelease(copy) === us);
   const list = await owner.browser.get("/collection");
   check("My Collection says a copy moved to the main record", plain(list.html).includes("1 of your copies was moved to the catalog's main record"));
@@ -206,7 +211,10 @@ try {
 
   section("A submission");
   const submitted = await rpcAs(owner, "submit_release", { p_game: game, p_platform: "snes", p_media_format: "rom-cartridge", p_region: "ntsc-uc", p_details: { product_code: "MGA-SECRET-CODE", local_title: "Mga Secret Title" }, p_components: [], p_physical: true });
-  const subCopy = await add(owner, submitted.release_id, { notes: "Mine" });
+  // 4B-1c (decision B): no copy is added onto a pending release any more; one made before is kept.
+  // The merge below moves such a record, inserted as it exists.
+  const subCopy = psql(`with c as (insert into public.collection_items (id, owner_id, release_id) values (private.uuid_v7(), '${owner.id}', '${submitted.release_id}') returning id)
+    insert into public.collection_item_private (item_id, owner_id, notes) select c.id, '${owner.id}', 'Mine' from c returning item_id;`).split("\n").filter((l) => /^[0-9a-f-]{36}$/.test(l)).at(-1);
   const version = psql(`select version from public.catalog_change_requests where id = '${submitted.submission_id}';`);
   await rpcAs(editor, "start_submission_review", { p_request: submitted.submission_id, p_expected_version: Number(version), p_reason: "Checking" });
   const review = await editor.browser.get(`/admin/catalog/${submitted.submission_id}`);
@@ -256,6 +264,7 @@ commit;`);
   psql("delete from private.handle_holds where kind = 'released' and handle like 'xg\\_%';");
   const everyone = [...new Set([...deleted, ...users])].map((id) => `'${id}'`).join(",");
   if (everyone) psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${everyone}) or target_profile_id in (${everyone}); commit;`);
+  psql(syntheticEvidenceCleanupSql);
   removeFixture();
   check("no merges, copies or catalog data are left behind",
     footprint(psql, LEFTOVER_TABLES) === startingFootprint);

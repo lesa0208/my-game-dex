@@ -37,6 +37,7 @@ import {
 } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { decodeClaims } from "./lib/mfa-session.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 
 const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
 const visible = (html) => plain(html.replace(/<script[\s\S]*?<\/script>/g, " "));
@@ -139,6 +140,9 @@ try {
   const selfPublish = await creator.browser.submit(`/admin/catalog/releases/${r}`, publishForm, { reason: "Mine" });
   check("the creator's forged publication is refused by the database", selfPublish.response.status !== 303 && status("releases", r) === "under_review");
   check("and their record page has no form to publish", !formById((await creator.browser.get(`/admin/catalog/releases/${r}`)).html, "publish-release"));
+  // 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here, until the
+  // editorial evidence interface exists).
+  psql(syntheticEvidenceSql(`r.id = '${r}'`));
   const published = await reviewer.browser.submit(`/admin/catalog/releases/${r}`, publishForm, { reason: "Ready" });
   check("the other editor publishes it, with its game", published.response.status === 303 && status("releases", r) === "published" && status("games", g) === "published");
   const slug = psql(`select slug from public.games where id = '${g}';`);
@@ -247,6 +251,7 @@ commit;`);
   const list = ids.map((id) => `'${id}'`).join(",") || "null";
   psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${list}) or target_profile_id in (${list}); commit;`);
   psql("delete from private.handle_holds where kind = 'released' and handle like 'ed\\_%';");
+  psql(syntheticEvidenceCleanupSql);
   removeFixture();
   check("no record, account, provenance, hold or audit row is left behind",
     psql(`select (select count(*) from public.games where title like '${TAG}%') + (select count(*) from auth.users where id in (${list}))

@@ -14,8 +14,54 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Breadcrumbs } from "@/components/shelf/shelf-parts";
 import { WantRelease } from "@/components/wishlist/game-wishlist";
 import { getReleasePicker, resolveMergedRelease } from "@/features/catalog/queries";
-import { type FastAddReference, fastAddHref, planFastAdd } from "@/features/collection/fast-add";
+import type { PickerRelease } from "@/features/catalog/types";
+import { type ClaimChoice, type FastAddReference, fastAddHref, planFastAdd } from "@/features/collection/fast-add";
 import { getSubmissionOptions } from "@/features/submissions/queries";
+
+/**
+ * 4B-1c (decision A): this release can't take an exact copy now (it isn't confirmed by accepted
+ * evidence for its current details). Nothing is added as it; adding the copy without a release,
+ * with the release's region and edition as the collector's own record, is a separate choice
+ * with its own button.
+ */
+function ExactCopyUnavailable({
+  release,
+  gameId,
+  platform,
+  returnPath,
+}: {
+  release: PickerRelease;
+  gameId: string;
+  platform: { id: string; shortName: string } | null;
+  returnPath: string;
+}) {
+  const claim: ClaimChoice = {
+    platform: release.platform.slug,
+    region: release.region.code === "unknown" ? null : release.region.code,
+    edition: release.edition && (release.edition.kind || release.edition.name) ? { kind: release.edition.kind, name: release.edition.name } : null,
+  };
+  return (
+    <section aria-labelledby="exact-copy-unavailable" className="flex flex-col gap-3 rounded-lg border border-amber-300/30 bg-amber-300/5 p-3" data-exact-copy-unavailable="">
+      <h3 id="exact-copy-unavailable" className="text-sm font-medium">
+        This release can&apos;t be added as your exact copy yet
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        Its physical details aren&apos;t confirmed by evidence in the catalog right now, so it can&apos;t be your copy&apos;s release. Nothing has been added.
+      </p>
+      {platform ? (
+        <div className="flex flex-col gap-2 border-t border-amber-300/20 pt-3" data-add-without-release="">
+          <p className="text-sm">
+            You can add your copy without a specific release instead. It&apos;s kept as your own record of {release.platform.shortName}
+            {claim.region ? `, ${release.region.label}` : ""}, and you can identify its release later.
+          </p>
+          <Suspense fallback={<AddToCollectionSkeleton />}>
+            <AddClaimToCollection gameId={gameId} platformId={platform.id} platformName={platform.shortName} claim={claim} returnPath={returnPath} submitLabel="Add without a specific release" />
+          </Suspense>
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 export const metadata: Metadata = {
   title: "Add a copy",
@@ -83,9 +129,18 @@ async function AddContent({ params, searchParams }: PageProps<"/games/[slug]/add
             collapseReleases={!(selection.platform || selection.region || selection.release)}
             renderAdd={(release) => (
               <>
-                <Suspense fallback={<AddToCollectionSkeleton />}>
-                  <AddToCollection release={release} returnPath={fastAddHref(picker.game.slug, { ...selection, edition, release: release.id })} />
-                </Suspense>
+                {release.exactCopy ? (
+                  <Suspense fallback={<AddToCollectionSkeleton />}>
+                    <AddToCollection release={release} returnPath={fastAddHref(picker.game.slug, { ...selection, edition, release: release.id })} />
+                  </Suspense>
+                ) : (
+                  <ExactCopyUnavailable
+                    release={release}
+                    gameId={picker.game.id}
+                    platform={platformIds.get(release.platform.slug) ?? null}
+                    returnPath={fastAddHref(picker.game.slug, { ...selection, edition, release: release.id })}
+                  />
+                )}
                 {/* M12 W2: wanting this release, kept apart from adding a copy. */}
                 <Suspense fallback={null}>
                   <WantRelease gameId={picker.game.id} release={release} title={picker.game.title} />

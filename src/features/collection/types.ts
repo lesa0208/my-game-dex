@@ -111,6 +111,26 @@ export type GameOwnership = {
 };
 
 /** M12a: a copy's identity as set_my_copy_identity takes it. */
+/**
+ * 4B-1c: a copy's identity as the database records it (private.copy_identity): its release, or
+ * its claim. Sent back with an identity change so a copy changed meanwhile is refused.
+ */
+export type ExpectedCopy =
+  | { release_id: string }
+  | { game_id: string; platform_id: string; region_code: string | null; edition_kind: string | null; edition_name: string | null };
+
+/** 4B-1c: what moving a copy to a release would do (get_my_move_target). */
+export type MoveTarget = {
+  release_id: string;
+  revision: number;
+  expected_copy: ExpectedCopy;
+  current: boolean;
+  other_platform: boolean;
+  other_game: boolean;
+  identify: boolean;
+  conflicts: ("region" | "edition")[];
+};
+
 export type CopyIdentity =
   | { release_id: string }
   | { game_id: string; platform_id: string; region_code?: string | null; edition_kind?: string | null; edition_name?: string | null };

@@ -1,8 +1,9 @@
-# Copy-to-release linking (M18b Phase 4B-1 and 4B-1b)
+# Copy-to-release linking (M18b Phase 4B-1, 4B-1b and 4B-1c)
 
 **Status:** database layer built on scratch only. It consists of these migrations:
 - `20261224100000_m18b_copy_release_linking` (4B-1);
-- `20261225100000_m18b_release_evidence_types` and `20261225100100_m18b_release_evidence` (4B-1b).
+- `20261225100000_m18b_release_evidence_types` and `20261225100100_m18b_release_evidence` (4B-1b);
+- `20261226100000_m18b_identity_safety` (4B-1c).
 
 There is no interface or Undo yet. The product owner approved the direction on 2026-11-27, with the decisions below. [Phase 4B-1b](#phase-4b-1b-evidence-and-legacy-linking-safety) adds evidence-backed eligibility and closes legacy gaps L1 and L3. It ends with the decisions that remain open.
 
@@ -284,3 +285,86 @@ These close the remaining routes and need incompatible changes to existing workf
   - a stale form is refused with "This copy changed. Reload."
 
 **Order:** A, B and D can follow in one migration together with the 4B-2 interface. C needs the editorial evidence interface first.
+
+## Phase 4B-1c: evidence and identity safety, finalized
+
+The product owner approved decisions A to D on 2026-11-27. Migration `20261226100000_m18b_identity_safety` is on scratch only, with a rollback.
+
+### Publication (C)
+
+- **The checks:** `publish_release` refuses a release without accepted evidence for its current revision (`evidence required`). It also refuses one whose qualifying evidence was all accepted by the publisher (`independent evidence required`), as M14a keeps confirming and publishing apart. `approve_submission` publishes through it, so approvals are gated the same way.
+- **Order:** the checks come after every existing check, so earlier errors (not verified, game not verified, own record, MFA) keep their order. Independent human approval, MFA, revision-bound verification and the audit are unchanged.
+- **The guard:** the status guard (`guard_submitted_record`) refuses any other client-session publication of a release without qualifying evidence.
+- **Revision carry-over:** publishing changes only the release's status and submitter, which counts as a new revision. The qualifying evidence is carried to that revision in the same transaction, and the publication's audit row lists it. Any later edit to the release invalidates the evidence until an editor attests it again.
+- **What doesn't count as evidence:** `published`, `verified_at`, imported provider records and game-platform evidence never count.
+- **Consequence: new publication is blocked in the app.** Until the editorial evidence interface below exists, editors can't publish a release from the app, because nothing in it records or accepts evidence. This is by design. Real stacks aren't affected yet: the pilot and the demo aren't migrated and have no release pending publication with evidence.
+
+### Exact-release assignment (A)
+
+A copy becomes identified as a release from a client session only when the release can take an exact copy now (`private.release_link_problem`: published, verified, not merged, game and pairing published, accepted evidence for its current revision). The copy triggers enforce it for every insert and every identity change from a client session, so no route bypasses it:
+
+| Route | Called from | Safeguard |
+| --- | --- | --- |
+| `add_collection_item` | Add to collection, fast add, collector fast add, the Explore quick add | trigger (A): refused with `release unavailable`; the app says so and offers adding without a release as a separate choice |
+| direct `insert` into `collection_items` | none in the app; open to clients through the API | the same trigger |
+| `link_my_copy_to_release` | copy page (identify within the game), 4B-2 | its own checks and the trigger |
+| `move_my_copy` | copy page (Move) | its own checks (expected copy and revision, a confirmed change of game, no conflicting claim, never another platform) and the trigger |
+| `set_my_copy_claim` | copy page ("Change the region or edition", "Not sure it's this release?") | expected copy; game and platform kept; claim only (no release) |
+| `set_my_copy_identity`, `relink_my_copy` | nothing (were the copy page) | execute revoked from clients |
+| `merge_release` (editors) | catalog merges | the trigger: copies move onto a target only while its evidence qualifies (editors attest it first) |
+| exclusion and restoration | catalog | no copy changes release (preservation only) |
+| maintenance sessions | operators, migrations, tests | earlier rule (published, or the owner's own submission); not a client path |
+
+Existing copies are never rewritten: copies on releases without qualifying evidence keep them.
+
+### Collector submissions (B)
+
+- **Release submissions for a published game:** the submitter's copy is added unidentified (`add_unidentified_copy`), with the submitted platform, region and edition, never on the pending release. Once the release is published with accepted evidence, the submitter identifies it through the safe link.
+- **New-game submissions:** the game isn't published, and a claim needs a published game, so no copy is recorded. The submission page says the copy can be added once the game is in the catalog.
+- **Existing records:** copies made on pending submissions before 4B-1c are kept as they are, and the tests read such records.
+
+### Move and corrections (D)
+
+- **Identifying** an unidentified copy within its game: `link_my_copy_to_release`.
+- **A deliberate Move:** `move_my_copy`.
+  - It moves a linked copy to another release of its game, or a copy to a release of another game. The latter needs the owner's explicit confirmation (`confirm other game`; the copy page shows a required checkbox).
+  - A claim moving within its own game is refused as `identify instead`.
+  - It never crosses platforms, and never replaces a conflicting recorded region or edition.
+  - A preserved copy may still move, and becomes active again.
+- **Corrections:** `set_my_copy_claim` corrects a claim, or leaves a linked copy unidentified, within its game and platform.
+- **Stale requests:** all three take the copy as the owner saw it (`expected_copy`); link and move also take the release revision. The database compares both with the locked rows, so a form field is never trusted on its own.
+- **What the page asks the database:** `get_my_move_target(copy, release)` tells the copy page what a Move would do (identify or move, another game, conflicts, the revision to send back).
+- **What the public picker says:** `get_release_picker` says of each release whether it can take an exact copy now (`exact_copy`). It never gives the revision or anything about evidence, which public reads don't name.
+
+### When accepted evidence becomes invalid
+
+- **Status is derived, not stored.** No new release status is added. Evidence is current, stale (accepted for an older revision) or withdrawn.
+- **Collectors:** they see only whether a release can take an exact copy now. Cards say "Not yet confirmed for exact-copy tracking". Add, link and move are refused, and existing copies and their history stay intact.
+- **Release status:** withdrawal doesn't unpublish anything.
+
+**Proposed editorial mechanism:**
+- **A worklist:** "Published releases without current evidence" (stale or withdrawn), on the existing catalog review queue.
+- **Outcomes:** an editor either attests the evidence again or records new evidence (another editor accepts it), or excludes the release through the existing exclusion, which preserves copies.
+- **No automatic action:** nothing is deleted or unpublished automatically.
+
+### Minimal editorial evidence interface (proposal, not built)
+
+1. **Read:** `get_release_evidence(release)` for catalog editors with a verified session. It returns each piece's kind, note, private reference, supplier, recorder, status, the revision it attests against the current one, and the actions the caller may take.
+2. **A "Physical evidence" panel** on the existing editor release record page and the submission review page:
+   - **The list:** stale evidence is marked.
+   - **"Record evidence":** kind, a note of at least 20 characters, a private reference, and optionally the supplying member by handle.
+   - **Per row:** "Accept for revision N" (not shown to the recorder, supplier, creator or submitter, and asks for a recent TOTP check), "Reject" and "Withdraw".
+3. **Publish and Approve buttons:** disabled until qualifying independent evidence exists, saying why.
+4. **The worklist filter** described above.
+
+No uploads in the first version. References point to privately held material. A private evidence store would come later and stay separate from the public image registry and its licensing.
+
+### Remaining before Phase 4B-2
+
+1. **The editorial evidence interface,** without which no release can be published from the app (see above).
+2. **New-game submissions:** keeping the submitter's copy before the game is published needs either claims on one's own pending game (a change to what claims may point at) or a later reminder. This is a product decision.
+3. **The Explore quick add dialog** explains the refusal, but doesn't yet mark releases that can't take an exact copy before they're chosen. That is 4B-2 polish.
+4. **Not run:**
+   - the mutation runners;
+   - suites that need the demo or pilot stacks;
+   - `security-mutations.mjs`, which still names the revoked functions in its mutation list.

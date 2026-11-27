@@ -33,6 +33,7 @@ import {
   verifyBrowser,
 } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackStatus } from "./lib/stack.mjs";
 
 const stack = stackStatus({ label: "the export app checks" });
@@ -107,6 +108,9 @@ try {
   releases = { us: release("SNS-ZSFE-USA"), eu: release("SNSP-ZSFP-EUR"), ce: release("SNS-ZSFE-USA-CE"), warden: release("MK-1701") };
   // Six listed pieces on the Collector's Edition, so a page of copies holds more than 1,000 pieces.
   psql(`insert into public.release_components (release_id, kind, label) select ${sql(releases.ce)}, k::public.component_kind, l from (values ('insert','Poster'),('insert','Sticker sheet'),('map','World map'),('artwork','Art card'),('other','Pin badge'),('other','Soundtrack CD')) v(k, l);`);
+  // 4B-1c: those pieces made a new revision, which the fixture's evidence doesn't attest; synthetic
+  // evidence is attested again, as an editor would.
+  psql(syntheticEvidenceSql(`r.id = ${sql(releases.ce)}`));
   const starfall = psql(`select game_id from public.releases where id = ${sql(releases.us)};`);
 
   section("The page");
@@ -296,6 +300,7 @@ delete from public.games where id in (select id from ex_games) or submitted_by i
 commit;`);
   }
   await deleteUsers();
+  psql(syntheticEvidenceCleanupSql);
   removeFixture();
   psql("delete from private.handle_holds where kind = 'released' and handle like 'ex\\_%';");
   check("no test account is left behind", psql("select count(*) from auth.users where email like 'appex-%';") === "0");

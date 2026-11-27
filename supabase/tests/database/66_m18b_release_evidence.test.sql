@@ -117,6 +117,29 @@ begin
   perform pg_temp.fx_off();
   perform public.verify_game(pg_temp.id(p_name), 'Evidence tests', (select revision from public.games where id = pg_temp.id(p_name)));
 end $$;
+-- 4B-1c: publication needs accepted evidence. The fixtures' releases are published with clearly
+-- synthetic evidence from two dedicated test identities, which is then withdrawn, so every test
+-- below starts from a published release without qualifying evidence.
+create function pg_temp.fixture_evidence(p_release uuid, p_status text) returns void language plpgsql as $q$
+declare v_role text := current_setting('role', true);
+begin
+  perform set_config('role', 'none', true);
+  if not exists (select 1 from auth.users where id = '00000000-0000-4000-8000-0000000e71d2') then
+    insert into auth.users (id, aud, role, email, email_confirmed_at, instance_id)
+    values ('00000000-0000-4000-8000-0000000e71d1', 'authenticated', 'authenticated', 'synthetic-evidence-recorder@example.test', now(), '00000000-0000-0000-0000-000000000000'),
+           ('00000000-0000-4000-8000-0000000e71d2', 'authenticated', 'authenticated', 'synthetic-evidence-acceptor@example.test', now(), '00000000-0000-0000-0000-000000000000');
+  end if;
+  if p_status = 'accepted' then
+    insert into private.release_physical_evidence (release_id, recorded_revision, kind, note, recorded_by, status, attested_revision, accepted_by, accepted_at, decided_by, decided_at)
+    select r.id, r.revision, 'item_photos', 'Synthetic fixture evidence, scratch only, never real evidence', '00000000-0000-4000-8000-0000000e71d1', 'accepted', r.revision,
+      '00000000-0000-4000-8000-0000000e71d2', now(), '00000000-0000-4000-8000-0000000e71d2', now()
+    from public.releases r where r.id = p_release;
+  else
+    update private.release_physical_evidence set status = 'withdrawn', decided_at = now() where release_id = p_release and status = 'accepted';
+  end if;
+  perform set_config('role', coalesce(nullif(v_role, ''), 'none'), true);
+end $q$;
+grant execute on function pg_temp.fixture_evidence(uuid, text) to authenticated;
 create function pg_temp.release(p_name text, p_game text, p_region text, p_edition text, p_publish boolean default true) returns void language plpgsql as $$
 declare r uuid;
 begin
@@ -127,7 +150,9 @@ begin
   perform pg_temp.fx_off();
   if p_publish then
     perform public.verify_release(r, 'Evidence tests', (select revision from public.releases where id = r));
+    perform pg_temp.fixture_evidence(r, 'accepted');
     perform public.publish_release(r, 'Evidence tests', (select revision from public.releases where id = r));
+    perform pg_temp.fixture_evidence(r, 'withdrawn');
   end if;
   insert into ids values (p_name, r);
 end $$;

@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { elevate } from "./lib/mfa-session.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
 import { footprint } from "./lib/footprint.mjs";
 
@@ -101,7 +102,10 @@ const start = async (editor, id, version) =>
   rpc(editor.headers, "start_submission_review", { p_request: id, p_expected_version: version ?? (await detail(editor, id)).request.version, p_reason: reason });
 const fix = (editor, releaseId, changes = { edition_name: "Standard", edition_kind: "standard", media_count: 1 }) =>
   rpc(editor.headers, "update_release", { p_release: releaseId, p_changes: changes, p_reason: reason });
+// 4B-1c: approval publishes the release, which needs accepted evidence its publisher didn't
+// accept: synthetic here, given just before.
 const approveWith = (editor, id, d) =>
+  psql(syntheticEvidenceSql(`r.id = (select s.release_id from public.catalog_change_requests s where s.id = '${id}')`)) === "" &&
   rpc(editor.headers, "approve_submission", { p_request: id, p_expected_version: d.request.version, p_release_revision: d.release.revision, p_game_revision: d.game?.revision ?? null, p_reason: reason });
 const rejectWith = (editor, id, d) => rpc(editor.headers, "reject_submission", { p_request: id, p_expected_version: d.request.version, p_reason: reason, p_note: null });
 async function ready(editor, id, releaseId) {
@@ -297,6 +301,7 @@ try {
 } catch (caught) {
   check("the checks ran to the end", false, caught.message);
 } finally {
+  psql(syntheticEvidenceCleanupSql);
   await cleanup();
 }
 

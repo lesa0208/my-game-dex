@@ -114,16 +114,35 @@ export async function submitToCatalog(_state: SubmissionState, formData: FormDat
     after(() => runSubmissionEnrichment({ submissionId }));
   }
 
-  // M12b: the submitter's copy goes into their collection at once, on their own pending
-  // release, through the ordinary add (M6b: can_use_release allows the submitter's own
-  // submission). Its id is the request's, so a retry adds it if the first send didn't,
-  // and never a second one. If adding fails, the submission stands and its page says so
-  // and offers the add.
+  // 4B-1c (decision B): the submitter's copy is never put on their pending release, which an
+  // editor may still correct. For a release of a published game it goes into their collection
+  // at once without a release, as their own record of what they submitted (platform, region,
+  // edition); once the release is published with accepted evidence, they identify it through
+  // the safe link. A new game isn't published yet, so a copy of it can't be recorded: the
+  // submission's page says so. The copy's id is the request's, so a retry adds it once.
   let notice = "submitted";
   const copyId = requestId;
   if (field(formData, "add_copy") === "on" && outcome.release_id) {
-    const { error: copyError } = await supabase.rpc("add_collection_item", { p_item_id: copyId, p_release: outcome.release_id, p_details: {} });
-    notice = copyError ? "submitted_no_copy" : "submitted_copy";
+    if (mode === "game") {
+      notice = "submitted_copy_later";
+    } else {
+      const { data: platformRow } = await supabase.from("platforms").select("id").eq("slug", input.platform).maybeSingle();
+      const platformId = (platformRow as { id?: unknown } | null)?.id;
+      const details = input.details as { edition_kind?: string; edition_name?: string };
+      const { error: copyError } =
+        typeof platformId === "string"
+          ? await supabase.rpc("add_unidentified_copy", {
+              p_item_id: copyId,
+              p_game: gameId,
+              p_platform: platformId,
+              p_region: input.region === "unknown" ? null : input.region,
+              p_edition_kind: details.edition_kind ?? null,
+              p_edition_name: details.edition_name ?? null,
+              p_details: {},
+            })
+          : { error: { message: "platform unavailable" } };
+      notice = copyError ? "submitted_no_copy" : "submitted_claim";
+    }
   }
   refresh();
   redirect(`/submissions/${outcome.submission_id}?notice=${notice}`);

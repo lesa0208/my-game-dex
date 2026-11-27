@@ -21,6 +21,8 @@ const container = `supabase_db_${projectId}`;
 export const FIXTURE_EDITOR = "f1c5f1c5-0000-4000-8000-00000000c5c5";
 /** Verifies and publishes what the fixture editor creates (M10c, D2). */
 export const FIXTURE_REVIEWER = "f1c5f1c5-0000-4000-8000-00000000c5c6";
+/** 4B-1c: accepts the fixtures' synthetic physical evidence; never publishes. */
+export const FIXTURE_EVIDENCE_ACCEPTOR = "f1c5f1c5-0000-4000-8000-00000000c5c7";
 
 /** The selected stack (scripts/lib/stack.mjs) must be running, local and allowed; its error says why not. */
 function assertLocal() {
@@ -70,10 +72,10 @@ delete from public.releases where game_id in (select id from fx_games);
 delete from public.games where id in (select id from fx_games) and merged_into_id is not null;
 delete from public.games where id in (select id from fx_games);
 delete from public.staff_roles where user_id in ('${FIXTURE_EDITOR}', '${FIXTURE_REVIEWER}');
-delete from auth.users where id in ('${FIXTURE_EDITOR}', '${FIXTURE_REVIEWER}');
-delete from private.handle_holds where kind = 'released' and handle in ('catalog_fixture', 'catalog_fixture_rv');
+delete from auth.users where id in ('${FIXTURE_EDITOR}', '${FIXTURE_REVIEWER}', '${FIXTURE_EVIDENCE_ACCEPTOR}');
+delete from private.handle_holds where kind = 'released' and handle in ('catalog_fixture', 'catalog_fixture_rv', 'catalog_fixture_ev');
 set local session_replication_role = replica;
-delete from private.audit_events where actor_id in ('${FIXTURE_EDITOR}', '${FIXTURE_REVIEWER}') or reason = 'Catalog search fixture';
+delete from private.audit_events where actor_id in ('${FIXTURE_EDITOR}', '${FIXTURE_REVIEWER}', '${FIXTURE_EVIDENCE_ACCEPTOR}') or reason = 'Catalog search fixture';
 commit;`);
   return "Catalog search fixture removed.";
 }

@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 import { chromium } from "playwright-core";
 
-import { api, appErrorLines, Browser, check, createUser, deleteUsers, formWith, psql, publishableKey, readSession, results, section, signInAs, startApp, stopApp } from "./app-harness.mjs";
+import { api, appErrorLines, Browser, check, createUser, decode, deleteUsers, formWith, forms, psql, publishableKey, readSession, results, section, signInAs, startApp, stopApp } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { footprint } from "./lib/footprint.mjs";
 import { stackName } from "./lib/stack.mjs";
@@ -117,6 +117,7 @@ const code = async (p, id) => {
 };
 const media = (p, id) => card(p, id).locator("[data-release-media]").getAttribute("data-release-media");
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
 
 async function audit(p, name) {
   if (!(await p.evaluate(() => Boolean(window.axe)))) await p.addScriptTag({ content: axeSource });
@@ -181,6 +182,9 @@ const startingFootprint = footprint(psql, LEFTOVER_TABLES);
 try {
   if (psql("select count(*) from auth.users where id = 'f1c5f1c5-0000-4000-8000-00000000c5c5';") !== "0") throw new Error("a catalog fixture is already installed: remove it first");
   installFixture("physical-releases-fixture.sql");
+  // 4B-1c: the Game Boy release's synthetic evidence is withdrawn before the app starts (the catalog
+  // pages are cached for minutes), so its pages show a release that can't take an exact copy.
+  psql("update private.release_physical_evidence set status = 'withdrawn' where status = 'accepted' and release_id = (select id from public.releases where product_code = 'DMG-ZZ-USA');");
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   origin = await startApp(3297);
   for (const channel of process.env.A11Y_BROWSER ? [process.env.A11Y_BROWSER] : ["msedge", "chrome"]) {
@@ -412,6 +416,40 @@ try {
       await p.context().close();
     }
     await mine.context().close();
+  }
+
+  section("4B-1c: a release that can't take an exact copy is said to be one, and nothing is added silently");
+  {
+    // The Game Boy release's synthetic evidence was withdrawn at the start (scratch fixture data).
+    await releasesTab(desk, GAMES.loose);
+    check("its card says it isn't confirmed for exact-copy tracking", await card(desk, ids.gb).locator('[data-release-exact-copy="unavailable"]').isVisible());
+    check("and offers no exact-copy add, only adding the collector's copy",
+      (await card(desk, ids.gb).locator('[data-release-add=""]').count()) === 0 && (await card(desk, ids.gb).locator('[data-release-add="unavailable"]').innerText()).includes("Add your copy"));
+    check("cards that can take an exact copy are unchanged", (await desk.locator('[data-release-add=""]:visible').count()) > 0);
+    const sam = await collector("prx");
+    const href = await card(desk, ids.gb).locator('[data-release-add="unavailable"]').getAttribute("href");
+    const addPage = await sam.http.get(href);
+    const text = plain(addPage.html);
+    check("its add page says it can't be added as the exact copy, and that nothing was added",
+      addPage.html.includes("data-exact-copy-unavailable") && text.includes("This release can't be added as your exact copy yet") && text.includes("Nothing has been added"));
+    // The add-copy form records the copy's details; "Want this release" (also a release form) stays, by design.
+    const exactForms = forms(addPage.html).filter((f) => "release_id" in f.hidden && f.names.includes("completeness"));
+    const wantForm = forms(addPage.html).some((f) => "release_id" in f.hidden && !f.names.includes("completeness"));
+    const claimForm = forms(addPage.html).find((f) => "game_id" in f.hidden && "item_id" in f.hidden);
+    check("no form adds it as the copy's release (wanting it is still offered)", exactForms.length === 0 && wantForm);
+    check("adding without a release is a separate choice, with its own button", Boolean(claimForm) && text.includes("Add without a specific release"));
+    const mine = () => psql(`select count(*) filter (where release_id = '${ids.gb}') || '/' || count(*) filter (where release_id is null) from public.collection_items where owner_id = '${sam.id}';`);
+    let refused = "";
+    try {
+      await rpc(sam, "add_collection_item", { p_item_id: uuidv7(), p_release: ids.gb, p_details: {} });
+    } catch (error) {
+      refused = error.message;
+    }
+    check("a forged exact-copy add is refused by the database", refused.includes("release unavailable") && mine() === "0/0", `${refused} ${mine()}`);
+    await sam.http.submit(href, claimForm, {});
+    check("the collector's explicit choice adds their copy without a release, and only that", mine() === "0/1", mine());
+    check("as their own record of the Game Boy, region as the release says", psql(`select (select slug from public.platforms where id = claimed_platform_id) || ':' || coalesce(claimed_region_code, '?')
+      from public.collection_items where owner_id = '${sam.id}' and release_id is null;`) === "game-boy:ntsc-uc");
   }
 
   section("Accessibility of every fixture page, signed out, phone and desktop");

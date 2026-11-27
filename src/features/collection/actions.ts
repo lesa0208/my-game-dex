@@ -18,6 +18,7 @@ import {
   readCopyDetails,
   relinkErrorMessage,
 } from "./details";
+import { readExpectedCopy } from "./expected-copy";
 import { collectionHref, copyHref, readCollectionParams } from "./list-params";
 import { getMyCopy, getMyReleaseCopyCount } from "./queries";
 import { UUID, UUID_V7, uuidv7 } from "./uuid";
@@ -219,11 +220,28 @@ export async function moveCopy(_state: MoveCopyState, formData: FormData): Promi
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims?.sub) redirect(signInHref(copyHref(itemId, back)));
 
-  const { error } = await supabase.rpc("relink_my_copy", { p_item: itemId, p_release: releaseId });
+  // 4B-1c: the database decides and checks everything again: identifying a copy within its game
+  // (link_my_copy_to_release), or a move (move_my_copy), which changes a game only when the owner
+  // confirmed it. The copy and release revision as shown come back from the form; the database
+  // refuses either if it changed.
+  const op = field(formData, "op") === "link" ? "link" : "move";
+  const expected = readExpectedCopy(field(formData, "expected_copy"));
+  const revision = Number.parseInt(field(formData, "expected_revision"), 10);
+  if (!expected || !Number.isSafeInteger(revision)) return { status: "error", message: relinkErrorMessage("copy changed") };
+  const { error } =
+    op === "link"
+      ? await supabase.rpc("link_my_copy_to_release", { p_item: itemId, p_release: releaseId, p_expected_release_revision: revision, p_expected_copy: expected })
+      : await supabase.rpc("move_my_copy", {
+          p_item: itemId,
+          p_release: releaseId,
+          p_expected_copy: expected,
+          p_expected_release_revision: revision,
+          p_confirm_other_game: field(formData, "confirm_other_game") === "on",
+        });
   if (error) return { status: "error", message: relinkErrorMessage(error.message) };
   refresh();
   const href = copyHref(itemId, back);
-  redirect(`${href}${href.includes("?") ? "&" : "?"}notice=moved`);
+  redirect(`${href}${href.includes("?") ? "&" : "?"}notice=${op === "link" ? "identity" : "moved"}`);
 }
 
 export async function moveCopyFromForm(formData: FormData): Promise<void> {

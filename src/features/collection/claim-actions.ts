@@ -10,6 +10,7 @@ import { addUnidentifiedCopy, setMyCopyIdentity } from "./claims";
 import { latestAcquisitionDate, readCopyDetails } from "./details";
 import { copyHref, readCollectionParams } from "./list-params";
 import { getMyGameOwnership } from "./queries";
+import { readExpectedCopy } from "./expected-copy";
 import type { CopyIdentity } from "./types";
 import { UUID, UUID_V7, uuidv7 } from "./uuid";
 
@@ -77,6 +78,7 @@ export async function addClaimFromForm(formData: FormData): Promise<void> {
 
 export type IdentityState = { status: "idle" | "error"; message: string | null };
 
+
 /**
  * Changes a copy's identity from its page: corrects an unidentified copy's region or
  * edition (or says "not sure"), or leaves a copy of a release unidentified. The game and
@@ -96,7 +98,7 @@ export async function changeIdentity(_state: IdentityState, formData: FormData):
     edition_name: field(formData, "edition_name").trim() || null,
   };
   if (!UUID.test(itemId)) return { status: "error", message: "This copy isn't in your collection any more." };
-  const outcome = await setMyCopyIdentity(itemId, identity);
+  const outcome = await setMyCopyIdentity(itemId, identity, readExpectedCopy(field(formData, "expected_copy")));
   if (!outcome.ok) {
     if (outcome.reason === "signed_out") redirect(signInHref(copyHref(itemId, back)));
     return { status: "error", message: outcome.message };

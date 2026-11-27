@@ -202,9 +202,19 @@ export function relinkErrorMessage(message: unknown): string {
     case "item unavailable":
       return "This copy isn't in your collection any more.";
     case "release unavailable":
-      return "That release can't hold copies. Choose another one.";
+      return "That release can't take an exact copy right now. Choose another one.";
     case "other platform":
       return "A copy can only move to a release for the same platform. For another platform, add it as a new copy.";
+    // 4B-1c
+    case "copy changed":
+    case "release changed":
+      return "This copy or the release changed while you were looking. Reload the page and check again.";
+    case "confirm other game":
+      return "That release is of another game. Confirm that your copy is that game to move it.";
+    case "identify instead":
+    case "copy identified":
+    case "copy preserved":
+      return "This copy can't be changed this way any more. Reload the page and try again.";
     case "request conflict":
       return "This copy changed while you were choosing. Reload the page and try again.";
     // 4B-1b (L3): identifying a copy never replaces the region or edition its owner recorded.
@@ -220,8 +230,12 @@ export function addErrorMessage(message: unknown): { text: string; renewId: bool
   switch (message) {
     case "account not active":
       return { text: "Your account can't add copies right now.", renewId: false };
+    // 4B-1c: never silently added without a release instead: the owner chooses that themselves.
     case "release unavailable":
-      return { text: "This release can't be added to a collection.", renewId: false };
+      return {
+        text: "This release can't be added as your exact copy: its details aren't confirmed by evidence in the catalog yet. Nothing was added. You can add your copy without choosing a release instead.",
+        renewId: false,
+      };
     case "collection limit reached":
       return { text: "Your collection has reached its limit of 100,000 copies.", renewId: false };
     case "invalid details":
@@ -421,6 +435,11 @@ export function claimErrorMessage(message: unknown): { text: string; renewId: bo
       return { text: "That release can't hold copies. Choose another one.", renewId: false };
     case "other platform":
       return { text: "A copy stays on its platform. For another platform, add it as a new copy.", renewId: false };
+    // 4B-1c
+    case "other game":
+      return { text: "A correction keeps the copy's game. To change the game, move it to a release of the right game.", renewId: false };
+    case "copy changed":
+      return { text: "This copy changed while you were looking. Reload the page and check again.", renewId: false };
     case "collection limit reached":
       return { text: "Your collection has reached its limit of 100,000 copies.", renewId: false };
     case "invalid details":

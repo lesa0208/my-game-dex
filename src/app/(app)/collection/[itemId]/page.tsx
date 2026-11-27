@@ -364,6 +364,11 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
               }
               unlink={!claim}
               back={backFields}
+              expectedCopy={
+                release
+                  ? { release_id: release.id }
+                  : { game_id: game!.id, platform_id: platformId!, region_code: claim?.region?.code ?? null, edition_kind: claim?.edition_kind ?? null, edition_name: claim?.edition_name ?? null }
+              }
             />
             {claim ? (
               <p className="text-sm">

@@ -9,6 +9,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { claimsFor, elevate } from "./lib/mfa-session.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
 
 const projectId = /project_id\s*=\s*"([^"]+)"/.exec(readFileSync(stackConfigPath, "utf8"))[1];
@@ -206,6 +207,8 @@ async function flow(admin, editor, reviewer) {
   check("another editor verifies the game", (await call(reviewer, "verify_game", { p_game: game, p_reason: "Checked" })).body === true);
   check("and the release", (await call(reviewer, "verify_release", { p_release: release, p_reason: "Checked" })).body === true);
   check("the creator can't publish it", refusedWith(await call(editor, "publish_release", { p_release: release, p_reason: "Publish" }), "own record"));
+  // 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here).
+  psql(syntheticEvidenceSql(`r.id = ${q(release)}`));
   const published = await call(reviewer, "publish_release", { p_release: release, p_reason: "Publish" });
   check("then publishes it, and the rules hold at commit", published.ok && published.body === true, published.message);
   const seen = await get(`releases?select=id,status,product_code,release_markets(market_code)&id=eq.${release}`, anon);
@@ -241,6 +244,7 @@ async function races(admin) {
   await call(editorB, "verify_game", { p_game: game, p_reason: "Checked" });
   await call(editorB, "verify_release", { p_release: first, p_reason: "Checked" });
   await call(editorA, "verify_release", { p_release: second, p_reason: "Checked" });
+  psql(syntheticEvidenceSql(`r.id in (${q(first)}, ${q(second)})`));
   held = await whileHeld(`${asUserSql(editorB)}\nselect public.publish_release('${first}', 'race', (select revision from public.releases where id = '${first}'));`, () => call(editorA, "publish_release", { p_release: second, p_reason: "race" }));
   check("a publication during an uncommitted one of the same game waits for it", held.waited > 500, `${held.waited} ms`);
   check("then fails cleanly on the duplicate identity", !held.result.ok && held.result.code === "23505", `${held.result.status} ${held.result.message}`);
@@ -260,6 +264,7 @@ async function races(admin) {
   check("and the edit ended the verification, so it's verified again before it's published", psql(`select verified_at is null from public.releases where id = ${q(edited)};`) === "t");
   check("verified again", (await call(editorB, "verify_release", { p_release: edited, p_reason: "Checked again" })).body === true);
   check("the creator still can't publish it", refusedWith(await call(editorA, "publish_release", { p_release: edited, p_reason: "Mine" }), "own record"));
+  psql(syntheticEvidenceSql(`r.id = ${q(edited)}`));
   const publishedEdit = await call(editorB, "publish_release", { p_release: edited, p_reason: "Published as it is now" });
   check("the other editor publishes it, as it is now", publishedEdit.body === true && releaseStatus(edited) === "published"
     && psql(`select publisher_name from public.releases where id = ${q(edited)};`) === "Held edit", publishedEdit.message);
@@ -307,6 +312,7 @@ async function races(admin) {
     await call(editor, "verify_game", { p_game: g, p_reason: "Checked" });
     await call(editor, "verify_release", { p_release: r, p_reason: "Checked" });
   }
+  psql(syntheticEvidenceSql(`r.id in (${q(releaseA)}, ${q(releaseB)})`));
   held = await whileHeld(`${asUserSql(editorB)}\nselect public.publish_release('${releaseA}', 'race', (select revision from public.releases where id = '${releaseA}'));`, () => call(editorA, "publish_release", { p_release: releaseB, p_reason: "race" }));
   const slugs = psql(`select string_agg(slug, ',' order by slug) from public.games where id in (${q(gameA)}, ${q(gameB)});`).split(",");
   check("two publications with the same title both succeed", held.result.ok && releaseStatus(releaseA) === "published" && releaseStatus(releaseB) === "published", held.result.message);
@@ -380,6 +386,7 @@ try {
   failed += 1;
   console.error(`FAIL catalog checks stopped early: ${error.message}`);
 } finally {
+  psql(syntheticEvidenceCleanupSql);
   await cleanup();
 }
 

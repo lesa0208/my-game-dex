@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { changeIdentity, changeIdentityFromForm, type IdentityState } from "@/features/collection/claim-actions";
 import { EDITION_KIND_OPTIONS, EDITION_NAME_SUGGESTIONS } from "@/features/collection/details";
+import type { ExpectedCopy } from "@/features/collection/types";
 
 /**
  * M12b: what a copy is, as its owner says, when it isn't linked to a release: its
@@ -25,6 +26,7 @@ export function IdentityForm({
   values,
   unlink,
   back,
+  expectedCopy,
 }: {
   itemId: string;
   gameId: string;
@@ -34,6 +36,8 @@ export function IdentityForm({
   /** A copy of a release: saving leaves it without one. */
   unlink: boolean;
   back: [string, string][];
+  /** 4B-1c: the copy as shown, sent back so a copy changed meanwhile is refused. */
+  expectedCopy: ExpectedCopy;
 }) {
   const [state, action, pending] = useActionState<IdentityState, FormData>(changeIdentity, { status: "idle", message: null });
   const id = useId();
@@ -51,6 +55,7 @@ export function IdentityForm({
       <input type="hidden" name="item_id" value={itemId} />
       <input type="hidden" name="game_id" value={gameId} />
       <input type="hidden" name="platform_id" value={platformId} />
+      <input type="hidden" name="expected_copy" value={JSON.stringify(expectedCopy)} />
       {back.map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}

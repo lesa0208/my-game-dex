@@ -27,6 +27,16 @@ select exists (select 1 from public.games where title = 'Fixture Shelf World' an
   \quit
 \endif
 
+-- 4B-1c: the fixture evidence acceptor. Publication needs accepted physical evidence that its
+-- publisher didn't accept: this identity accepts the fixtures' clearly synthetic evidence and
+-- never publishes. Removed with the fixture.
+insert into auth.users (id, aud, role, email, email_confirmed_at, instance_id,
+                        confirmation_token, recovery_token, email_change_token_new, email_change, created_at, updated_at)
+select 'f1c5f1c5-0000-4000-8000-00000000c5c7', 'authenticated', 'authenticated', 'catalog-fixture-evidence@example.test', now(), '00000000-0000-0000-0000-000000000000',
+       '', '', '', '', now(), now()
+where not exists (select 1 from auth.users where id = 'f1c5f1c5-0000-4000-8000-00000000c5c7');
+update public.profiles set handle = 'catalog_fixture_ev', handle_changed_at = now() where id = 'f1c5f1c5-0000-4000-8000-00000000c5c7' and handle is null;
+
 create temp table fx (name text primary key, id uuid not null);
 grant all on fx to authenticated;
 create function pg_temp.fx_id(p text) returns uuid language sql stable as $$ select id from fx where name = p $$;
@@ -59,6 +69,12 @@ begin
     'Shelf regression fixture (synthetic)');
   perform pg_temp.fx_as('reviewer');
   perform public.verify_release(v, 'Shelf regression fixture (synthetic)', (select revision from public.releases where id = v));
+    -- 4B-1c: synthetic accepted evidence first (scratch fixtures only, never real evidence).
+    perform set_config('role', 'none', true);
+    insert into private.release_physical_evidence (release_id, recorded_revision, kind, note, recorded_by, status, attested_revision, accepted_by, accepted_at, decided_by, decided_at)
+    select r.id, r.revision, 'item_photos', 'Synthetic shelf regression fixture evidence, scratch only', 'f1c5f1c5-0000-4000-8000-00000000c5c5', 'accepted', r.revision, 'f1c5f1c5-0000-4000-8000-00000000c5c7', now(), 'f1c5f1c5-0000-4000-8000-00000000c5c7', now()
+    from public.releases r where r.id = v;
+    perform set_config('role', 'authenticated', true);
   perform public.publish_release(v, 'Shelf regression fixture (synthetic)', (select revision from public.releases where id = v));
   perform pg_temp.fx_as('editor');
   insert into fx values (p_name, v);

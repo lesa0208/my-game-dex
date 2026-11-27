@@ -163,15 +163,17 @@ insert into approved_function_grants values
   ('request_submission_changes(uuid,integer,text,text)', 'authenticated'), ('reject_submission(uuid,integer,text,text)', 'authenticated'),
   ('can_review_submissions()', 'authenticated'), ('get_submission_queue(text,uuid,integer)', 'authenticated'),
   ('get_submission_review(uuid)', 'authenticated'),
-  -- M7b-2a: an owner moves their own copy. SECURITY DEFINER, because clients can't change a copy's release.
-  ('relink_my_copy(uuid,uuid)', 'authenticated'),
+  -- M7b-2a's relink_my_copy and M12a's set_my_copy_identity are no longer granted (4B-1c, L2/L4).
   -- M12a: unidentified copies (an invoker add, like add_collection_item), the owner's
   -- identity changes and history, "Owned: Yes", and preserved claims.
-  ('add_unidentified_copy(uuid,uuid,uuid,text,text,text,jsonb)', 'authenticated'), ('set_my_copy_identity(uuid,jsonb)', 'authenticated'),
+  ('add_unidentified_copy(uuid,uuid,uuid,text,text,text,jsonb)', 'authenticated'),
   ('get_my_copy_history(uuid)', 'authenticated'), ('get_my_game_ownership(uuid)', 'authenticated'), ('get_my_owned_games(uuid[])', 'authenticated'), ('get_my_preserved_claim(uuid)', 'authenticated'),
   -- M18b 4B-1: an owner links their own unidentified copy to its exact, published release, and
   -- reads which of their copies could be it. Definers that check the caller themselves.
   ('get_my_linkable_copies(uuid)', 'authenticated'), ('link_my_copy_to_release(uuid,uuid,bigint,jsonb)', 'authenticated'),
+  -- M18b 4B-1c: an explicit Move, a claim correction and what a Move would do, each checking the
+  -- copy (and release) as the owner reviewed them.
+  ('move_my_copy(uuid,uuid,jsonb,bigint,boolean)', 'authenticated'), ('set_my_copy_claim(uuid,jsonb,jsonb)', 'authenticated'), ('get_my_move_target(uuid,uuid)', 'authenticated'),
   -- M18b 4B-1b: physical evidence for a release, recorded and decided by catalog editors (each
   -- function checks the staff role, a recent TOTP check and that nobody accepts their own).
   ('record_release_evidence(uuid,bigint,text,text,text,uuid,text)', 'authenticated'), ('accept_release_evidence(uuid,bigint,text)', 'authenticated'),

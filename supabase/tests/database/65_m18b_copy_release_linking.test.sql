@@ -4,7 +4,7 @@
 -- nothing behind. Races between sessions are in scripts/db-copy-linking-checks.mjs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(98);
+select plan(125);
 
 -- Staff sessions are live aal2 sessions with a verified TOTP factor, as in 46.
 create function pg_temp.claims(p_user uuid, p_session uuid default null) returns jsonb language plpgsql as $mfa$
@@ -135,8 +135,9 @@ begin
   perform set_config('request.jwt.claims', v_claims, true);
 end $$;
 grant execute on function pg_temp.evidence(uuid) to authenticated;
--- A release, verified and published by e5 unless p_publish is false, with accepted evidence
--- unless p_evidence is false.
+-- A release, verified and published by e5 unless p_publish is false. 4B-1c: publication needs
+-- accepted evidence first; with p_evidence false, that evidence is then withdrawn, leaving a
+-- published release without qualifying evidence (as a withdrawal leaves it).
 create function pg_temp.release(p_name text, p_game text, p_platform text, p_format text, p_region text, p_edition text, p_kind text,
                                 p_publish boolean default true, p_extra jsonb default '{}', p_evidence boolean default true) returns void language plpgsql as $$
 declare r uuid;
@@ -148,9 +149,12 @@ begin
   perform pg_temp.fx_off();
   if p_publish then
     perform public.verify_release(r, 'Linking tests', (select revision from public.releases where id = r));
+    perform pg_temp.evidence(r);
     perform public.publish_release(r, 'Linking tests', (select revision from public.releases where id = r));
-    if p_evidence then
-      perform pg_temp.evidence(r);
+    if not p_evidence then
+      perform set_config('role', 'none', true);
+      update private.release_physical_evidence set status = 'withdrawn', decided_at = now() where release_id = r;
+      perform set_config('role', 'authenticated', true);
     end if;
   end if;
   insert into ids values (p_name, r);
@@ -341,11 +345,15 @@ select is(pg_temp.err(pg_temp.link('c1', 'k-none', 'us', pg_temp.rev('us') - 1))
 select is(pg_temp.err(pg_temp.link('c1', 'k-none', 'us', null, '{"game_id": null}'::jsonb)), 'error: copy changed', 'a copy that isn''t what was reviewed is refused');
 -- The owner corrects a claim on its page (the audited identity edit) after reviewing it.
 create temp table seen_before as select pg_temp.seen('k-kindonly') as s;
-create function pg_temp.ident(p_actor text, p_item text, p_identity jsonb) returns jsonb language sql as $$
-  select pg_temp.j(pg_temp.as_user(p_actor, format('select public.set_my_copy_identity(%L, %L)::text', pg_temp.id(p_item), p_identity)))
+-- 4B-1c: set_my_copy_claim, with the copy as reviewed (default: as it is now).
+create function pg_temp.claim_set(p_actor text, p_item text, p_claim jsonb, p_expected jsonb default null) returns jsonb language sql as $$
+  select pg_temp.j(pg_temp.as_user(p_actor, format('select public.set_my_copy_claim(%L, %L, %L)::text', pg_temp.id(p_item), p_claim, coalesce(p_expected, pg_temp.seen(p_item)))))
 $$;
-select is(pg_temp.ident('c1', 'k-kindonly', jsonb_build_object('game_id', pg_temp.id('g'), 'platform_id', (select id from public.platforms where slug = 'snes'),
-          'region_code', 'ntsc-uc', 'edition_kind', 'standard')) ->> 'changed', 'true', 'the owner corrects a claim through the identity edit');
+create function pg_temp.snes_claim(p_game text, p_region text default null, p_kind text default null, p_name text default null) returns jsonb language sql stable as $$
+  select jsonb_build_object('game_id', pg_temp.id(p_game), 'platform_id', (select id from public.platforms where slug = 'snes'),
+    'region_code', p_region, 'edition_kind', p_kind, 'edition_name', p_name)
+$$;
+select is(pg_temp.claim_set('c1', 'k-kindonly', pg_temp.snes_claim('g', 'ntsc-uc', 'standard')) ->> 'changed', 'true', 'the owner corrects a claim through the identity edit');
 select is(pg_temp.err(pg_temp.link('c1', 'k-kindonly', 'us', null, (select s from seen_before))), 'error: copy changed', 'a link reviewed before the correction is refused');
 select is(pg_temp.claim_of('k-none'), '-/snes/-/-/-', 'stale requests changed nothing');
 
@@ -398,15 +406,57 @@ select is(pg_temp.events('k-roll'), 0, 'with no history entry');
 select is(pg_temp.link('c1', 'k-roll', 'us') ->> 'changed', 'true', 'the same request then succeeds');
 
 -- ---------------------------------------------------------------------------
--- 9. The legacy identity function (4B-1b: L1 and L3 closed; L2 and L4 await decisions)
+-- 9. Moving and correcting (4B-1c): explicit operations; the legacy functions are closed
 -- ---------------------------------------------------------------------------
-select is(pg_temp.ident('c1', 'k-other', jsonb_build_object('release_id', pg_temp.id('us'))) ->> 'changed', 'true',
-          'set_my_copy_identity still moves a claim to another game''s release (L2: Move''s semantics, awaiting a decision)');
-select is(pg_temp.ident('c1', 'k-both', jsonb_build_object('release_id', pg_temp.id('us'))) ->> 'error', 'error: identity conflict [region,edition]',
-          'L3: it no longer replaces a recorded region or edition the release contradicts');
-select is(pg_temp.claim_of('k-both'), '-/snes/pal/reprint/-', 'and the claim is left as recorded');
-select is(pg_temp.err(pg_temp.j(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('k-unkpal'), pg_temp.id('pend'))))), 'error: release unavailable',
-          'L1: relink_my_copy no longer moves a copy onto the owner''s own submission under review');
+-- move_my_copy as a user: with what they reviewed (default: as it is now) and, optionally, the
+-- confirmation that the game changes.
+create function pg_temp.move(p_actor text, p_item text, p_release text, p_confirm boolean default false, p_revision bigint default null, p_expected jsonb default null) returns jsonb language sql as $$
+  select pg_temp.j(pg_temp.as_user(p_actor, format('select public.move_my_copy(%L, %L, %L, %s, %L)::text', pg_temp.id(p_item), pg_temp.id(p_release),
+    coalesce(p_expected, pg_temp.seen(p_item)), coalesce(p_revision, pg_temp.rev(p_release)), p_confirm)))
+$$;
+create function pg_temp.target(p_actor text, p_item text, p_release text) returns jsonb language sql as $$
+  select pg_temp.j(pg_temp.as_user(p_actor, format('select public.get_my_move_target(%L, %L)::text', pg_temp.id(p_item), pg_temp.id(p_release))))
+$$;
+select alike(pg_temp.err(pg_temp.j(pg_temp.as_user('c1', format('select public.set_my_copy_identity(%L, %L)::text', pg_temp.id('k-other'),
+          jsonb_build_object('release_id', pg_temp.id('us')))))), 'error: permission denied%', 'set_my_copy_identity is no longer callable (L2, L4)');
+select alike(pg_temp.err(pg_temp.j(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('k-unkpal'), pg_temp.id('us'))))),
+          'error: permission denied%', 'nor relink_my_copy');
+select is(pg_temp.claim_of('k-other'), '-/snes/-/-/-', 'and neither changed anything');
+
+select is(pg_temp.target('c1', 'k-other', 'us') - 'expected_copy', jsonb_build_object('release_id', pg_temp.id('us'), 'revision', pg_temp.rev('us'), 'current', false,
+          'other_platform', false, 'other_game', true, 'identify', false, 'conflicts', '[]'::jsonb), 'the owner reads what a move would do: another game, its revision');
+select is(pg_temp.target('c1', 'k-other', 'us') -> 'expected_copy', pg_temp.seen('k-other'), 'and the copy as it is, to send back');
+select is(pg_temp.err(pg_temp.target('c2', 'k-other', 'us')), 'error: item unavailable', 'nobody reads it for another collector''s copy');
+select is(pg_temp.err(pg_temp.target('c1', 'k-other', 'noev')), 'error: release unavailable', 'nor for a release without accepted evidence');
+select is(pg_temp.err(pg_temp.move('c1', 'k-other', 'us')), 'error: confirm other game', 'moving a copy to another game''s release needs the owner''s confirmation (L2)');
+select is(pg_temp.claim_of('k-other'), '-/snes/-/-/-', 'so nothing moved');
+select is(pg_temp.err(pg_temp.move('c1', 'k-other', 'us', true, p_expected => pg_temp.snes_claim('h', 'pal'))), 'error: copy changed', 'a move reviewed against another copy state is refused (L4)');
+select is(pg_temp.err(pg_temp.move('c1', 'k-other', 'us', true, pg_temp.rev('us') - 1)), 'error: release changed', 'and so is one against an older release (L4)');
+select is(pg_temp.err(pg_temp.move('c2', 'k-other', 'us', true)), 'error: item unavailable', 'nobody moves another collector''s copy');
+select is(pg_temp.err(pg_temp.move('c1', 'k-other', 'noev', true)), 'error: release unavailable', 'nor onto a release without accepted evidence (A)');
+select is(pg_temp.err(pg_temp.move('c1', 'k-other', 'pend', true)), 'error: release unavailable', 'nor onto a pending one (L1)');
+create temp table before_move as select pg_temp.kept('k-other') as kept, pg_temp.seen('k-other') as identity, pg_temp.events('k-other') as events;
+select is(pg_temp.move('c1', 'k-other', 'us', true) ->> 'changed', 'true', 'confirmed, the copy moves to the other game''s release');
+select is(pg_temp.claim_of('k-other') || ' ' || (pg_temp.kept('k-other') = (select kept from before_move))::text, 'us/-/-/-/- true', 'keeping everything else about it');
+select is((select current from private.collection_item_identity_events where item_id = pg_temp.id('k-other') order by changed_at desc limit 1),
+          jsonb_build_object('release_id', pg_temp.id('us')), 'with the move in its history');
+select is((select previous from private.collection_item_identity_events where item_id = pg_temp.id('k-other') order by changed_at desc limit 1),
+          (select identity from before_move), 'and what it was');
+select is(pg_temp.move('c1', 'k-other', 'us', true, p_expected => '{}'::jsonb) ->> 'changed', 'false', 'a repeat returns unchanged');
+select is(pg_temp.err(pg_temp.move('c1', 'k-unkpal', 'us', true)), 'error: identify instead', 'a claim moving to a release of its own game is identification, not a move');
+select is(pg_temp.err(pg_temp.move('c1', 'k-unkpal', 'hr', true)), 'error: identity conflict [region]', 'a move never replaces a recorded region the release contradicts (L3)');
+select is(pg_temp.err(pg_temp.move('c1', 'k-nes', 'us', true)), 'error: other platform', 'nor crosses platforms');
+select is(pg_temp.move('c1', 'k-linked', 'eu') ->> 'changed', 'true', 'a linked copy moves to another release of its game without a game confirmation');
+
+-- Claim corrections and leaving a copy unidentified.
+select is(pg_temp.err(pg_temp.claim_set('c1', 'k-unkpal', pg_temp.snes_claim('g'), pg_temp.snes_claim('g', 'ntsc-j'))), 'error: copy changed', 'a correction reviewed against another state is refused (L4)');
+select is(pg_temp.err(pg_temp.claim_set('c1', 'k-unkpal', pg_temp.snes_claim('h'))), 'error: other game', 'a correction keeps the game: changing it is a move');
+select is(pg_temp.err(pg_temp.claim_set('c2', 'k-unkpal', pg_temp.snes_claim('g'))), 'error: item unavailable', 'nobody corrects another collector''s copy');
+select is(pg_temp.claim_set('c1', 'k-unkpal', pg_temp.snes_claim('g')) ->> 'changed', 'true', 'the owner corrects their recorded region to "not sure"');
+select is(pg_temp.claim_of('k-unkpal'), '-/snes/-/-/-', 'which is what it now says');
+select is(pg_temp.claim_set('c1', 'k-unkpal', pg_temp.snes_claim('g')) ->> 'changed', 'false', 'the same correction again changes nothing');
+select is(pg_temp.claim_set('c1', 'k-case', pg_temp.snes_claim('g', 'ntsc-uc', 'standard', 'Standard')) ->> 'identity', 'claim', 'a linked copy can be left unidentified, with what the owner knows');
+select is(pg_temp.claim_of('k-case'), '-/snes/ntsc-uc/standard/Standard', 'keeping its game and platform');
 
 select * from finish();
 rollback;
