@@ -56,6 +56,13 @@ async function QueueView({ searchParams }: { searchParams: PageProps<"/admin/cat
         </Link>{" "}
         <Link href="/admin/catalog/reclassifications" className="text-primary-text underline underline-offset-4">
           Reclassification queue
+        </Link>{" "}
+        {/* M18b 4B-1d: published releases whose evidence no longer attests them. */}
+        <Link
+          href="/admin/catalog/evidence"
+          className="text-primary-text underline underline-offset-4"
+        >
+          Releases needing evidence
         </Link>
         {admin ? (
           <>

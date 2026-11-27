@@ -4,8 +4,19 @@ import Link from "next/link";
 import { packagingStaffLabel } from "@/features/catalog/packaging";
 import { notFound } from "next/navigation";
 
-import { AdminFrame, AdminShell, linkClass, param } from "@/components/admin/admin-frame";
-import { Facts, HistoryList, RecordSection, StatusBadge } from "@/components/admin/records";
+import {
+  AdminFrame,
+  AdminShell,
+  linkClass,
+  param,
+} from "@/components/admin/admin-frame";
+import { EvidencePanel } from "@/components/admin/evidence-panel";
+import {
+  Facts,
+  HistoryList,
+  RecordSection,
+  StatusBadge,
+} from "@/components/admin/records";
 import { EditNotice, ReviewPanel } from "@/components/admin/review-panel";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -13,6 +24,7 @@ import { requireAdminSection } from "@/features/admin/queries";
 import { componentLabel, editionKindLabel, formatCatalogDate, languageName } from "@/features/catalog/format";
 import { formatDay } from "@/features/collection/details";
 import { UUID } from "@/features/collection/uuid";
+import { getReleaseEvidence } from "@/features/evidence/queries";
 import { exclusionReasonLabel } from "@/features/exclusion/form";
 import { creationNote, recordFieldLabel, recordStatusLabel } from "@/features/records/form";
 import { getRecordHistory, getReleaseRecord } from "@/features/records/queries";
@@ -39,7 +51,11 @@ async function ReleaseRecordView({ params, searchParams }: { params: PageProps<"
   // Catalog editors only (D8); staff signed in without their authenticator verify first.
   const { access } = await requireAdminSection(UUID.test(id) ? `/admin/catalog/releases/${id}` : "/admin/catalog/search", "editor");
   const before = param(search.before);
-  const [outcome, history] = await Promise.all([getReleaseRecord(id), getRecordHistory("release", id, before)]);
+  const [outcome, history, evidence] = await Promise.all([
+    getReleaseRecord(id),
+    getRecordHistory("release", id, before),
+    getReleaseEvidence(id),
+  ]);
   if (!outcome.ok) {
     if (outcome.reason === "refused") notFound();
     return (
@@ -121,6 +137,15 @@ async function ReleaseRecordView({ params, searchParams }: { params: PageProps<"
           recentMfa={access.recentMfa}
           admin={access.admin}
           path={path}
+          evidence={evidence}
+        />
+
+        {/* M18b 4B-1d: what the release's publication and exact copies rest on. */}
+        <EvidencePanel
+          releaseId={r.id}
+          evidence={evidence}
+          back={path}
+          recentMfa={access.recentMfa}
         />
 
         <RecordSection id="release-details" title="Physical release">

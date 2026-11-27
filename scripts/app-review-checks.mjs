@@ -127,9 +127,15 @@ try {
 
   let review = await editor.browser.get(`/admin/catalog/${first}`);
   const correction = formById(review.html, "correct-release");
-  check("the review offers corrections and decisions", Boolean(correction) && ["decision-approve", "decision-changes", "decision-reject"].every((f) => formById(review.html, f)));
+  check("the review offers corrections and decisions", Boolean(correction) && ["decision-changes", "decision-reject"].every((f) => formById(review.html, f)));
+  // 4B-1d: approval publishes the release, so without accepted evidence for its revision the page
+  // says why instead of offering it.
+  check("without evidence, approval isn't offered, and the page says why", !formById(review.html, "decision-approve") && review.html.includes('data-approval-blocked="no-evidence"'));
+  psql(syntheticEvidenceSql(`r.id = '${releaseOf(first)}'`));
+  review = await editor.browser.get(`/admin/catalog/${first}`);
+  check("with accepted evidence, approval is offered", Boolean(formById(review.html, "decision-approve")) && !review.html.includes("data-approval-blocked"));
   const early = await decide(editor, first, "approve", { reason: "Looks right" });
-  check("approving an incomplete release is refused, and says why", early.response?.status !== 303 && status(first) === "in_review");
+  check("approving an incomplete release is refused, and says why", early.response !== null && early.response.status !== 303 && status(first) === "in_review");
   const fields = { edition_name: "Standard", edition_kind: "standard", media_count: "1", region_code: "pal", product_code: correction.values?.product_code ?? "", release_year: "" };
   const productCode = psql(`select product_code from public.releases where id = '${releaseOf(first)}';`);
   const corrected = await editor.browser.submit(`/admin/catalog/${first}`, correction, { ...fields, product_code: productCode, reason: "From the photos" });
@@ -138,8 +144,9 @@ try {
   const repeat = await editor.browser.submit(`/admin/catalog/${first}`, correction, { ...fields, product_code: productCode, edition_name: "Deluxe", reason: "Again" });
   check("a correction from a page read before the last one is refused", repeat.response.status !== 303
     && psql(`select edition_name from public.releases where id = '${releaseOf(first)}';`) === "Standard");
-  // 4B-1c: approval publishes the release, which needs accepted evidence (synthetic here, until the
-  // editorial evidence interface exists).
+  // The corrections made a new revision, so the earlier evidence no longer qualifies: approval needs
+  // evidence for this one (synthetic here; the evidence interface itself is app-evidence-checks).
+  check("after a correction, the earlier evidence no longer qualifies", !formById((await editor.browser.get(`/admin/catalog/${first}`)).html, "decision-approve"));
   psql(syntheticEvidenceSql(`r.id = '${releaseOf(first)}'`));
   const approved = await decide(editor, first, "approve", { reason: "Matches the box", note: "Thanks for the photos." });
   check("approving lands on the review page", location(approved.response) === `/admin/catalog/${first}?notice=approved` && status(first) === "approved");

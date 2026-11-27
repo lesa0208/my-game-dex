@@ -80,7 +80,8 @@ async function rpc(owner, name, body) {
  * reads, a verified factor and a recent second-factor claim): publishing takes an editor who
  * neither created the game nor confirmed its evidence. Removed in the clean-up.
  */
-const PUBLISHER = "f1c5f1c5-0000-4000-8000-00000000c5c7";
+// Its own id: the fixtures keep f1c5…c5c7 as their evidence acceptor (M18b 4B-1c).
+const PUBLISHER = "f1c5f1c5-0000-4000-8000-00000000c5c9";
 function addPublisher() {
   psql(`begin;
 insert into auth.users (id, aud, role, email, email_confirmed_at, instance_id, confirmation_token, recovery_token, email_change_token_new, email_change, created_at, updated_at)

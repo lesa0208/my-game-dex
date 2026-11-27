@@ -24,6 +24,11 @@ const NOTICES: Record<string, string> = {
   unlocked: "The field is unlocked.",
   source_confirmed: "The Wikidata match is confirmed: it is now the game's source, still a claim to check before verification.",
   source_rejected: "The Wikidata match is rejected.",
+  // M18b 4B-1d
+  evidence_recorded: "The evidence is recorded. Another editor accepts it.",
+  evidence_accepted: "The evidence is accepted for this revision.",
+  evidence_rejected: "The evidence is rejected.",
+  evidence_withdrawn: "The evidence is withdrawn.",
 };
 
 /** What an editing action just did, after its redirect. Unknown values show nothing. */
@@ -79,6 +84,7 @@ export function ReviewPanel({
   recentMfa,
   admin,
   path,
+  evidence,
 }: {
   entity: "game" | "release";
   id: string;
@@ -90,6 +96,8 @@ export function ReviewPanel({
   recentMfa: boolean;
   admin: boolean;
   path: string;
+  /** M18b 4B-1d: a release's evidence, to say why it can't be published yet. The database decides. */
+  evidence?: { qualifies: boolean; publishable_by_me: boolean } | null;
 }) {
   const active = submissions.find((s) => ACTIVE_SUBMISSION.includes(s.status));
   const current = verified && review.verification_current;
@@ -134,7 +142,27 @@ export function ReviewPanel({
   } else if (entity === "game") {
     body = <p className="text-sm text-muted-foreground">Verified as it is. The game is published with its first published release.</p>;
   } else if (review.you_verified && review.origin === "unknown") {
-    body = <p className="text-sm">You verified this record, and nobody knows who created it, so another administrator publishes it.</p>;
+    body = (
+      <p className="text-sm">
+        You verified this record, and nobody knows who created it, so another
+        administrator publishes it.
+      </p>
+    );
+  } else if (evidence && !evidence.qualifies) {
+    body = (
+      <p className="text-sm" data-publication-blocked="no-evidence">
+        Verified as it is, but publication is blocked: no accepted evidence
+        attests this revision. Record evidence below; another editor accepts it,
+        then it can be published.
+      </p>
+    );
+  } else if (evidence && !evidence.publishable_by_me) {
+    body = (
+      <p className="text-sm" data-publication-blocked="own-evidence">
+        Verified as it is, but you accepted all of its evidence, so another
+        editor publishes it.
+      </p>
+    );
   } else {
     body = (
       <>

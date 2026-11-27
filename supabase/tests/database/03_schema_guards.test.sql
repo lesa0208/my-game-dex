@@ -178,6 +178,8 @@ insert into approved_function_grants values
   -- function checks the staff role, a recent TOTP check and that nobody accepts their own).
   ('record_release_evidence(uuid,bigint,text,text,text,uuid,text)', 'authenticated'), ('accept_release_evidence(uuid,bigint,text)', 'authenticated'),
   ('reject_release_evidence(uuid,text)', 'authenticated'), ('withdraw_release_evidence(uuid,text)', 'authenticated'),
+  -- M18b 4B-1d: the editorial evidence interface's staff reads (each checks the staff role).
+  ('get_release_evidence(uuid)', 'authenticated'), ('list_releases_needing_evidence(uuid,integer)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

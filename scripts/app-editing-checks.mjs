@@ -134,15 +134,18 @@ try {
   check("and gets the form to verify the release", Boolean(verifyRelease));
   await reviewer.browser.submit(`/admin/catalog/releases/${r}`, verifyRelease, { reason: "Serial checked" });
   check("which they verify", verifiedBy("releases", r) === reviewer.id);
+  // 4B-1d: without accepted evidence for its revision, the page says why instead of offering publication.
+  const blockedPage = await reviewer.browser.get(`/admin/catalog/releases/${r}`);
+  check("without evidence, publication isn't offered, and the page says why", !formById(blockedPage.html, "publish-release") && blockedPage.html.includes('data-publication-blocked="no-evidence"'));
+  // Publication needs accepted evidence its publisher didn't accept (synthetic here; the evidence
+  // interface itself is app-evidence-checks).
+  psql(syntheticEvidenceSql(`r.id = '${r}'`));
   const publishPage = await reviewer.browser.get(`/admin/catalog/releases/${r}`);
   const publishForm = formById(publishPage.html, "publish-release");
   check("then get the form to publish it", Boolean(publishForm));
   const selfPublish = await creator.browser.submit(`/admin/catalog/releases/${r}`, publishForm, { reason: "Mine" });
   check("the creator's forged publication is refused by the database", selfPublish.response.status !== 303 && status("releases", r) === "under_review");
   check("and their record page has no form to publish", !formById((await creator.browser.get(`/admin/catalog/releases/${r}`)).html, "publish-release"));
-  // 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here, until the
-  // editorial evidence interface exists).
-  psql(syntheticEvidenceSql(`r.id = '${r}'`));
   const published = await reviewer.browser.submit(`/admin/catalog/releases/${r}`, publishForm, { reason: "Ready" });
   check("the other editor publishes it, with its game", published.response.status === 303 && status("releases", r) === "published" && status("games", g) === "published");
   const slug = psql(`select slug from public.games where id = '${g}';`);

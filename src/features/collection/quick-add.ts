@@ -27,6 +27,8 @@ export type QuickAddRelease = {
   /** The edition as the catalog names it, or null for a standard release. */
   edition: { kind: string | null; name: string | null } | null;
   components: { kind: string; label: string; quantity: number }[];
+  /** 4B-1c: whether it can take an exact copy now (the database decides at add time). */
+  exactCopy: boolean;
 };
 
 export type QuickAddOptions =
@@ -74,8 +76,14 @@ export async function loadQuickAdd(gameSlug: string): Promise<QuickAddOptions> {
         [r.edition?.name, r.variantName, r.localTitle, r.identifiers.productCode, r.publisherName, r.format?.name].filter((v): v is string => Boolean(v)).join(" · ") ||
         `${r.platform.shortName} · ${r.region.label}`,
       mediumLabel: mediumLabel(r.format?.category),
-      edition: r.edition && (r.edition.name || r.edition.kind) ? { kind: r.edition.kind, name: r.edition.name } : null,
-      components: r.components.filter((c): c is typeof c & { label: string } => c.label !== null).map((c) => ({ kind: c.kind, label: c.label, quantity: c.quantity })),
+      edition:
+        r.edition && (r.edition.name || r.edition.kind)
+          ? { kind: r.edition.kind, name: r.edition.name }
+          : null,
+      components: r.components
+        .filter((c): c is typeof c & { label: string } => c.label !== null)
+        .map((c) => ({ kind: c.kind, label: c.label, quantity: c.quantity })),
+      exactCopy: r.exactCopy,
     })),
     copies: ownership ? ownership.copies : null,
     defaultCurrency: currency,

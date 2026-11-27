@@ -19,7 +19,12 @@ import { catalogStatusLabel, piecesEditable, requestStatusLabel, submitterLabel 
 import { LookupNudge } from "@/components/enrichment/lookup-nudge";
 import { wikidataConfigured } from "@/features/enrichment/server";
 import { runDueLookups } from "@/features/review/actions";
-import { getSubmissionEnrichment, getSubmissionReview } from "@/features/review/queries";
+import {
+  getSubmissionEnrichment,
+  getSubmissionReview,
+} from "@/features/review/queries";
+import { getReleaseEvidence } from "@/features/evidence/queries";
+import { EvidencePanel } from "@/components/admin/evidence-panel";
 import { formatWhen } from "@/features/submissions/display";
 import { GAME_KINDS, PIECE_KINDS } from "@/features/submissions/form";
 import { getSubmissionOptions } from "@/features/submissions/queries";
@@ -32,6 +37,11 @@ const NOTICES: Record<string, string> = {
   started: "The review has started. The submitter can no longer change or withdraw it.",
   corrected: "Your corrections are saved.",
   approved: "Approved and published. The submitter has been told.",
+  // M18b 4B-1d
+  evidence_recorded: "The evidence is recorded. Another editor accepts it.",
+  evidence_accepted: "The evidence is accepted for this revision.",
+  evidence_rejected: "The evidence is rejected.",
+  evidence_withdrawn: "The evidence is withdrawn.",
   changes_requested: "Sent back to the submitter with your note.",
   rejected: "Rejected. The submitter has been told.",
   lookup: "Looking it up again. Reload in a moment to see the answer.",
@@ -103,7 +113,13 @@ async function ReviewView({ params, searchParams }: { params: PageProps<"/admin/
   const details = request.details;
   const deleted = submitter.deleted;
   const inReview = request.status === "in_review";
-  const [options, enrichment] = await Promise.all([getSubmissionOptions(), request.kind === "new_game" ? getSubmissionEnrichment(request.id) : Promise.resolve(null)]);
+  const [options, enrichment, evidence] = await Promise.all([
+    getSubmissionOptions(),
+    request.kind === "new_game"
+      ? getSubmissionEnrichment(request.id)
+      : Promise.resolve(null),
+    release ? getReleaseEvidence(release.id) : Promise.resolve(null),
+  ]);
   const configured = wikidataConfigured();
   const waiting = ["open", "in_review", "changes_requested"].includes(request.status);
   // A lookup still waiting (it failed, or never ran) is tried again once this page is open.
@@ -352,17 +368,45 @@ async function ReviewView({ params, searchParams }: { params: PageProps<"/admin/
                 <CorrectionForm target="game" requestId={request.id} revision={game.revision} game={game} />
               </Disclosure>
             ) : null}
+            {/* M18b 4B-1d: approving publishes the release, which needs accepted evidence from another editor. */}
+            <EvidencePanel
+              releaseId={release.id}
+              evidence={evidence}
+              back={`/admin/catalog/${request.id}`}
+              recentMfa={access.recentMfa}
+            />
             <Section id="review-approve" title="Approve and publish">
-              <DecisionForm
-                decision="approve"
-                requestId={request.id}
-                version={request.version}
-                releaseRevision={release.revision}
-                gameRevision={request.created_game && game && game.status !== "published" ? game.revision : null}
-                label="Approve and publish"
-                description={`Verifies and publishes the record as shown under “The record now”, at revision ${release.revision}${request.created_game ? ", with its game" : ""}. Anyone can then find it, and the submitter's copies count as owned.`}
-                note={{ label: "Note to the submitter (optional)", hint: "Shown on their submission's page.", required: false }}
-              />
+              {evidence && !evidence.qualifies ? (
+                <p className="text-sm" data-approval-blocked="no-evidence">
+                  Approval is blocked: no accepted evidence attests this release
+                  as it is now. Record the evidence under Physical evidence;
+                  another editor accepts it, then it can be approved.
+                </p>
+              ) : evidence && !evidence.publishable_by_me ? (
+                <p className="text-sm" data-approval-blocked="own-evidence">
+                  Approval is blocked for you: you accepted all of its evidence,
+                  so another editor approves it.
+                </p>
+              ) : (
+                <DecisionForm
+                  decision="approve"
+                  requestId={request.id}
+                  version={request.version}
+                  releaseRevision={release.revision}
+                  gameRevision={
+                    request.created_game && game && game.status !== "published"
+                      ? game.revision
+                      : null
+                  }
+                  label="Approve and publish"
+                  description={`Verifies and publishes the record as shown under “The record now”, at revision ${release.revision}${request.created_game ? ", with its game" : ""}. Anyone can then find it, and the submitter's copies count as owned.`}
+                  note={{
+                    label: "Note to the submitter (optional)",
+                    hint: "Shown on their submission's page.",
+                    required: false,
+                  }}
+                />
+              )}
             </Section>
             {deleted ? null : (
               <Disclosure title="Ask for changes">

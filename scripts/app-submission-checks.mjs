@@ -94,8 +94,13 @@ async function signedOut() {
     const { response } = await visitor.get(path);
     check(`${path} sends a visitor to sign in`, isRedirect(response) && location(response).includes(`next=${encodeURIComponent(path)}`));
   }
+  // Since M17b the game page reaches the step-by-step add (its release cards' add links), and the steps
+  // link to submitting a release the catalog doesn't have.
   const game = await visitor.get("/games/starfall-odyssey");
-  check("a game page links to submitting a missing release", game.html.includes('href="/submit?game=starfall-odyssey"'));
+  const addHref = /href="(\/games\/starfall-odyssey\/add[^"]*)"/.exec(game.html)?.[1]?.replace(/&amp;/g, "&");
+  check("a game page links to adding a copy step by step", Boolean(addHref), "no link");
+  const steps = addHref ? await visitor.get(addHref) : null;
+  check("whose steps link to submitting a missing release", Boolean(steps?.html.includes('href="/submit?game=starfall-odyssey"')));
   const nothing = await visitor.get("/explore?q=qzsnothinghere");
   check("a search with no results links to submitting a game, starting from the search", nothing.html.includes('href="/submit?title=qzsnothinghere"'));
 }
