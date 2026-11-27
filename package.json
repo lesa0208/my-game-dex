@@ -57,6 +57,7 @@
     "app:game-details-checks": "node scripts/app-game-details-checks.mjs",
     "app:fast-add-checks": "node scripts/app-fast-add-checks.mjs",
     "db:wishlist-checks": "node scripts/db-wishlist-checks.mjs",
+    "db:copy-linking-checks": "node scripts/db-copy-linking-checks.mjs",
     "wishlist:test": "node --experimental-strip-types --no-warnings --test src/features/wishlist/wishlist.test.mjs",
     "app:wishlist-checks": "node scripts/app-wishlist-checks.mjs",
     "app:statistics-checks": "node scripts/app-statistics-checks.mjs",

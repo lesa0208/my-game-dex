@@ -6,7 +6,7 @@
  *   node scripts/db.mjs start | stop | status | reset | migrations | pgtap | suites | test | verify
  *
  * test and verify check that every migration file is applied in order and that every pgTAP
- * file ran and passed (M14b, scripts/lib/pgtap-report.mjs), then run the 23 API suites.
+ * file ran and passed (M14b, scripts/lib/pgtap-report.mjs), then run the 24 API suites.
  * CI runs test on a disposable scratch stack (.github/workflows/ci.yml).
  *
  * All CLI output passes through a redactor, because the CLI prints local keys
@@ -135,6 +135,7 @@ const steps = {
   invitations: () => runNode("db-invitation-checks.mjs"),
   passwords: () => runNode("db-password-checks.mjs"),
   sessions: () => runNode("db-session-checks.mjs"),
+  linking: () => runNode("db-copy-linking-checks.mjs"),
 };
 
 async function runSteps(names) {
@@ -153,7 +154,7 @@ async function runSteps(names) {
 
 async function main() {
   const command = process.argv[2];
-  const suites = ["smoke", "identity", "authorization", "audit", "notifications", "catalog", "imports", "releases", "claims", "wishlist", "search", "collection", "submissions", "review", "relink", "exclusion", "merge", "owner", "mfa", "ownership", "invitations", "passwords", "sessions"];
+  const suites = ["smoke", "identity", "authorization", "audit", "notifications", "catalog", "imports", "releases", "claims", "wishlist", "search", "collection", "submissions", "review", "relink", "exclusion", "merge", "owner", "mfa", "ownership", "invitations", "passwords", "sessions", "linking"];
   const plans = {
     start: ["start"],
     stop: ["stop"],

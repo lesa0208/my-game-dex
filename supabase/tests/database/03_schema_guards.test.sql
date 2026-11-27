@@ -169,6 +169,9 @@ insert into approved_function_grants values
   -- identity changes and history, "Owned: Yes", and preserved claims.
   ('add_unidentified_copy(uuid,uuid,uuid,text,text,text,jsonb)', 'authenticated'), ('set_my_copy_identity(uuid,jsonb)', 'authenticated'),
   ('get_my_copy_history(uuid)', 'authenticated'), ('get_my_game_ownership(uuid)', 'authenticated'), ('get_my_owned_games(uuid[])', 'authenticated'), ('get_my_preserved_claim(uuid)', 'authenticated'),
+  -- M18b 4B-1: an owner links their own unidentified copy to its exact, published release, and
+  -- reads which of their copies could be it. Definers that check the caller themselves.
+  ('get_my_linkable_copies(uuid)', 'authenticated'), ('link_my_copy_to_release(uuid,uuid,bigint,jsonb)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),
