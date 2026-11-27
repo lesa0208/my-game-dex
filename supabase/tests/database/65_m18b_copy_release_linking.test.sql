@@ -4,7 +4,7 @@
 -- nothing behind. Races between sessions are in scripts/db-copy-linking-checks.mjs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(94);
+select plan(98);
 
 -- Staff sessions are live aal2 sessions with a verified TOTP factor, as in 46.
 create function pg_temp.claims(p_user uuid, p_session uuid default null) returns jsonb language plpgsql as $mfa$
@@ -100,10 +100,11 @@ $$;
 -- an owner of anything). fe: the fixtures' editor (nobody verifies a record they created).
 insert into auth.users (id, aud, role, email, email_confirmed_at, instance_id)
 select pg_temp.u(s), 'authenticated', 'authenticated', s || '@example.test', now(), '00000000-0000-0000-0000-000000000000'
-from unnest(array['c1', 'c2', 'c3', 'e5', 'fe']) as s;
+from unnest(array['c1', 'c2', 'c3', 'e5', 'e6', 'fe']) as s;
 update public.profiles set handle = 'lk_' || right(id::text, 2), handle_changed_at = now()
-where id in (select pg_temp.u(s) from unnest(array['c1', 'c2', 'c3', 'e5', 'fe']) s);
-insert into public.staff_roles (user_id, role) values (pg_temp.u('e5'), 'catalog_editor'), (pg_temp.u('fe'), 'catalog_editor');
+where id in (select pg_temp.u(s) from unnest(array['c1', 'c2', 'c3', 'e5', 'e6', 'fe']) s);
+insert into public.staff_roles (user_id, role) values (pg_temp.u('e5'), 'catalog_editor'), (pg_temp.u('e6'), 'catalog_editor'), (pg_temp.u('fe'), 'catalog_editor');
+select pg_temp.claims(pg_temp.u('e6')) is not null as second_editor_ready;
 select pg_temp.claims(pg_temp.u('fe')) is not null as fixture_editor_ready;
 create function pg_temp.fx_on() returns void language plpgsql as $fx$
 begin
@@ -122,9 +123,22 @@ begin
   perform pg_temp.fx_off();
   perform public.verify_game(pg_temp.id(p_name), 'Linking tests', (select revision from public.games where id = pg_temp.id(p_name)));
 end $$;
--- A release, verified and published by e5 unless p_publish is false.
+-- 4B-1b: synthetic physical evidence, recorded by e5 and accepted by e6 through the real
+-- functions (nobody accepts evidence they recorded). Scratch test data, never real evidence.
+create function pg_temp.evidence(p_release uuid) returns void language plpgsql as $$
+declare v uuid; v_claims text := current_setting('request.jwt.claims', true);
+begin
+  v := public.record_release_evidence(p_release, (select revision from public.releases where id = p_release), 'item_photos',
+    'Synthetic test evidence: photos of the cartridge label and box', null, null, 'Linking tests');
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.u('e6'), 'role', 'authenticated', 'aal', 'aal2', 'session_id', pg_temp.u('e6'))::text, true);
+  perform public.accept_release_evidence(v, (select revision from public.releases where id = p_release), 'Linking tests');
+  perform set_config('request.jwt.claims', v_claims, true);
+end $$;
+grant execute on function pg_temp.evidence(uuid) to authenticated;
+-- A release, verified and published by e5 unless p_publish is false, with accepted evidence
+-- unless p_evidence is false.
 create function pg_temp.release(p_name text, p_game text, p_platform text, p_format text, p_region text, p_edition text, p_kind text,
-                                p_publish boolean default true, p_extra jsonb default '{}') returns void language plpgsql as $$
+                                p_publish boolean default true, p_extra jsonb default '{}', p_evidence boolean default true) returns void language plpgsql as $$
 declare r uuid;
 begin
   perform pg_temp.fx_on();
@@ -135,10 +149,13 @@ begin
   if p_publish then
     perform public.verify_release(r, 'Linking tests', (select revision from public.releases where id = r));
     perform public.publish_release(r, 'Linking tests', (select revision from public.releases where id = r));
+    if p_evidence then
+      perform pg_temp.evidence(r);
+    end if;
   end if;
   insert into ids values (p_name, r);
 end $$;
-grant execute on function pg_temp.release(text, text, text, text, text, text, text, boolean, jsonb), pg_temp.game_of(text, text) to authenticated;
+grant execute on function pg_temp.release(text, text, text, text, text, text, text, boolean, jsonb, boolean), pg_temp.game_of(text, text) to authenticated;
 
 -- g "Lnk Lantern Coast" on SNES: us (Standard), us-gh (Greatest Hits reprint), eu (PAL), unk
 -- (region confirmed unknown), and on NES nes-us. Not linkable: pend (never verified), rej
@@ -156,6 +173,8 @@ select pg_temp.release('pend', 'g', 'snes', 'snes-game-pak-na', 'ntsc-uc', 'Limi
 select pg_temp.release('rej', 'g', 'snes', 'snes-game-pak-na', 'ntsc-uc', 'Promo', 'promotional', false);
 select pg_temp.release('exc', 'g', 'snes', 'snes-game-pak-na', 'ntsc-uc', 'Bundle', 'bundle');
 select pg_temp.release('mrg', 'g', 'snes', 'snes-game-pak-na', 'ntsc-uc', 'Standard', 'standard');
+-- noev: published the usual way, with no accepted physical evidence.
+select pg_temp.release('noev', 'g', 'snes', 'snes-game-pak-na', 'ntsc-uc', 'Not for Resale', 'promotional', true, '{}', false);
 select pg_temp.game_of('h', 'Lnk Other Harbor');
 select pg_temp.release('hr', 'h', 'snes', 'snes-game-pak-na', 'ntsc-uc', 'Standard', 'standard');
 select pg_temp.game_of('w', 'Lnk Withdrawn Way');
@@ -225,6 +244,7 @@ select is(pg_temp.err(pg_temp.j(pg_temp.as_ended('c1', format('select public.get
           , 'error: not permitted', 'with an ended session too');
 select alike(pg_temp.err(pg_temp.j(pg_temp.run(null, format('select public.get_my_linkable_copies(%L)::text', pg_temp.id('us')), 'anon'))),
           'error: permission denied%', 'and a visitor can''t run it');
+select is(pg_temp.err(pg_temp.linkable('c1', 'noev')), 'error: release unavailable', 'read: a published release without accepted physical evidence is unavailable');
 select is(pg_temp.err(pg_temp.linkable('c1', 'pend')), 'error: release unavailable', 'read: a release never verified is unavailable');
 select is(pg_temp.err(pg_temp.linkable('c1', 'rej')), 'error: release unavailable', 'read: a rejected release is unavailable');
 select is(pg_temp.err(pg_temp.linkable('c1', 'exc')), 'error: release unavailable', 'read: an excluded release is unavailable');
@@ -282,6 +302,7 @@ select is(pg_temp.err(pg_temp.j(pg_temp.as_user('c1', format('select public.link
 -- ---------------------------------------------------------------------------
 -- 4. Which releases
 -- ---------------------------------------------------------------------------
+select is(pg_temp.err(pg_temp.link('c1', 'k-none', 'noev')), 'error: release unavailable', 'never a published release without accepted physical evidence');
 select is(pg_temp.err(pg_temp.link('c1', 'k-none', 'pend')), 'error: release unavailable', 'never a release that isn''t verified and published');
 select is(pg_temp.err(pg_temp.link('c1', 'k-none', 'rej')), 'error: release unavailable', 'nor a rejected one');
 select is(pg_temp.err(pg_temp.link('c1', 'k-none', 'exc')), 'error: release unavailable', 'nor an excluded one');
@@ -377,12 +398,15 @@ select is(pg_temp.events('k-roll'), 0, 'with no history entry');
 select is(pg_temp.link('c1', 'k-roll', 'us') ->> 'changed', 'true', 'the same request then succeeds');
 
 -- ---------------------------------------------------------------------------
--- 9. Move is unchanged by 4B-1
+-- 9. The legacy identity function (4B-1b: L1 and L3 closed; L2 and L4 await decisions)
 -- ---------------------------------------------------------------------------
 select is(pg_temp.ident('c1', 'k-other', jsonb_build_object('release_id', pg_temp.id('us'))) ->> 'changed', 'true',
-          'set_my_copy_identity still moves a claim to another game''s release (Move''s semantics, documented for review)');
-select is((pg_temp.j(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('k-unkpal'), pg_temp.id('pend')))) ->> 'moved'), 'true',
-          'and relink_my_copy still accepts the owner''s own submission under review (documented for review)');
+          'set_my_copy_identity still moves a claim to another game''s release (L2: Move''s semantics, awaiting a decision)');
+select is(pg_temp.ident('c1', 'k-both', jsonb_build_object('release_id', pg_temp.id('us'))) ->> 'error', 'error: identity conflict [region,edition]',
+          'L3: it no longer replaces a recorded region or edition the release contradicts');
+select is(pg_temp.claim_of('k-both'), '-/snes/pal/reprint/-', 'and the claim is left as recorded');
+select is(pg_temp.err(pg_temp.j(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('k-unkpal'), pg_temp.id('pend'))))), 'error: release unavailable',
+          'L1: relink_my_copy no longer moves a copy onto the owner''s own submission under review');
 
 select * from finish();
 rollback;

@@ -185,8 +185,10 @@ select is(pg_temp.as_user('c1', format('select public.update_collection_item(%L,
           'and can record a piece the new release lists');
 select is(pg_temp.as_user('c1', format('select public.update_collection_item(%L, %L)::text', pg_temp.id('a'), '{"components": [{"kind": "artwork", "label": "Sticker"}]}')), 'error: component unavailable',
           'but still not one it doesn''t');
-select is(pg_temp.relink('c1', 'a', 'mine')::jsonb ->> 'moved', 'true', 'a copy can move to the owner''s own pending submission');
-select is(pg_temp.as_user('c1', format('select public.get_my_collection_item(%L)::text', pg_temp.id('a')))::jsonb ->> 'status', 'pending', 'where it waits for review');
+-- 4B-1b (L1): a copy no longer moves onto a release that isn't published, the owner's own
+-- pending submission included.
+select is(pg_temp.relink('c1', 'a', 'mine'), 'error: release unavailable', 'a copy can''t move to the owner''s own pending submission (4B-1b, L1)');
+select is(pg_temp.as_user('c1', format('select public.get_my_collection_item(%L)::text', pg_temp.id('a')))::jsonb ->> 'status', 'owned', 'it stays on its published release');
 
 -- A copy of a submission that wasn't approved.
 select pg_temp.new_id('b');

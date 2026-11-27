@@ -172,6 +172,10 @@ insert into approved_function_grants values
   -- M18b 4B-1: an owner links their own unidentified copy to its exact, published release, and
   -- reads which of their copies could be it. Definers that check the caller themselves.
   ('get_my_linkable_copies(uuid)', 'authenticated'), ('link_my_copy_to_release(uuid,uuid,bigint,jsonb)', 'authenticated'),
+  -- M18b 4B-1b: physical evidence for a release, recorded and decided by catalog editors (each
+  -- function checks the staff role, a recent TOTP check and that nobody accepts their own).
+  ('record_release_evidence(uuid,bigint,text,text,text,uuid,text)', 'authenticated'), ('accept_release_evidence(uuid,bigint,text)', 'authenticated'),
+  ('reject_release_evidence(uuid,text)', 'authenticated'), ('withdraw_release_evidence(uuid,text)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

@@ -207,6 +207,9 @@ export function relinkErrorMessage(message: unknown): string {
       return "A copy can only move to a release for the same platform. For another platform, add it as a new copy.";
     case "request conflict":
       return "This copy changed while you were choosing. Reload the page and try again.";
+    // 4B-1b (L3): identifying a copy never replaces the region or edition its owner recorded.
+    case "identity conflict":
+      return "The region or edition you recorded for this copy doesn't match this release. If your record is wrong, fix it under \"Change the region or edition\" first, then link it.";
     default:
       return "The copy couldn't be moved. Try again.";
   }

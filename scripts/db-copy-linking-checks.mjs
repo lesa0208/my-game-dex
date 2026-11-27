@@ -2,8 +2,9 @@
  * M18b Phase 4B-1 concurrency checks for linking a copy to its release
  * (link_my_copy_to_release), against the local scratch or test stack. Real database sessions
  * race a link against another link of the same copy, the same request retried, an exclusion
- * (in either order), a catalog edit, a merge, a pairing withdrawal, the owner's own identity
- * correction and the copy's removal. pgTAP (65_m18b_copy_release_linking.test.sql) covers the
+ * (in either order), a catalog edit, a merge, the release leaving the catalog, the withdrawal
+ * of its physical evidence (in either order), the owner's own identity correction and the
+ * copy's removal. pgTAP (65_m18b_copy_release_linking.test.sql) covers the
  * rules in one session; this covers what one session can't: that the locks serialize them,
  * that every condition is checked again after waiting, with no deadlock and no lost,
  * duplicated or overwritten copy.
@@ -91,6 +92,9 @@ function gameWithReleases(name) {
   )
   select (select game_id from r limit 1) || ' ' || (select id from r where region_code = 'ntsc-uc') || ' ' || (select id from r where region_code = 'pal');`).split(" ");
   games.push(game);
+  psql(`insert into private.release_physical_evidence (release_id, recorded_revision, kind, note, recorded_by, status, attested_revision, accepted_by, accepted_at, decided_by, decided_at)
+    select r.id, r.revision, 'item_photos', 'Synthetic race-check evidence, scratch only, never real', '${editor}', 'accepted', r.revision, '${editor}', now(), '${editor}', now()
+    from public.releases r where r.id in ('${us}', '${eu}');`);
   return { game, us, eu };
 }
 const v7 = () => psql(`select private.uuid_v7();`);
@@ -176,7 +180,9 @@ try {
     const [a, b] = await race(`update public.releases set product_code = '${tag}-five-fixed' where id = '${us}';`, reviewed);
     check("the edit goes ahead", a.code === 0, firstLine(a));
     check("the link waits for it", b.ms >= 1000, `${b.ms} ms`);
-    check("and is then refused: the release isn't what was reviewed", b.code !== 0 && b.out.includes("release changed"), firstLine(b));
+    // 4B-1b: the edit is a new revision, which its accepted evidence doesn't attest, so the release is
+    // refused as unavailable before its revision is compared (pgTAP 65 covers "release changed").
+    check("and is then refused: the edited release isn't what was reviewed, nor attested by its evidence", b.code !== 0 && b.out.includes("release unavailable"), firstLine(b));
     check("the copy stays unidentified", state(item) === "claim active", state(item));
   }
 
@@ -210,6 +216,36 @@ update public.games set status = 'excluded' where id = '${game}';`,
     check("the link waits for it", b.ms >= 1000, `${b.ms} ms`);
     check("and is then refused", b.code !== 0 && b.out.includes("release unavailable"), firstLine(b));
     check("the copy stays unidentified", state(item) === "claim active", state(item));
+  }
+
+  console.log("\nA link while the release's physical evidence is being withdrawn");
+  {
+    const { game, us, eu } = gameWithReleases("evidence-a");
+    releases.push(us, eu);
+    const item = claim(game);
+    const evidence = psql(`select id from private.release_physical_evidence where release_id = '${us}';`);
+    const reviewed = link(item, us);
+    const [a, b] = await race(`${as(editor)}\nselect public.withdraw_release_evidence('${evidence}', 'Race check: evidence found unreliable');`, reviewed);
+    check("the withdrawal goes ahead", a.code === 0, firstLine(a));
+    check("the link waits for it", b.ms >= 1000, `${b.ms} ms`);
+    check("and is then refused: the release no longer has accepted evidence", b.code !== 0 && b.out.includes("release unavailable"), firstLine(b));
+    check("the copy stays unidentified", state(item) === "claim active", state(item));
+    check("no deadlock", noDeadlock(a, b));
+  }
+
+  console.log("\nA withdrawal of the evidence while a link to the release is being made");
+  {
+    const { game, us, eu } = gameWithReleases("evidence-b");
+    releases.push(us, eu);
+    const item = claim(game);
+    const evidence = psql(`select id from private.release_physical_evidence where release_id = '${us}';`);
+    const [a, b] = await race(link(item, us), `${as(editor)}\nselect public.withdraw_release_evidence('${evidence}', 'Race check: evidence found unreliable');`);
+    check("the link is made", a.code === 0 && a.out.includes('"changed": true'), a.out.trim());
+    check("the withdrawal waits for it", b.ms >= 1000, `${b.ms} ms`);
+    check("and goes ahead", b.code === 0, firstLine(b));
+    check("the copy linked first stays linked: withdrawal never rewrites a copy", state(item) === `${us} active`, state(item));
+    check("the evidence is withdrawn", psql(`select status from private.release_physical_evidence where id = '${evidence}';`) === "withdrawn");
+    check("no deadlock", noDeadlock(a, b));
   }
 
   console.log("\nA link while the owner corrects the copy in another tab");
@@ -265,6 +301,7 @@ delete from auth.users where id in ('${collector}', '${editor}');
 set local session_replication_role = replica;
 delete from private.catalog_exclusion_copies where exclusion_id in (select id from private.catalog_exclusions where release_id = any (${list(releases)}));
 delete from private.catalog_exclusions where release_id = any (${list(releases)});
+delete from private.release_physical_evidence where release_id in (select id from public.releases where game_id = any (${list(games)}));
 delete from private.catalog_record_origins where game_id = any (${list(games)}) or release_id in (select id from public.releases where game_id = any (${list(games)}));
 delete from private.catalog_verifications where game_id = any (${list(games)}) or release_id in (select id from public.releases where game_id = any (${list(games)}));
 delete from public.releases where game_id = any (${list(games)});
@@ -280,6 +317,7 @@ commit;`);
     + (select count(*) from private.catalog_record_origins o where not exists (select 1 from public.games g where g.id = o.game_id) and not exists (select 1 from public.releases r where r.id = o.release_id))
     + (select count(*) from private.catalog_verifications v where not exists (select 1 from public.games g where g.id = v.game_id) and not exists (select 1 from public.releases r where r.id = v.release_id))
     + (select count(*) from private.handle_holds where handle like '${tag}\\_%')
+    + (select count(*) from private.release_physical_evidence e where not exists (select 1 from public.releases r where r.id = e.release_id))
     + (select count(*) from private.game_title_keys k where k.game_id = any (${list(games)}));`);
   check("synthetic records removed", left === "0", left);
 }

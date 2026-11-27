@@ -5,7 +5,7 @@
 -- Races between claims and exclusions are in db-ownership-claim-checks.mjs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(166);
+select plan(168);
 
 -- Staff sessions are live aal2 sessions with a verified TOTP factor, as in 27.
 create function pg_temp.claims(p_user uuid, p_session uuid default null) returns jsonb language plpgsql as $mfa$
@@ -330,8 +330,11 @@ select is(pg_temp.ident('c1', 'q4', '{"release_id": "00000000-0000-0000-0000-000
 select is(pg_temp.ident('c1', 'q4', '{"release_id": "x"}') ->> 'error', 'error: invalid identity', 'a malformed identity is refused');
 select is(pg_temp.ident('c1', 'q4', jsonb_build_object('release_id', pg_temp.id('us'), 'region_code', 'pal')) ->> 'error', 'error: invalid identity', 'and a release with claim fields');
 select is(pg_temp.ident('c1', 'q4', pg_temp.to_claim('g', 'snes', 'unknown')) ->> 'error', 'error: invalid region', 'and a claim with the unknown region');
+select is(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('q3'), pg_temp.id('us-gh'))), 'error: identity conflict',
+          'relink_my_copy doesn''t replace a recorded edition the release contradicts (4B-1b, L3)');
+select is(pg_temp.ident('c1', 'q3', pg_temp.to_claim('g', 'snes', null, 'reprint', 'Greatest Hits')) ->> 'changed', 'true', 'the owner corrects the claim first');
 select is(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('q3'), pg_temp.id('us-gh')))::jsonb - 'release_id',
-          '{"moved": true, "record_status": "active"}', 'relink_my_copy identifies a claim too');
+          '{"moved": true, "record_status": "active"}', 'then relink_my_copy identifies it');
 select is((select string_agg(e.source, ',' order by e.changed_at, e.id) from private.collection_item_identity_events e where e.item_id = pg_temp.id('q4')),
           'owner,owner,owner', 'each of the owner''s changes is in the history');
 select is(jsonb_array_length(pg_temp.history('c1', 'q4')), 3, 'which the owner reads');

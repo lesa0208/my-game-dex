@@ -90,7 +90,7 @@ select is(
 select is(
   (select array_agg(p.oid::regprocedure::text collate "C" order by p.oid::regprocedure::text collate "C") from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and p.prosecdef),
   array[
-    'accept_follow_request(uuid)', 'accept_ownership_transfer(uuid)', 'account_deletion_blocked(uuid)', 'add_game_alias(uuid,text,game_alias_kind,text,text,text)', 'add_wishlist_item(uuid,jsonb,jsonb)',
+    'accept_follow_request(uuid)', 'accept_ownership_transfer(uuid)', 'accept_release_evidence(uuid,bigint,text)', 'account_deletion_blocked(uuid)', 'add_game_alias(uuid,text,game_alias_kind,text,text,text)', 'add_wishlist_item(uuid,jsonb,jsonb)',
     'approve_review_batch(uuid,text)', 'approve_review_batch_as_seen(uuid,text,integer)', 'approve_submission(uuid,integer,bigint,bigint,text,text)', 'block_user(uuid)', 'can_review_submissions()', 'cancel_follow_request(uuid)',
     'cancel_owner_recovery(uuid,text)', 'cancel_ownership_transfer(uuid,text)', 'claim_handle(text)', 'claim_submission_enrichments(uuid,integer)', 'complete_my_password_setup()', 'confirm_owner_recovery(uuid)',
     'create_account_invitation(text,text)', 'create_game(text,game_kind,text,text,date,date_precision,text)', 'create_release(uuid,uuid,text,text,jsonb,text)', 'create_review_batch(uuid,uuid,text)', 'decide_submission_enrichment(uuid,text,text,text)', 'delete_notification(uuid)',
@@ -108,14 +108,14 @@ select is(
     'invitation_revocation_target(uuid)', 'link_my_copy_to_release(uuid,uuid,bigint,jsonb)', 'list_catalog_platforms()', 'list_publication_queue(text,text,timestamp with time zone,uuid,uuid,integer)', 'list_review_batch_members(uuid,text,uuid,integer)', 'list_review_batches(text,text,uuid,integer)', 'mark_notifications_read(uuid)', 'merge_release(uuid,uuid,text,text,text,text[],boolean)', 'my_catalog_submissions(uuid,integer)',
     'my_submission_enrichment(uuid)', 'my_submission_for_release(uuid)', 'private.account_standing(uuid)', 'private.block_peers()', 'private.can_claim(uuid,uuid)', 'private.can_exercise_owner_authority()',
     'private.can_read_release(uuid)', 'private.can_use_release(uuid)', 'private.can_view_collection(uuid)', 'private.can_view_connections(uuid)', 'private.can_view_level(uuid,visibility_level)',
-    'private.check_catalog_publication()', 'private.check_moved_copy_release()', 'private.check_new_copy_release()', 'private.copy_link_comparison(collection_items,releases)', 'private.copy_link_conflicts(collection_items,releases)', 'private.guard_catalog_record_origin()', 'private.handle_new_user()',
+    'private.check_catalog_publication()', 'private.check_moved_copy_release()', 'private.check_new_copy_release()', 'private.copy_link_comparison(collection_items,releases)', 'private.copy_link_conflicts(collection_items,releases)', 'private.evidence_independence_problem(uuid,releases,private.release_physical_evidence)', 'private.guard_catalog_record_origin()', 'private.handle_new_user()',
     'private.has_staff_role(staff_role)', 'private.hold_handle_on_delete()', 'private.is_accepted_follower(uuid)', 'private.is_active_user()', 'private.is_blocked_between(uuid)',
     'private.is_catalog_editor()', 'private.is_designated_owner(uuid)', 'private.lock_claimable_game(uuid,uuid)', 'private.lock_usable_release(uuid,uuid)', 'private.mature_totp_factor_count(uuid)',
     'private.mfa_recent(interval)', 'private.mfa_session_ok()', 'private.my_preserved_claims(uuid[])', 'private.my_preserved_releases(uuid[])', 'private.notify_follow_change()',
     'private.owner_authority_refusal()', 'private.owner_integrity()', 'private.protect_owner_admin_role()', 'private.protect_owner_profile()', 'private.protect_owner_status()',
-    'private.record_copy_identity_change()', 'private.release_link_problem(releases)', 'private.require_active_user()', 'private.require_verified_user()', 'private.session_is_live()', 'private.sync_catalog_verification()',
+    'private.record_copy_identity_change()', 'private.release_evidence_current(releases)', 'private.release_identity_problem(releases)', 'private.release_link_problem(releases)', 'private.require_active_user()', 'private.require_verified_user()', 'private.session_is_live()', 'private.sync_catalog_verification()',
     'private.totp_factor_count(uuid,interval)', 'private.validate_display_name()', 'provider_image_allowed(text,text)', 'publish_game_identity(uuid,uuid[],text,bigint)', 'publish_game_identity_as_seen(uuid,uuid[],text,bigint,timestamp with time zone[])', 'publish_release(uuid,text,bigint)', 'reconcile_invitation(uuid)',
-    'record_batch_outcome(uuid,uuid,text,text,text)', 'record_invitation_delivery(uuid,text,text)', 'record_submission_enrichment(uuid,uuid,jsonb)', 'register_my_verified_factors()', 'register_succession_document(text,text)', 'reject_follow_request(uuid)',
+    'record_batch_outcome(uuid,uuid,text,text,text)', 'record_invitation_delivery(uuid,text,text)', 'record_release_evidence(uuid,bigint,text,text,text,uuid,text)', 'record_submission_enrichment(uuid,uuid,jsonb)', 'register_my_verified_factors()', 'register_succession_document(text,text)', 'reject_follow_request(uuid)', 'reject_release_evidence(uuid,text)',
     'reject_review_batch(uuid,text)', 'reject_submission(uuid,integer,text,text)', 'relink_my_copy(uuid,uuid)', 'remove_follower(uuid)', 'remove_game_alias(uuid,text)',
     'remove_wishlist_item(uuid)', 'request_follow(uuid)', 'request_invitation_resend(uuid,text)', 'request_invitation_revocation(uuid,text)', 'request_submission_changes(uuid,integer,text,text)', 'request_submission_enrichment(uuid)',
     'resolve_catalog_review(uuid,text)', 'resolve_merged_release(uuid)', 'restore_exclusion(uuid,integer,text)', 'restore_game_platform(uuid,text,bigint)', 'resubmit_my_submission(uuid,text)',
@@ -125,7 +125,7 @@ select is(
     'start_ownership_transfer(uuid,text)', 'start_submission_review(uuid,integer,text)', 'submit_game(text,game_kind,integer,text,text,text,jsonb,jsonb,text,boolean)', 'submit_game_once(uuid,text,game_kind,integer,text,text,text,jsonb,jsonb,text,boolean)', 'submit_release(uuid,text,text,text,jsonb,jsonb,text,boolean)',
     'submit_release_once(uuid,uuid,text,text,text,jsonb,jsonb,text,boolean)', 'take_request_slot(text)', 'unblock_user(uuid)', 'unfollow(uuid)', 'update_game(uuid,jsonb,text)',
     'update_my_submission(uuid,jsonb)', 'update_release(uuid,jsonb,text)', 'update_wishlist_item(uuid,jsonb)', 'verify_game(uuid,text,bigint)', 'verify_game_platform(uuid,uuid,jsonb,text,bigint)',
-    'verify_release(uuid,text,bigint)', 'withdraw_game_platform(uuid,uuid,text,bigint)', 'withdraw_my_submission(uuid)'
+    'verify_release(uuid,text,bigint)', 'withdraw_game_platform(uuid,uuid,text,bigint)', 'withdraw_my_submission(uuid)', 'withdraw_release_evidence(uuid,text)'
   ],
   'only the expected functions are SECURITY DEFINER'
 );

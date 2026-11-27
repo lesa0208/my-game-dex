@@ -70,7 +70,10 @@ const as = (who) =>
 
 // A published game with one published release, so excluding the release excludes it. A
 // published game needs its pairing and release, checked at commit: one statement.
-const gameWithRelease = (name) =>
+// A release may be given another format, region and edition (default: a North American Standard
+// Game Pak). 4B-1b (L3): identifying a claim refuses a recorded region or edition the release
+// contradicts, so a race that identifies a claim uses a release matching it.
+const gameWithRelease = (name, { format = "snes-game-pak-na", region = "ntsc-uc", edition = "Standard", kind = "standard" } = {}) =>
   psql(`with g as (
     insert into public.games (slug, title, sort_title, kind, status, verified_at)
     values ('${tag}-${name}', '${tag} ${name}', '${tag} ${name}', 'game', 'published', now()) returning id
@@ -79,7 +82,7 @@ const gameWithRelease = (name) =>
     select g.id, p.id, 'published' from g, public.platforms p where p.slug = 'snes' returning game_id
   ), r as (
     insert into public.releases (game_id, platform_id, media_format_code, region_code, edition_name, edition_kind, media_count, packaging_code, product_code, status, verified_at)
-    select gp.game_id, p.id, 'snes-game-pak-na', 'ntsc-uc', 'Standard', 'standard', 1, 'cardboard-box', '${tag}-${name}', 'published', now() from gp, public.platforms p where p.slug = 'snes' returning id, game_id
+    select gp.game_id, p.id, '${format}', '${region}', '${edition}', '${kind}', 1, 'cardboard-box', '${tag}-${name}', 'published', now() from gp, public.platforms p where p.slug = 'snes' returning id, game_id
   )
   select r.game_id || ' ' || r.id from r;`).split(" ");
 const snes = psql(`select id from public.platforms where slug = 'snes';`);
@@ -129,7 +132,8 @@ try {
     check("no deadlock", noDeadlock(a, b));
 
     console.log("\nThe owner moves a preserved claim while it's being restored");
-    const [other, otherRelease] = gameWithRelease("three");
+    // The claim is a PAL "Platinum" reprint (claim() above): the release it moves to is one.
+    const [other, otherRelease] = gameWithRelease("three", { format: "snes-cartridge-jp-pal", region: "pal", edition: "Platinum", kind: "reprint" });
     games.push(other);
     releases.push(otherRelease);
     const [c, d] = await race(`${as(collector)}\nselect public.set_my_copy_identity('${item}', '{"release_id": "${otherRelease}"}');`, restore(release));
