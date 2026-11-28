@@ -1,6 +1,6 @@
 # Pending collection entries (M18b proposal, not built)
 
-**Status:** a proposal for the product owner, 2026-11-27. No schema change is made until it's approved.
+**Status:** superseded on 2026-11-28. The product owner replaced this proposal with private games ([private-games-discovery-m19.md](private-games-discovery-m19.md)); existing submission workflows are unchanged. Kept as the record of what was considered.
 
 **The problem.** Since 4B-1c, a collector who submits a game the published catalog doesn't have can't record their copy:
 - a copy on the pending release would follow an editor's corrections silently, and isn't evidence-backed;

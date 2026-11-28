@@ -1,4 +1,4 @@
-import { ChartColumn, CircleCheck, FlaskConical, GitMerge, Heart, LayoutGrid, Library, Plus, PlugZap, SearchX, TimerReset, TriangleAlert } from "lucide-react";
+import { ChartColumn, CircleCheck, FlaskConical, GitMerge, Heart, LayoutGrid, Library, Lock, Plus, PlugZap, SearchX, TimerReset, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,6 +14,7 @@ import { requireViewerWithHandle } from "@/features/account/queries";
 import { completenessLabel } from "@/features/collection/details";
 import {
   collectionHref,
+  type CollectionNotice,
   type CollectionParams,
   DEFAULT_PARAMS,
   readCollectionParams,
@@ -134,11 +135,17 @@ async function CollectionResults({ params, summary }: { params: CollectionParams
   );
 }
 
-function Notice({ notice }: { notice: "removed" | "already_removed" }) {
+const NOTICES: Record<CollectionNotice, string> = {
+  removed: "The copy was removed from your collection.",
+  already_removed: "That copy had already been removed.",
+  private_removed: "The private game and its copies were removed from your collection.",
+};
+
+function Notice({ notice }: { notice: CollectionNotice }) {
   return (
     <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2.5 text-sm font-medium">
       <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-primary-text" />
-      {notice === "removed" ? "The copy was removed from your collection." : "That copy had already been removed."}
+      {NOTICES[notice]}
     </p>
   );
 }
@@ -160,12 +167,20 @@ async function CollectionView({ searchParams }: { searchParams: PageProps<"/coll
           icon={Library}
           title="Your collection is empty"
           action={
-            <Button asChild size="lg">
-              <Link href="/explore">Find a game to add</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild size="lg">
+                <Link href="/explore">Find a game to add</Link>
+              </Button>
+              <Button asChild variant="secondary" size="lg">
+                <Link href="/collection/private/new">
+                  <Lock aria-hidden="true" />
+                  Add a Private Game
+                </Link>
+              </Button>
+            </div>
           }
         >
-          Find a game in Explore, choose the release you own and add it. Each physical copy you add appears here.
+          Find a game in Explore, choose the release you own and add it. Each physical copy you add appears here. A game that isn&apos;t in the catalog can be added as a private game, which only you can see.
         </EmptyState>
       </>
     );
@@ -236,6 +251,12 @@ export default function CollectionPage({ searchParams }: PageProps<"/collection"
               <Link href="/collection/wishlist">
                 <Heart aria-hidden="true" />
                 Wishlist
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="/collection/private/new">
+                <Lock aria-hidden="true" />
+                Add a Private Game
               </Link>
             </Button>
             <Button asChild variant="secondary" size="lg">

@@ -20,6 +20,8 @@ export const STATUSES = [
   { value: "invalid", label: "No longer in the catalog" },
   // M12a: copies that name no release, only the owner's claim.
   { value: "unidentified", label: "Exact release not identified" },
+  // M19: copies of the owner's private games.
+  { value: "private", label: "Private games" },
 ] as const;
 
 export const COMPLETENESS_FILTERS = [
@@ -78,7 +80,7 @@ export function collectionQuery(params: CollectionParams): string {
   return search.toString();
 }
 
-export function collectionHref(params: CollectionParams, notice?: "removed" | "already_removed"): string {
+export function collectionHref(params: CollectionParams, notice?: CollectionNotice): string {
   const search = new URLSearchParams(collectionQuery(params));
   if (notice) search.set("notice", notice);
   const query = search.toString();
@@ -95,9 +97,11 @@ export function hasFilters(params: CollectionParams): boolean {
   return Boolean(params.query || params.platform || params.completeness || params.status);
 }
 
-export function readNotice(search: Search): "removed" | "already_removed" | null {
+export type CollectionNotice = "removed" | "already_removed" | "private_removed";
+
+export function readNotice(search: Search): CollectionNotice | null {
   const notice = first(search, "notice");
-  return notice === "removed" || notice === "already_removed" ? notice : null;
+  return notice === "removed" || notice === "already_removed" || notice === "private_removed" ? notice : null;
 }
 
 /**

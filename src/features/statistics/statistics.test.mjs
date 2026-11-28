@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { computeStatistics, NOT_IN_CATALOG, NOT_RECORDED, percent, standingOf } from "./compute.ts";
+import { computeStatistics, NOT_IN_CATALOG, NOT_RECORDED, percent, PRIVATE_GAME_PREFIX, standingOf } from "./compute.ts";
 
 let n = 0;
 const release = (game, platform, region, format = "snes-game-pak-na", status = "published") => ({ id: `r-${game}-${platform}-${region}-${format}-${status}`, game_id: game, platform_id: platform, region_code: region, media_format_code: format, status });
@@ -14,6 +14,7 @@ const copy = (r, extra = {}) => ({
   claimed_game_id: null,
   claimed_platform_id: null,
   claimed_region_code: null,
+  private_game_id: null,
   completeness: null,
   record_status: "active",
   release: r ? { game_id: r.game_id, platform_id: r.platform_id, region_code: r.region_code, media_format_code: r.media_format_code, status: r.status } : null,
@@ -153,4 +154,24 @@ test("the statistics read names the owner, pages by id and never reads private d
   assert.doesNotMatch(src, /collection_item_private|purchase_price|acquired_on|storage_location|notes|SECRET_KEY|service_role|createClient\(/);
   const columns = /const COPY_COLUMNS =\s*"([^"]+)"/.exec(src)[1];
   assert.doesNotMatch(columns, /price|acquired|notes|storage|visibility|owner_id/);
+});
+
+// M19: a copy of the collector's own private game.
+const privateCopy = (game, platform, region = null, extra = {}) => copy(null, { private_game_id: game, claimed_platform_id: platform, claimed_region_code: region, ...extra });
+
+test("private games: owned copies and games of their own, never catalog releases", () => {
+  const a = release("g1", "snes", "pal");
+  const s = computeStatistics([copy(a), privateCopy("p1", "snes", "pal", { completeness: "loose" }), privateCopy("p1", "snes"), privateCopy("p2", "nintendo-64")]);
+  assert.equal(s.copies, 4);
+  assert.equal(s.games, 3, "each private game is one game");
+  assert.equal(s.systems, 2);
+  assert.equal(s.standing.private, 3);
+  assert.equal(s.standing.owned, 1, "owned stays confirmed releases only");
+  assert.equal(s.standing.unidentified, 0);
+  assert.equal(s.copiesWithoutGame, 0);
+  assert.deepEqual(byKey(s.formats), { "snes-game-pak-na": 1, [NOT_RECORDED]: 3 }, "a private copy has no format recorded");
+  assert.deepEqual(byKey(s.regions), { pal: 2, [NOT_RECORDED]: 2 });
+  assert.deepEqual(s.several.top, [{ gameId: PRIVATE_GAME_PREFIX + "p1", copies: 2, releases: 0, systems: 1 }]);
+  assert.equal(s.several.releases, 0, "a private game's copies are never several copies of a release");
+  assert.equal(standingOf(privateCopy("p3", "snes", null, { record_status: "active" })), "private");
 });

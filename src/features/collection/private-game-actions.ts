@@ -1,0 +1,144 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { signInHref } from "@/features/auth/redirect";
+
+import { latestAcquisitionDate, readCopyDetails } from "./details";
+import { collectionHref, copyHref, readCollectionParams } from "./list-params";
+import { addPrivateGame, addPrivateGameCopy, type PrivateCopyClaim, removePrivateGame, setPrivateCopyClaim, updatePrivateGame } from "./private-games";
+import { UUID, uuidv7 } from "./uuid";
+
+/**
+ * M19 Phase 1: the forms for private games. The owner is always the session's user; the
+ * database functions check the account, the game's owner and every value again. A private
+ * game creates nothing in the catalog and no task for anyone.
+ */
+
+function field(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function claimOf(formData: FormData): PrivateCopyClaim {
+  return {
+    region_code: field(formData, "region") || null,
+    edition_kind: field(formData, "edition_kind") || null,
+    edition_name: field(formData, "edition_name").trim() || null,
+  };
+}
+
+function backOf(formData: FormData) {
+  return readCollectionParams(new URLSearchParams([...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string")));
+}
+
+function withNotice(href: string, notice: string, hash = "") {
+  return `${href}${href.includes("?") ? "&" : "?"}notice=${notice}${hash}`;
+}
+
+export type AddPrivateGameState = {
+  status: "idle" | "error" | "signed_out" | "existing";
+  message: string | null;
+  /** The id the form sends next. */
+  itemId: string;
+  /** The owner's private game with the same title on the same platform, when there is one. */
+  existingId: string | null;
+};
+
+/**
+ * "Add a Private Game": the title and platform, and optionally what the owner knows about
+ * their copy. The form carries the copy's UUIDv7 from the render, so a double click or retry
+ * gets the same copy back. If the owner already has this game on this platform, nothing is
+ * added and the form offers "Add another copy" of it instead (mode "copy"). An addition opens
+ * the new copy's page.
+ */
+export async function addPrivateGameFromForm(state: AddPrivateGameState, formData: FormData): Promise<AddPrivateGameState> {
+  const itemId = field(formData, "item_id");
+  const read = readCopyDetails((name) => field(formData, name), [], latestAcquisitionDate());
+  if ("error" in read) return { ...state, status: "error", message: read.error, itemId };
+  const claim = claimOf(formData);
+
+  if (field(formData, "mode") === "copy") {
+    const privateGameId = field(formData, "private_game_id");
+    const outcome = await addPrivateGameCopy({ itemId, privateGameId, claim, details: read.details });
+    if (!outcome.ok) {
+      if (outcome.reason === "signed_out") return { ...state, status: "signed_out", message: "Sign in to add to your collection.", itemId };
+      return { ...state, status: "error", message: outcome.message, itemId: outcome.renewId ? uuidv7() : itemId };
+    }
+    refresh();
+    redirect(`/collection/${outcome.data.itemId}?notice=private_copy_added`);
+  }
+
+  const outcome = await addPrivateGame({ itemId, title: field(formData, "title"), platformId: field(formData, "platform_id"), claim, details: read.details });
+  if (!outcome.ok) {
+    if (outcome.reason === "signed_out") return { ...state, status: "signed_out", message: "Sign in to add to your collection.", itemId };
+    return { ...state, status: "error", message: outcome.message, itemId: outcome.renewId ? uuidv7() : itemId, existingId: null };
+  }
+  if (outcome.data.existing || !outcome.data.itemId) {
+    return { status: "existing", message: null, itemId, existingId: outcome.data.privateGameId };
+  }
+  refresh();
+  redirect(`/collection/${outcome.data.itemId}?notice=private_added`);
+}
+
+export type PrivateGameFormState = { status: "idle" | "error"; message: string | null };
+
+/** Renames a private game or moves it to another platform, from one of its copies' pages. */
+export async function changePrivateGame(_state: PrivateGameFormState, formData: FormData): Promise<PrivateGameFormState> {
+  const itemId = field(formData, "item_id");
+  const back = backOf(formData);
+  if (!UUID.test(itemId)) return { status: "error", message: "This copy isn't in your collection any more." };
+  const outcome = await updatePrivateGame(field(formData, "private_game_id"), field(formData, "title"), field(formData, "platform_id"));
+  if (!outcome.ok) {
+    if (outcome.reason === "signed_out") redirect(signInHref(copyHref(itemId, back)));
+    return { status: "error", message: outcome.message };
+  }
+  refresh();
+  redirect(withNotice(copyHref(itemId, back), outcome.data.changed ? "private_game" : "identity_same"));
+}
+
+/** Sets one private copy's region and edition. */
+export async function changePrivateCopyClaim(_state: PrivateGameFormState, formData: FormData): Promise<PrivateGameFormState> {
+  const itemId = field(formData, "item_id");
+  const back = backOf(formData);
+  if (!UUID.test(itemId)) return { status: "error", message: "This copy isn't in your collection any more." };
+  const outcome = await setPrivateCopyClaim(itemId, claimOf(formData));
+  if (!outcome.ok) {
+    if (outcome.reason === "signed_out") redirect(signInHref(copyHref(itemId, back)));
+    return { status: "error", message: outcome.message };
+  }
+  refresh();
+  redirect(withNotice(copyHref(itemId, back), outcome.data.changed ? "identity" : "identity_same"));
+}
+
+/** Adds another copy of a private game from one of its copies' pages, then opens it to edit. */
+export async function addAnotherPrivateCopy(_state: PrivateGameFormState, formData: FormData): Promise<PrivateGameFormState> {
+  const fromItem = field(formData, "from_item");
+  const back = backOf(formData);
+  const outcome = await addPrivateGameCopy({
+    itemId: field(formData, "item_id"),
+    privateGameId: field(formData, "private_game_id"),
+    claim: { region_code: null, edition_kind: null, edition_name: null },
+    details: {},
+  });
+  if (!outcome.ok) {
+    if (outcome.reason === "signed_out") redirect(signInHref(UUID.test(fromItem) ? copyHref(fromItem, back) : "/collection"));
+    return { status: "error", message: outcome.message };
+  }
+  refresh();
+  redirect(withNotice(`/collection/${outcome.data.itemId}?edit=1`, "private_copy_added", "#edit"));
+}
+
+/** Removes a private game and every copy of it, after the owner confirms. */
+export async function removePrivateGameFromForm(_state: PrivateGameFormState, formData: FormData): Promise<PrivateGameFormState> {
+  const back = backOf(formData);
+  if (field(formData, "confirm") !== "yes") return { status: "error", message: "Tick the box to confirm you want to remove the game and every copy of it." };
+  const outcome = await removePrivateGame(field(formData, "private_game_id"));
+  if (!outcome.ok) {
+    if (outcome.reason === "signed_out") redirect(signInHref("/collection"));
+    if (outcome.message !== "This private game isn't in your collection any more.") return { status: "error", message: outcome.message };
+  }
+  refresh();
+  redirect(collectionHref(back, "private_removed"));
+}

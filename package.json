@@ -58,6 +58,7 @@
     "app:fast-add-checks": "node scripts/app-fast-add-checks.mjs",
     "db:wishlist-checks": "node scripts/db-wishlist-checks.mjs",
     "db:copy-linking-checks": "node scripts/db-copy-linking-checks.mjs",
+    "db:private-games-checks": "node scripts/db-private-games-checks.mjs",
     "wishlist:test": "node --experimental-strip-types --no-warnings --test src/features/wishlist/wishlist.test.mjs",
     "app:wishlist-checks": "node scripts/app-wishlist-checks.mjs",
     "app:statistics-checks": "node scripts/app-statistics-checks.mjs",
@@ -110,6 +111,7 @@
     "app:evidence-checks": "node scripts/app-evidence-checks.mjs",
     "app:game-page-checks": "node scripts/app-game-page-checks.mjs",
     "app:physical-releases-checks": "node scripts/app-physical-releases-checks.mjs",
+    "app:private-games-checks": "node scripts/app-private-games-checks.mjs",
     "app:sign-up-checks": "node scripts/app-sign-up-checks.mjs"
   },
   "dependencies": {

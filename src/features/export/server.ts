@@ -66,7 +66,7 @@ const byKey = (rows: Row[], key: string) => new Map(rows.map((r) => [String(r[ke
 const RELEASE_COLUMNS =
   "id,game_id,platform_id,region_code,edition_name,edition_kind,variant_name,product_code,barcode,local_title,publisher_name,media_format_code,media_count,packaging,packaging_code,languages,release_date,release_date_precision,status";
 const ITEM_COLUMNS =
-  "id,release_id,claimed_game_id,claimed_platform_id,claimed_region_code,claimed_edition_kind,claimed_edition_name,completeness,overall_condition,box_condition,media_condition,manual_condition,visibility,record_status,invalidated_at,created_at,updated_at";
+  "id,release_id,claimed_game_id,claimed_platform_id,claimed_region_code,claimed_edition_kind,claimed_edition_name,private_game_id,completeness,overall_condition,box_condition,media_condition,manual_condition,visibility,record_status,invalidated_at,created_at,updated_at";
 
 export async function* exportChunks(supabase: Client, account: { id: string; email: string | null }, now: Date): AsyncGenerator<string> {
   const me = account.id;
@@ -104,14 +104,19 @@ export async function* exportChunks(supabase: Client, account: { id: string; ema
     const ids = items.map((i) => String(i.id));
     // M12a: an unidentified copy names no release, only a claimed game.
     const releaseIds = [...new Set(items.filter((i) => i.release_id != null).map((i) => String(i.release_id)))];
+    // M19: a private game's copy names the person's own private game instead.
+    const privateGameIds = [...new Set(items.filter((i) => i.private_game_id != null).map((i) => String(i.private_game_id)))];
 
-    const [priv, pieces, releases] = await Promise.all([
+    const [priv, pieces, releases, privateGames] = await Promise.all([
       allRows((a, b) => supabase.from("collection_item_private").select("item_id,acquired_on,purchase_price,currency,notes,storage_location").eq("owner_id", me).in("item_id", ids).order("item_id").range(a, b)),
       allRows((a, b) => supabase.from("collection_item_components").select("item_id,kind,label,condition").eq("owner_id", me).in("item_id", ids).order("item_id").order("kind").order("label").range(a, b)),
       releaseIds.length ? allRows((a, b) => supabase.from("releases").select(RELEASE_COLUMNS).in("id", releaseIds).order("id").range(a, b)) : Promise.resolve([] as Row[]),
+      privateGameIds.length
+        ? allRows((a, b) => supabase.from("private_games").select("id,title").eq("owner_id", me).in("id", privateGameIds).order("id").range(a, b))
+        : Promise.resolve([] as Row[]),
     ]);
     const releaseMap = byKey(releases, "id");
-    const gameIds = [...new Set([...releases.map((r) => String(r.game_id)), ...items.filter((i) => i.release_id == null).map((i) => String(i.claimed_game_id))])];
+    const gameIds = [...new Set([...releases.map((r) => String(r.game_id)), ...items.filter((i) => i.release_id == null && i.claimed_game_id != null).map((i) => String(i.claimed_game_id))])];
     const games = gameIds.length ? await allRows((a, b) => supabase.from("games").select("id,slug,title,kind,status").in("id", gameIds).order("id").range(a, b)) : [];
 
     // Copies whose release the catalog no longer shows them: excluded ones keep a title.
@@ -122,7 +127,7 @@ export async function* exportChunks(supabase: Client, account: { id: string; ema
       for (const [id, value] of Object.entries(titles)) preserved.set(id, value);
     }
 
-    const lookups: Lookups = { ...reference, releases: releaseMap, games: byKey(games, "id"), preserved };
+    const lookups: Lookups = { ...reference, releases: releaseMap, games: byKey(games, "id"), preserved, privateGames: byKey(privateGames, "id") };
     const privByItem = byKey(priv, "item_id");
     const piecesByItem = new Map<string, Row[]>();
     for (const p of pieces) piecesByItem.set(String(p.item_id), [...(piecesByItem.get(String(p.item_id)) ?? []), p]);

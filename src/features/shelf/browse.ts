@@ -43,6 +43,11 @@ export type ShelfItem = {
   /** M17b, a collector's copy only: its platform's full name and its edition, as recorded. */
   platformName?: string | null;
   edition?: string | null;
+  /**
+   * M19, a collector's copy only: a copy of their own private game. Drawn as its platform's
+   * plain shell with a blank label (no title, no generated art), and marked private.
+   */
+  privateGame?: boolean;
 };
 
 export type ShelfSort = "title" | "year" | "acquired" | "added" | "condition";

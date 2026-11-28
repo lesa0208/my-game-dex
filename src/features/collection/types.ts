@@ -9,7 +9,14 @@
  * a game and platform, with region and edition each optional. It is the owner's own
  * record, never a verified catalog release.
  */
-export type CopyStatus = "owned" | "pending" | "not_approved" | "invalid" | "unidentified";
+/**
+ * "private" (M19): a copy of the owner's own private game, a game the catalog doesn't have. It
+ * names no catalog game or release; only its owner ever reads it.
+ */
+export type CopyStatus = "owned" | "pending" | "not_approved" | "invalid" | "unidentified" | "private";
+
+/** M19: the owner's private game a copy is of: their own title, never a catalog record. */
+export type CopyPrivateGame = { id: string; title: string; /** The owner's copies of it. */ copies: number };
 
 /** M12a: what an unidentified copy claims. Null region or edition: the owner isn't sure. */
 export type CopyClaim = {
@@ -50,9 +57,12 @@ export type CollectionEntry = {
   copies_of_release: number;
   game: { id: string; /** Null while the game is a pending submission. */ slug: string | null; title: string } | null;
   release: CopyRelease | null;
-  /** M12a: "release" when the copy names one, "claim" when it's unidentified. */
-  identity: "release" | "claim";
+  /** M12a: "release" when the copy names one, "claim" when it's unidentified; M19: "private" for a private game's copy. */
+  identity: "release" | "claim" | "private";
+  /** For an unidentified or private copy: its platform, region and edition as the owner recorded them. */
   claim: CopyClaim | null;
+  /** M19: the private game, for a private copy; else null. */
+  private_game: CopyPrivateGame | null;
   acquired_on: string | null;
   price: { amount: string; currency: string } | null;
   storage_location: string | null;
@@ -87,6 +97,8 @@ export type CollectionSummary = {
   invalid: number;
   /** M12a: unidentified copies, counted apart from confirmed ones ("owned"). */
   unidentified: number;
+  /** M19: copies of the owner's private games, counted apart too. */
+  private: number;
   limit: number;
   platforms: { slug: string; name: string; short_name: string; count: number }[];
 };

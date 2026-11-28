@@ -623,7 +623,7 @@ async function exportCheck() {
   const owner = people.owner;
   const ex = await download(owner);
   const d = ex.data;
-  check("it downloads, complete, as version 3", ex.status === 200 && d?.version === 3 && d?.complete === true, `status ${ex.status}`);
+  check("it downloads, complete, as version 4", ex.status === 200 && d?.version === 4 && d?.complete === true, `status ${ex.status}`);
   check("in the documented key order, the wishlist after the collection", Array.isArray(d?.wishlist) && Object.keys(d).indexOf("wishlist") === Object.keys(d).indexOf("collection") + 1);
   const stored = Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(owner.id)};`));
   check(`every wish, once each (${stored})`, d?.wishlist?.length === stored && new Set(d.wishlist.map((w) => w.id)).size === stored);

@@ -5,7 +5,7 @@ import { cache } from "react";
 import { createSupabaseServerClient } from "@/features/auth/server";
 import { rowsById } from "@/features/export/paging";
 
-import { computeStatistics, type StatCopy, type Statistics } from "./compute";
+import { computeStatistics, PRIVATE_GAME_PREFIX, type StatCopy, type Statistics } from "./compute";
 
 // Collection statistics (M13), read with the collector's own session and the publishable
 // key: their copies through collection_items' owner-only, live-session RLS (and the owner
@@ -18,13 +18,15 @@ import { computeStatistics, type StatCopy, type Statistics } from "./compute";
 export const STATISTICS_MAX_COPIES = 100_000;
 const PAGE = 1000;
 const COPY_COLUMNS =
-  "id,release_id,claimed_game_id,claimed_platform_id,claimed_region_code,completeness,record_status,release:releases(game_id,platform_id,region_code,media_format_code,status)";
+  "id,release_id,claimed_game_id,claimed_platform_id,claimed_region_code,private_game_id,completeness,record_status,release:releases(game_id,platform_id,region_code,media_format_code,status)";
 
 export type Lookups = {
   platforms: Map<string, { slug: string; name: string; shortName: string }>;
   regions: Map<string, string>;
   formats: Map<string, string>;
   games: Map<string, { title: string; slug: string | null }>;
+  /** M19: the collector's own private games named in "several copies", by their game key. */
+  privateGames: Map<string, string>;
 };
 
 export type StatisticsOutcome = { ok: true; data: Statistics; lookups: Lookups } | { ok: false; reason: "unavailable" | "too_large" };
@@ -61,9 +63,14 @@ export const getMyCollectionStatistics = cache(async (): Promise<StatisticsOutco
     const data = computeStatistics(copies);
     // Titles only for the games named in "several copies": published or merged games
     // the collector can read; any other stays unnamed.
-    const topIds = data.several.top.map((g) => g.gameId);
-    const games = topIds.length ? await supabase.from("games").select("id,title,slug,status").in("id", topIds) : { data: [], error: null };
-    if (games.error) return { ok: false, reason: "unavailable" };
+    const topIds = data.several.top.map((g) => g.gameId).filter((id) => !id.startsWith(PRIVATE_GAME_PREFIX));
+    // M19: the collector's own private games, through their owner-only policy.
+    const privateIds = data.several.top.map((g) => g.gameId).filter((id) => id.startsWith(PRIVATE_GAME_PREFIX)).map((id) => id.slice(PRIVATE_GAME_PREFIX.length));
+    const [games, privateGames] = await Promise.all([
+      topIds.length ? supabase.from("games").select("id,title,slug,status").in("id", topIds) : Promise.resolve({ data: [], error: null }),
+      privateIds.length ? supabase.from("private_games").select("id,title").in("id", privateIds) : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (games.error || privateGames.error) return { ok: false, reason: "unavailable" };
 
     return {
       ok: true,
@@ -75,6 +82,7 @@ export const getMyCollectionStatistics = cache(async (): Promise<StatisticsOutco
         games: new Map(
           ((games.data ?? []) as { id: string; title: string; slug: string; status: string }[]).map((g) => [g.id, { title: g.title, slug: g.status === "published" ? g.slug : null }]),
         ),
+        privateGames: new Map(((privateGames.data ?? []) as { id: string; title: string }[]).map((g) => [`${PRIVATE_GAME_PREFIX}${g.id}`, g.title])),
       },
     };
   } catch (error) {

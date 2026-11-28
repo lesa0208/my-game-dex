@@ -1,0 +1,100 @@
+import { ArrowLeft, Lock, PlugZap, UserRoundX } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { AddPrivateGameForm } from "@/components/collection/add-private-game-form";
+import { PageLayout } from "@/components/layout/page-layout";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { requireViewerWithHandle } from "@/features/account/queries";
+import { CURRENCIES } from "@/features/collection/currencies";
+import { latestAcquisitionDate } from "@/features/collection/details";
+import { getMyDefaultCurrency } from "@/features/collection/queries";
+import { uuidv7 } from "@/features/collection/uuid";
+import { getSubmissionOptions } from "@/features/submissions/queries";
+
+export const metadata: Metadata = {
+  title: "Add a Private Game",
+};
+
+const PLATFORM_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+function first(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+/**
+ * M19 Phase 1: "Add a Private Game". Offered where the catalog has no match (Explore's empty
+ * search, My Collection). ?title= and ?platform= (a platform's slug) start the form with what
+ * was searched for.
+ */
+async function AddPrivateGame({ searchParams }: { searchParams: PageProps<"/collection/private/new">["searchParams"] }) {
+  const search = await searchParams;
+  const title = first(search.title).slice(0, 200);
+  const platformSlug = first(search.platform);
+  const query = new URLSearchParams();
+  if (title) query.set("title", title);
+  if (PLATFORM_SLUG.test(platformSlug)) query.set("platform", platformSlug);
+  const viewer = await requireViewerWithHandle(`/collection/private/new${query.size ? `?${query}` : ""}`);
+
+  if (!viewer.isActive) {
+    return (
+      <p className="flex gap-2 rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+        <UserRoundX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        Your account can&apos;t add games right now.
+      </p>
+    );
+  }
+  const [options, currency] = await Promise.all([getSubmissionOptions(), getMyDefaultCurrency()]);
+  if (!options) {
+    return (
+      <EmptyState icon={PlugZap} title="This isn't available right now">
+        The list of platforms can&apos;t be loaded. Try again later.
+      </EmptyState>
+    );
+  }
+  const platform = options.platforms.find((p) => p.slug === platformSlug)?.id ?? "";
+  return (
+    <AddPrivateGameForm
+      initialItemId={uuidv7()}
+      initialTitle={title}
+      initialPlatform={platform}
+      platforms={options.platforms.map((p) => ({ id: p.id, name: p.name }))}
+      regions={options.regions.filter((r) => r.code !== "unknown")}
+      defaultCurrency={currency}
+      currencies={CURRENCIES}
+      maxDate={latestAcquisitionDate()}
+    />
+  );
+}
+
+export default function AddPrivateGamePage({ searchParams }: PageProps<"/collection/private/new">) {
+  return (
+    <PageLayout>
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 md:p-0">
+        <p>
+          <Link
+            href="/collection"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg text-sm text-primary-text underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Back to your collection
+          </Link>
+        </p>
+        <header>
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <Lock aria-hidden="true" className="size-5 text-muted-foreground" />
+            Add a Private Game
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            For a game you own that isn&apos;t in the catalog. It&apos;s yours alone: on your shelves and in your statistics, and never shown to anyone else.
+          </p>
+        </header>
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-96 w-full" />}>
+          <AddPrivateGame searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </PageLayout>
+  );
+}

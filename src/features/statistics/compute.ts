@@ -8,7 +8,9 @@
 // - A copy's game is its release's game, or for a copy not linked to a release
 //   (unidentified, M12a) the game it is claimed as. A copy whose release the collector
 //   can no longer read (it left the catalog) has no known game: it counts as a copy, but
-//   not as a game, since two such copies can't be told apart.
+//   not as a game, since two such copies can't be told apart. M19: a copy of the
+//   collector's private game is a copy of that game ("private:<id>"): owned, and counted
+//   as a game, but never as a catalog release (it has its own standing, "private").
 // - A copy's system is its release's platform, or its claimed platform, exactly as the
 //   collection summary (and so the Systems screen) assigns it.
 // - Distinct games count each game once, however many copies, releases or systems it
@@ -33,6 +35,8 @@ export type StatCopy = {
   claimed_game_id: string | null;
   claimed_platform_id: string | null;
   claimed_region_code: string | null;
+  /** M19: the collector's private game, for a copy of one; else null. */
+  private_game_id: string | null;
   completeness: string | null;
   record_status: string;
   /** The release, when the collector can read it; null when it isn't readable. */
@@ -40,7 +44,7 @@ export type StatCopy = {
 };
 
 /** The catalog standing of a copy, as get_my_collection_summary defines it. */
-export type Standing = "owned" | "pending" | "not_approved" | "unidentified" | "invalid";
+export type Standing = "owned" | "pending" | "not_approved" | "unidentified" | "invalid" | "private";
 
 export type CompletenessKey = Completeness | typeof NOT_RECORDED;
 export type Counted<K extends string = string> = { key: K; copies: number };
@@ -81,6 +85,7 @@ export type Statistics = {
 
 export function standingOf(copy: StatCopy): Standing {
   if (copy.record_status === "invalid_preserved") return "invalid";
+  if (copy.private_game_id) return "private";
   if (copy.release_id === null) return "unidentified";
   if (!copy.release) return "invalid";
   if (copy.release.status === "published") return "owned";
@@ -88,7 +93,10 @@ export function standingOf(copy: StatCopy): Standing {
   return "pending";
 }
 
-const gameOf = (c: StatCopy) => c.release?.game_id ?? (c.release_id === null ? c.claimed_game_id : null);
+/** A private game's id, as a game key (never a catalog game's id). */
+export const PRIVATE_GAME_PREFIX = "private:";
+const gameOf = (c: StatCopy) =>
+  c.release?.game_id ?? (c.private_game_id ? `${PRIVATE_GAME_PREFIX}${c.private_game_id}` : null) ?? (c.release_id === null ? c.claimed_game_id : null);
 const systemOf = (c: StatCopy) => c.release?.platform_id ?? c.claimed_platform_id;
 const regionOf = (c: StatCopy) => (c.release ? (c.release.region_code ?? NOT_RECORDED) : c.release_id === null ? (c.claimed_region_code ?? NOT_RECORDED) : NOT_IN_CATALOG);
 const formatOf = (c: StatCopy) => (c.release ? (c.release.media_format_code ?? NOT_RECORDED) : c.release_id === null ? NOT_RECORDED : NOT_IN_CATALOG);
@@ -119,7 +127,7 @@ export function computeStatistics(copies: readonly StatCopy[]): Statistics {
   const completeness = new Map<CompletenessKey, number>();
   const regions = new Map<string, number>();
   const formats = new Map<string, number>();
-  const standing: Record<Standing, number> = { owned: 0, pending: 0, not_approved: 0, unidentified: 0, invalid: 0 };
+  const standing: Record<Standing, number> = { owned: 0, pending: 0, not_approved: 0, unidentified: 0, invalid: 0, private: 0 };
   const perGame = new Map<string, { copies: number; releases: Set<string>; systems: Set<string> }>();
   const perRelease = new Map<string, number>();
   let withoutGame = 0;

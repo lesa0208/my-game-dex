@@ -1065,6 +1065,25 @@ There's deliberately no maximum price. On a publicly visible row it would show s
 
 ---
 
+### `private_games` (M19 Phase 1)
+
+**Built in M19 Phase 1** (`20261228100000_m19_private_games.sql`; rollback in `supabase/rollbacks/`). Design: [private-games-discovery-m19.md](private-games-discovery-m19.md). A collector's own record of a physical game the catalog doesn't have. It is never a catalog record: it creates no game, pairing, release, submission or review task, and no catalog read, search, Explore, game page or profile reads it.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | `uuid` | No | UUIDv7, made by the database |
+| `owner_id` | `uuid` | No | |
+| `title` | `text` | No | 1 to 200 characters, stored tidied (NFC, single ASCII spaces, trimmed, no control characters) |
+| `platform_id` | `uuid` | No | Any physical platform |
+| `created_at`, `updated_at` | `timestamptz` | No | |
+
+- **Foreign keys:** `owner_id` → `profiles(id)` on delete cascade; `platform_id` → `platforms(id)` on delete restrict
+- **Unique:** `(id, owner_id, platform_id)` (the copies' composite key); one per owner, platform and title compared case-insensitively: `(owner_id, platform_id, lower(title))`
+- **Copies:** `collection_items.private_game_id` makes a third kind of copy, beside a release's and an unidentified claim's: no release, no claimed game, the private game, and `claimed_platform_id` its platform. Region and edition reuse the claim columns. The composite foreign key `(private_game_id, owner_id, claimed_platform_id)` → `private_games(id, owner_id, platform_id)` keeps a copy the same owner's and on the game's platform (on update cascade: a platform change moves every copy; on delete cascade). A check keeps these copies' `visibility` private. `collection_items_identity` allows exactly the three kinds
+- **Life:** a private game exists only while it has copies: removing its last copy removes it (`remove_empty_private_game`, after delete, locking the game first). A private copy can't be moved to a release or a catalog game in this phase (`check_moved_copy_release` refuses with `private game copy`); matching to a public identity is Phase 3
+- **History:** `copy_identity` records a private copy as `{private_game_id, platform_id, region_code, edition_kind, edition_name}`; a platform change of the game is the owner's change in each copy's history
+- **Reads:** `get_my_collection`, `get_my_collection_item` and `get_my_collection_summary` give these copies status and identity `private`, no game or release, `private_game` `{id, title, copies}` and their platform, region and edition in `claim` (`catalog_pairing` false). The summary counts them as `private`; `owned` stays confirmed releases
+
 ### `private.catalog_merges`, `private.catalog_merge_copies` and `private.catalog_merge_references`
 
 Built in M7b-2c. Written only by `merge_release`; no client role has any privilege, and triggers refuse any change, except a copy's row going with the copy. See [security-rls.md](security-rls.md#merging-releases-m7b-2c).

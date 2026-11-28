@@ -1,0 +1,163 @@
+import "server-only";
+
+import { createSupabaseServerClient } from "@/features/auth/server";
+
+import { claimErrorMessage } from "./details";
+import { UUID, UUID_V7 } from "./uuid";
+
+/**
+ * M19 Phase 1: the data layer for private games, a collector's own record of a game the
+ * catalog doesn't have. The owner is always the verified session's user (auth.uid() in the
+ * database); nothing here names one. The database checks and tidies everything again; these
+ * checks only stop obviously malformed input before a round trip. Returns fixed messages,
+ * never database text. Nothing here reads or writes the catalog, a submission or a review.
+ */
+
+/** What the owner knows about one copy: its region and edition, each optional (null: not sure). */
+export type PrivateCopyClaim = { region_code: string | null; edition_kind: string | null; edition_name: string | null };
+
+export type PrivateGameOutcome<T> = { ok: true; data: T } | { ok: false; reason: "signed_out" | "error"; message: string; renewId: boolean };
+
+const REGION = /^[a-z0-9-]{1,32}$/;
+const KIND = /^[a-z_]{1,32}$/;
+/** The database allows 200 characters after tidying; this only bounds what is sent. */
+export const MAX_TITLE_INPUT = 400;
+const MAX_EDITION_INPUT = 200;
+
+const failed = (message: unknown) => {
+  const { text, renewId } = claimErrorMessage(message);
+  return { ok: false as const, reason: "error" as const, message: text, renewId };
+};
+const signedOut = { ok: false as const, reason: "signed_out" as const, message: "Sign in to change your collection.", renewId: false };
+
+function claimOk(claim: PrivateCopyClaim) {
+  return (
+    (!claim.region_code || REGION.test(claim.region_code)) &&
+    (!claim.edition_kind || KIND.test(claim.edition_kind)) &&
+    (!claim.edition_name || claim.edition_name.length <= MAX_EDITION_INPUT)
+  );
+}
+
+async function client() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getClaims();
+  return data?.claims?.sub ? supabase : "signed_out";
+}
+
+export type AddedPrivateGame = { itemId: string | null; privateGameId: string; created: boolean; existing: boolean };
+
+/**
+ * Adds a private game with its first copy, in one transaction. A retry with the same copy id
+ * returns the same copy. If the owner already has a private game with this title on this
+ * platform (in any letter case), nothing is added and `existing` names it.
+ */
+export async function addPrivateGame(input: {
+  itemId: string;
+  title: string;
+  platformId: string;
+  claim: PrivateCopyClaim;
+  details: Record<string, unknown>;
+}): Promise<PrivateGameOutcome<AddedPrivateGame>> {
+  if (!UUID_V7.test(input.itemId) || !UUID.test(input.platformId) || input.title.length > MAX_TITLE_INPUT || !claimOk(input.claim)) return failed(null);
+  if (!input.title.trim()) return failed("invalid title");
+  const supabase = await client();
+  if (!supabase) return failed(null);
+  if (supabase === "signed_out") return signedOut;
+  const { data, error } = await supabase.rpc("add_private_game", {
+    p_item_id: input.itemId,
+    p_title: input.title,
+    p_platform: input.platformId,
+    p_claim: input.claim,
+    p_details: input.details,
+  });
+  if (error) return failed(error.message);
+  const result = data as { item_id?: unknown; private_game_id?: unknown; created?: unknown; existing?: unknown } | null;
+  if (typeof result?.private_game_id !== "string") return failed(null);
+  return {
+    ok: true,
+    data: { itemId: typeof result.item_id === "string" ? result.item_id : null, privateGameId: result.private_game_id, created: result.created === true, existing: result.existing === true },
+  };
+}
+
+/** Adds another copy of one of the owner's private games. A retry returns the same copy. */
+export async function addPrivateGameCopy(input: {
+  itemId: string;
+  privateGameId: string;
+  claim: PrivateCopyClaim;
+  details: Record<string, unknown>;
+}): Promise<PrivateGameOutcome<{ itemId: string; created: boolean }>> {
+  if (!UUID_V7.test(input.itemId) || !UUID.test(input.privateGameId) || !claimOk(input.claim)) return failed(null);
+  const supabase = await client();
+  if (!supabase) return failed(null);
+  if (supabase === "signed_out") return signedOut;
+  const { data, error } = await supabase.rpc("add_private_game_copy", {
+    p_item_id: input.itemId,
+    p_private_game: input.privateGameId,
+    p_claim: input.claim,
+    p_details: input.details,
+  });
+  if (error) return failed(error.message);
+  return { ok: true, data: { itemId: input.itemId, created: (data as { created?: unknown } | null)?.created === true } };
+}
+
+/** Changes a private game's title or platform; every copy follows. */
+export async function updatePrivateGame(privateGameId: string, title: string, platformId: string): Promise<PrivateGameOutcome<{ changed: boolean }>> {
+  if (!UUID.test(privateGameId) || !UUID.test(platformId) || title.length > MAX_TITLE_INPUT) return failed(null);
+  if (!title.trim()) return failed("invalid title");
+  const supabase = await client();
+  if (!supabase) return failed(null);
+  if (supabase === "signed_out") return signedOut;
+  const { data, error } = await supabase.rpc("update_private_game", { p_private_game: privateGameId, p_title: title, p_platform: platformId });
+  if (error) return failed(error.message);
+  return { ok: true, data: { changed: (data as { changed?: unknown } | null)?.changed === true } };
+}
+
+/** Sets one private copy's region and edition. Recorded in the copy's history. */
+export async function setPrivateCopyClaim(itemId: string, claim: PrivateCopyClaim): Promise<PrivateGameOutcome<{ changed: boolean }>> {
+  if (!UUID.test(itemId) || !claimOk(claim)) return failed(null);
+  const supabase = await client();
+  if (!supabase) return failed(null);
+  if (supabase === "signed_out") return signedOut;
+  const { data, error } = await supabase.rpc("set_my_private_copy_claim", { p_item: itemId, p_claim: claim });
+  if (error) return failed(error.message);
+  return { ok: true, data: { changed: (data as { changed?: unknown } | null)?.changed === true } };
+}
+
+/** Removes one of the owner's private games and every copy of it. Returns how many copies went. */
+export async function removePrivateGame(privateGameId: string): Promise<PrivateGameOutcome<{ removed: number }>> {
+  if (!UUID.test(privateGameId)) return failed("private game unavailable");
+  const supabase = await client();
+  if (!supabase) return failed(null);
+  if (supabase === "signed_out") return signedOut;
+  const { data, error } = await supabase.rpc("remove_private_game", { p_private_game: privateGameId });
+  if (error) return failed(error.message);
+  return { ok: true, data: { removed: typeof data === "number" ? data : 0 } };
+}
+
+export type PrivateGameCopy = { id: string; added_at: string; completeness: string | null; region_code: string | null; edition_name: string | null };
+
+/**
+ * The owner's copies of one of their private games, oldest first (up to 100), through the
+ * copies' owner-only policy, for telling them apart on a copy's page. Null when unreadable.
+ */
+export async function getMyPrivateGameCopies(privateGameId: string): Promise<PrivateGameCopy[] | null> {
+  if (!UUID.test(privateGameId)) return null;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("collection_items")
+    .select("id, created_at, completeness, claimed_region_code, claimed_edition_name")
+    .eq("private_game_id", privateGameId)
+    .order("created_at")
+    .order("id")
+    .limit(100);
+  if (error || !Array.isArray(data)) return null;
+  return (data as { id: string; created_at: string; completeness: string | null; claimed_region_code: string | null; claimed_edition_name: string | null }[]).map((row) => ({
+    id: row.id,
+    added_at: row.created_at,
+    completeness: row.completeness,
+    region_code: row.claimed_region_code,
+    edition_name: row.claimed_edition_name,
+  }));
+}

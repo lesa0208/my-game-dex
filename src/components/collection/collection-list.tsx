@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import Link from "next/link";
 
 import { CatalogCover } from "@/components/games/catalog-cover";
@@ -17,6 +18,8 @@ function copyFacts(item: CollectionEntry, number: CopyNumber | undefined, sort: 
   // Both numbers come from one read, so they agree. Unnumbered, the count alone is shown.
   if (number && number.total > 1) facts.push(`Copy ${number.number} of ${number.total}`);
   else if (!number && item.copies_of_release > 1) facts.push(`${item.copies_of_release} copies of this release`);
+  // M19: a private game's copies are told apart on its page.
+  if (item.private_game && item.private_game.copies > 1) facts.push(`${item.private_game.copies} copies of this game`);
   if (item.completeness) facts.push(completenessLabel(item.completeness));
   if (item.conditions.overall) facts.push(`${conditionLabel(item.conditions.overall)} overall`);
   if (item.storage_location) facts.push(item.storage_location);
@@ -26,20 +29,26 @@ function copyFacts(item: CollectionEntry, number: CopyNumber | undefined, sort: 
 
 function CopyRow({ item, number, preserved, params }: { item: CollectionEntry; number: CopyNumber | undefined; preserved: PreservedTitle | undefined; params: CollectionParams }) {
   const status = copyStatusLabel(item.status);
-  // M12a: an unidentified copy names no release, only what its owner claims.
-  const claim = item.identity === "claim" ? item.claim : null;
+  // M12a: an unidentified copy names no release, only what its owner claims; M19: so does a
+  // private game's copy.
+  const claim = item.identity === "claim" || item.identity === "private" ? item.claim : null;
   // A preserved copy's excluded release, as its owner may read it (M7b-2b).
   const release = claim ? null : (item.release ?? preserved ?? null);
   return (
     <Link href={copyHref(item.id, params)} className={cardClassName}>
       <CatalogCover className="w-12" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-pretty">{item.game?.title ?? preserved?.title ?? "Release no longer available"}</p>
+        <p className="font-medium text-pretty">{item.game?.title ?? item.private_game?.title ?? preserved?.title ?? "Release no longer available"}</p>
         {release ? <p className="text-sm text-muted-foreground">{releaseLine(release)}</p> : null}
         {claim ? <p className="text-sm text-muted-foreground">{claimLine(claim)}</p> : null}
         {release?.local_title ? <p className="text-xs text-muted-foreground">{release.local_title}</p> : null}
         <p className="mt-1.5 text-xs text-muted-foreground">{copyFacts(item, number, params.sort).join(" · ")}</p>
-        {status ? <p className="mt-1.5 inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{status}</p> : null}
+        {status ? (
+          <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+            {item.status === "private" ? <Lock aria-hidden="true" className="size-3" /> : null}
+            {status}
+          </p>
+        ) : null}
       </div>
     </Link>
   );

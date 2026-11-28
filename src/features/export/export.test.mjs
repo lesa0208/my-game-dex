@@ -89,6 +89,17 @@ test("an unidentified copy carries its claim, its game and no release (M12a)", (
   assert.equal(shapeCopy(item("c1"), undefined, [], l).claim, null, "an identified copy has no claim");
 });
 
+test("a private game's copy carries its private game and claim, and no catalog game or release (M19)", () => {
+  const l = { ...lookups(), privateGames: new Map([["pg1", { id: "pg1", title: "Joe & Mac 2" }]]) };
+  const own = shapeCopy(item("c8", { release_id: null, private_game_id: "pg1", claimed_platform_id: "p1", claimed_region_code: "PAL" }), undefined, [], l);
+  assert.equal(own.status, "private");
+  assert.equal(own.game, null, "it names no catalog game");
+  assert.equal(own.release, null);
+  assert.deepEqual(own.private_game, { id: "pg1", title: "Joe & Mac 2" });
+  assert.deepEqual(own.claim, { platform: { slug: "ps2", name: "PlayStation 2", short_name: "PS2" }, region: { code: "PAL", label: "PAL" }, edition_kind: null, edition_name: null });
+  assert.equal(shapeCopy(item("c1"), undefined, [], l).private_game, null, "a catalog copy has no private game");
+});
+
 test("a wish keeps what was wanted, its priority, minimum, note and dates, and how the catalog shows it (M12 W2)", () => {
   const l = lookups();
   const row = { id: "w1", release_id: null, game_id: "g1", platform_id: "p1", region_code: "PAL", completeness: "complete", priority: 1, note: "Boxed only", created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-03T00:00:00Z", owner_id: "u" };
@@ -145,7 +156,8 @@ test("never a secret, a token, another account or an internal field", () => {
 test("the file names the format, says what it isn't, and is named safely", () => {
   assert.equal(EXPORT_FORMAT, "my-game-dex-export");
   // M12a: version 2, as a copy may now be unidentified. M12 W2: version 3, with the wishlist.
-  assert.equal(EXPORT_VERSION, 3);
+  // M19: version 4, as a copy may be of a private game.
+  assert.equal(EXPORT_VERSION, 4);
   assert.match(EXPORT_NOTICE, /not a complete answer to a legal request/);
   assert.ok(NOT_INCLUDED.some((x) => /Notifications/.test(x)) && NOT_INCLUDED.some((x) => /never exported/.test(x)));
   const now = new Date("2026-11-18T23:59:00Z");

@@ -88,6 +88,7 @@ export function RecentlyAdded({ recent }: { recent: RecentGame[] | null }) {
                               systemLabel={platform?.shortName ?? ""}
                               sizes="(min-width: 1280px) 220px, 170px"
                               interactive
+                              blank={item.privateGame}
                             />
                           </div>
                         </div>

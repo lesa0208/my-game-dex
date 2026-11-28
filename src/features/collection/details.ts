@@ -294,6 +294,7 @@ const STATUS_LABELS: Record<CopyStatus, string | null> = {
   not_approved: "Not approved",
   invalid: "No longer in the catalog",
   unidentified: "Exact release not identified",
+  private: "Private game",
 };
 
 /** Null for an ordinary copy, which needs no label. */
@@ -355,6 +356,7 @@ const OWNERSHIP_STATUS: Record<CopyStatus, string> = {
   not_approved: "Not approved",
   unidentified: "Exact release not identified",
   invalid: "Preserved, not counted",
+  private: "Private game",
 };
 
 export function ownershipStatusLabel(status: CopyStatus) {
@@ -394,9 +396,10 @@ export function ownershipEntryLine(entry: {
 export function historyIdentityText(identity: Record<string, string | null> | null, regionLabels: Map<string, string>) {
   if (!identity) return "Not recorded";
   if (identity.release_id) return "Linked to a release in the catalog";
+  const privateGame = "private_game_id" in identity;
   const region = identity.region_code ? (regionLabels.get(identity.region_code) ?? identity.region_code) : "Region not sure";
   const edition = identity.edition_name ?? (identity.edition_kind ? (EDITION_KINDS[identity.edition_kind] ?? identity.edition_kind) : null) ?? "Edition not sure";
-  return `Exact release not identified: ${region} · ${edition}`;
+  return `${privateGame ? "Private game" : "Exact release not identified"}: ${region} · ${edition}`;
 }
 
 /** M12b: who made a change in a copy's history. */
@@ -444,6 +447,17 @@ export function claimErrorMessage(message: unknown): { text: string; renewId: bo
       return { text: "Your collection has reached its limit of 100,000 copies.", renewId: false };
     case "invalid details":
       return { text: "Some details don't fit together. Check them and try again.", renewId: false };
+    // M19: private games
+    case "invalid title":
+      return { text: "Enter the game's title, up to 200 characters.", renewId: false };
+    case "private game unavailable":
+      return { text: "This private game isn't in your collection any more.", renewId: false };
+    case "private game exists":
+      return { text: "You already have a private game with this title on that platform.", renewId: false };
+    case "private game copy":
+      return { text: "A private game's copy can't be moved to a catalog release yet.", renewId: false };
+    case "invalid identity":
+      return { text: "Choose a region and edition from the lists, or Not sure.", renewId: false };
     case "invalid item id":
     case "request conflict":
       return { text: "This page was open too long. Try again.", renewId: true };

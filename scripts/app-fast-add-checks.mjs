@@ -230,7 +230,7 @@ async function missingGame() {
   section("A game the catalog doesn't have: submit it, and track the copy at once");
   const user = await collector("fd");
   const none = plain((await user.browser.get("/explore?q=Zqx Lantern Moon")).html);
-  check("a search with no results offers to add the game", none.includes("No games found") && none.includes("Add it to My Game Dex"));
+  check("a search with no results offers to add the game", none.includes("No games found") && none.includes("Add a Private Game") && none.includes("Suggest it for the catalog"));
   check("as do results that aren't it", plain((await user.browser.get("/explore?q=starfall")).html).includes("Can't find your game?"));
   const submit = await user.browser.get(`/submit?title=${encodeURIComponent("Zqx Lantern Moon")}`);
   const form = formWith(submit.html, "title");

@@ -243,7 +243,7 @@ try {
 
   await guest.goto(`${ORIGIN}/explore?q=qwxzv+cartridge`, { waitUntil: "networkidle" });
   const empty = await mainText(guest);
-  check("no results: says so, offers adding the game and systems to browse", empty.includes("No games found") && empty.includes("Add it to My Game Dex") && empty.includes("Or browse a system"));
+  check("no results: says so, offers adding the game and systems to browse", empty.includes("No games found") && empty.includes("Add a Private Game") && empty.includes("Suggest it for the catalog") && empty.includes("Or browse a system"));
   await shoot(guest, "06-empty-results-desktop-1440");
 
   for (const [size, label] of [

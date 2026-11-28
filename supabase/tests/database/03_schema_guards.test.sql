@@ -28,7 +28,9 @@ insert into approved_relation_grants values ('game_aliases', 'anon'), ('game_ali
 insert into approved_relation_grants values
   ('collection_items', 'authenticated'), ('collection_item_private', 'authenticated'), ('collection_item_components', 'authenticated'),
   -- M12 W1: the owner reads their own wishlist rows (the export); writes go through functions.
-  ('wishlist_items', 'authenticated');
+  ('wishlist_items', 'authenticated'),
+  -- M19: the owner reads their own private games (statistics, the export); writes go through functions.
+  ('private_games', 'authenticated');
 create temp table approved_function_grants (fn text, grantee text);
 insert into approved_function_grants values
   ('claim_handle(text)', 'authenticated'),
@@ -180,6 +182,10 @@ insert into approved_function_grants values
   ('reject_release_evidence(uuid,text)', 'authenticated'), ('withdraw_release_evidence(uuid,text)', 'authenticated'),
   -- M18b 4B-1d: the editorial evidence interface's staff reads (each checks the staff role).
   ('get_release_evidence(uuid)', 'authenticated'), ('list_releases_needing_evidence(uuid,integer)', 'authenticated'),
+  -- M19: private games. Definers that check the caller themselves: signed in, a live session,
+  -- and an active account to add or edit.
+  ('add_private_game(uuid,text,uuid,jsonb,jsonb)', 'authenticated'), ('add_private_game_copy(uuid,uuid,jsonb,jsonb)', 'authenticated'),
+  ('update_private_game(uuid,text,uuid)', 'authenticated'), ('set_my_private_copy_claim(uuid,jsonb)', 'authenticated'), ('remove_private_game(uuid)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

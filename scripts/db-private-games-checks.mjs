@@ -1,0 +1,302 @@
+/**
+ * M19 Phase 1 private games, against the running local stack: through the real API as the
+ * owner, another collector and signed out; and with real concurrent database sessions for
+ * what one session can't show (a retried add against itself, two adds of one title, a copy
+ * added while the last one is removed, two last copies removed at once, a copy added while the
+ * game moves platform). Uses the local catalog fixture (scripts/catalog-fixture.mjs) for the
+ * catalog copies that must stay untouched and the catalog search that must never list a
+ * private game. pgTAP (69_m19_private_games.test.sql) covers the rules in one session.
+ *
+ *   MGD_STACK=scratch node scripts/db-private-games-checks.mjs
+ *
+ * Synthetic accounts and records only, removed at the end. Prints check names and statuses,
+ * never keys or tokens.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+import { installFixture, removeFixture } from "./catalog-fixture.mjs";
+import { footprint } from "./lib/footprint.mjs";
+import { elevate } from "./lib/mfa-session.mjs";
+import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
+
+const projectId = /project_id\s*=\s*"([^"]+)"/.exec(readFileSync(stackConfigPath, "utf8"))[1];
+const psqlArgs = ["exec", "-i", `supabase_db_${projectId}`, "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-At"];
+const psql = (sql) => execFileSync("docker", psqlArgs, { input: sql, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+/** Runs SQL in its own session; resolves with its exit code, output and how long it took. */
+const session = (sql) =>
+  new Promise((resolve) => {
+    const started = Date.now();
+    const child = spawn("docker", psqlArgs, { stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    child.stdout.on("data", (c) => (out += c));
+    child.stderr.on("data", (c) => (out += c));
+    child.on("close", (code) => resolve({ code, out, ms: Date.now() - started }));
+    child.stdin.end(sql);
+  });
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, detail = "") {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${!ok && detail !== "" ? ` (${detail})` : ""}`);
+}
+const section = (title) => console.log(`\n${title}`);
+
+const status = stackStatus();
+const api = status.API_URL;
+const anonKey = status.ANON_KEY ?? status.PUBLISHABLE_KEY;
+const serviceKey = status.SERVICE_ROLE_KEY ?? status.SECRET_KEY;
+if (!api || !anonKey || !serviceKey) {
+  console.error("Couldn't read the local stack's status. Is it running?");
+  process.exit(1);
+}
+const anon = { apikey: anonKey, Authorization: `Bearer ${anonKey}`, "Content-Type": "application/json" };
+const service = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" };
+const asUser = (token) => ({ apikey: anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" });
+
+async function request(method, path, headers, body) {
+  const response = await fetch(`${api}${path}`, { method, headers: { ...headers, Prefer: "return=representation" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await response.text();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = text;
+  }
+  return { status: response.status, body: parsed, text };
+}
+const rpc = (headers, fn, args = {}) => request("POST", `/rest/v1/rpc/${fn}`, headers, args);
+const table = (headers, path) => request("GET", `/rest/v1/${path}`, headers);
+const error = (r, message) => r.status >= 400 && r.body?.message === message;
+
+/** A UUIDv7 for now, as a client makes one. */
+function uuidv7() {
+  const bytes = randomBytes(16);
+  const ms = BigInt(Date.now());
+  for (let i = 0; i < 6; i += 1) bytes[i] = Number((ms >> BigInt(8 * (5 - i))) & 0xffn);
+  bytes[6] = (bytes[6] & 0x0f) | 0x70;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const createdUsers = new Set();
+async function createUser() {
+  const email = `prg-${randomUUID()}@example.test`;
+  const password = `pw-${randomUUID()}`;
+  let response = await fetch(`${api}/auth/v1/admin/users`, { method: "POST", headers: service, body: JSON.stringify({ email, password, email_confirm: true }) });
+  const user = await response.json();
+  if (!response.ok) throw new Error(`could not create a test user: status ${response.status}`);
+  createdUsers.add(user.id);
+  response = await fetch(`${api}/auth/v1/token?grant_type=password`, { method: "POST", headers: anon, body: JSON.stringify({ email, password }) });
+  const signedIn = await elevate(api, anonKey, await response.json());
+  const claimed = await rpc(asUser(signedIn.access_token), "claim_handle", { p_handle: `pg_${randomBytes(6).toString("hex")}` });
+  if (claimed.status !== 200) throw new Error(`could not claim a handle: status ${claimed.status}`);
+  return { id: user.id, headers: asUser(signedIn.access_token), session: signedIn };
+}
+
+/** SQL that runs the rest of a transaction as this user's live session. */
+const as = (user) => {
+  const sessionId = JSON.parse(Buffer.from(user.session.access_token.split(".")[1], "base64url").toString()).session_id;
+  return `select set_config('request.jwt.claims', '${JSON.stringify({ sub: user.id, role: "authenticated", aal: "aal2", session_id: sessionId })}', true);\nset local role authenticated;`;
+};
+/** Two sessions run `first` and `second`; the first holds its transaction for a moment. */
+async function race(first, second) {
+  const a = session(`begin;\n${first}\nselect pg_sleep(2);\ncommit;`);
+  await pause(600);
+  const b = session(`begin;\n${second}\ncommit;`);
+  return Promise.all([a, b]);
+}
+const firstLine = (r) => r.out.trim().split("\n")[0];
+const noDeadlock = (...results) => results.every((r) => !r.out.includes("deadlock"));
+const count = (sql) => Number(psql(`select count(*) from ${sql};`));
+
+const LEFTOVER_TABLES = ["public.collection_items", "public.collection_item_private", "public.private_games", "public.games", "private.audit_events"];
+const startingFootprint = footprint(psql, LEFTOVER_TABLES);
+
+try {
+  installFixture();
+  const snes = psql("select id from public.platforms where slug = 'snes';");
+  const n64 = psql("select id from public.platforms where slug = 'nintendo-64';");
+  const release = psql("select id from public.releases where product_code = 'SNS-ZSFE-USA';");
+  const game = psql("select game_id from public.releases where product_code = 'SNS-ZSFE-USA';");
+  const owner = await createUser();
+  const other = await createUser();
+
+  section("The owner's catalog copies, before");
+  const releaseCopy = uuidv7();
+  const claimCopy = uuidv7();
+  check("a copy of a catalog release is added", (await rpc(owner.headers, "add_collection_item", { p_item_id: releaseCopy, p_release: release, p_details: { completeness: "complete" } })).body?.created === true);
+  check("and an unidentified one", (await rpc(owner.headers, "add_unidentified_copy", { p_item_id: claimCopy, p_game: game, p_platform: snes, p_region: "pal" })).body?.created === true);
+  const catalogRows = () => psql(`select string_agg((to_jsonb(c) - 'updated_at')::text, '|' order by id) from public.collection_items c where id in ('${releaseCopy}', '${claimCopy}');`);
+  const catalogBefore = catalogRows();
+
+  section("Adding through the API");
+  const requestsBefore = count("public.catalog_change_requests");
+  const first = uuidv7();
+  const added = await rpc(owner.headers, "add_private_game", {
+    p_item_id: first,
+    p_title: "Joe & Mac 2",
+    p_platform: snes,
+    p_claim: { region_code: "pal" },
+    p_details: { completeness: "loose", notes: "From a car boot sale" },
+  });
+  check("the owner adds a private game with its first copy", added.status === 200 && added.body?.created === true, added.text);
+  const privateGame = added.body?.private_game_id;
+  check("the private game is theirs and on the platform", psql(`select owner_id || ' ' || platform_id from public.private_games where id = '${privateGame}';`) === `${owner.id} ${snes}`);
+  check("a retried request adds nothing", (await rpc(owner.headers, "add_private_game", { p_item_id: first, p_title: "Joe & Mac 2", p_platform: snes, p_claim: { region_code: "pal" } })).body?.created === false);
+  const dup = await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "joe & mac 2", p_platform: snes });
+  check("the same title again returns the existing game", dup.body?.existing === true && dup.body?.private_game_id === privateGame && dup.body?.item_id === null, dup.text);
+  const second = uuidv7();
+  check("another copy of it is added", (await rpc(owner.headers, "add_private_game_copy", { p_item_id: second, p_private_game: privateGame, p_claim: { region_code: "ntsc-uc" } })).body?.created === true);
+  check("the owner has two copies of it", count(`public.collection_items where private_game_id = '${privateGame}'`) === 2);
+  check("nothing was added to the catalog", count("public.games where title ilike '%joe%mac%'") === 0 && count("public.catalog_change_requests") === requestsBefore);
+  check("nor any notification or review task for it", count(`public.notifications where recipient_id = '${owner.id}'`) === 0);
+
+  section("Direct writes are refused");
+  const insert = await request("POST", "/rest/v1/private_games", owner.headers, { owner_id: owner.id, title: "Direct", platform_id: snes });
+  check("a client can't insert a private game", insert.status === 401 || insert.status === 403, `${insert.status}`);
+  const patch = await request("PATCH", `/rest/v1/private_games?id=eq.${privateGame}`, owner.headers, { title: "Renamed directly" });
+  check("nor change one", (patch.status === 401 || patch.status === 403) && psql(`select title from public.private_games where id = '${privateGame}';`) === "Joe & Mac 2", `${patch.status}`);
+  const del = await request("DELETE", `/rest/v1/private_games?id=eq.${privateGame}`, owner.headers);
+  check("nor delete one", (del.status === 401 || del.status === 403) && count(`public.private_games where id = '${privateGame}'`) === 1, `${del.status}`);
+  const steal = await request("PATCH", `/rest/v1/collection_items?id=eq.${claimCopy}`, owner.headers, { private_game_id: privateGame });
+  check("nor move a copy into a private game", steal.status === 401 || steal.status === 403, `${steal.status}`);
+  const directCopy = await request("POST", "/rest/v1/collection_items", owner.headers, { id: uuidv7(), owner_id: owner.id, private_game_id: privateGame, claimed_platform_id: snes });
+  check("nor insert a copy of one", directCopy.status === 401 || directCopy.status === 403, `${directCopy.status}`);
+
+  section("Only the owner reads them");
+  const mine = await table(owner.headers, `private_games?id=eq.${privateGame}&select=id,title`);
+  check("the owner reads their private game", mine.status === 200 && mine.body?.[0]?.title === "Joe & Mac 2");
+  check("another collector reads nothing of it", (await table(other.headers, `private_games?id=eq.${privateGame}`)).body?.length === 0);
+  check("nor its copies", (await table(other.headers, `collection_items?private_game_id=eq.${privateGame}`)).body?.length === 0);
+  check("nor the copy through the copy read", (await rpc(other.headers, "get_my_collection_item", { p_item: first })).body === null);
+  check("nor in their collection", !(await rpc(other.headers, "get_my_collection", { p_query: "joe" })).text.includes("Joe & Mac"));
+  check("nor can add a copy to it", error(await rpc(other.headers, "add_private_game_copy", { p_item_id: uuidv7(), p_private_game: privateGame }), "private game unavailable"));
+  check("nor rename it", error(await rpc(other.headers, "update_private_game", { p_private_game: privateGame, p_title: "Mine now", p_platform: snes }), "private game unavailable"));
+  check("nor remove it", error(await rpc(other.headers, "remove_private_game", { p_private_game: privateGame }), "private game unavailable"));
+  const anonRead = await table(anon, "private_games?select=id");
+  check("signed out, the table can't be read", anonRead.status === 401 || anonRead.status === 403, `${anonRead.status}`);
+  check("nor the functions called", (await rpc(anon, "add_private_game", { p_item_id: uuidv7(), p_title: "x", p_platform: snes })).status >= 400);
+  const serviceRead = await table(service, "private_games?select=id");
+  check("not even the secret key reads them", serviceRead.status === 401 || serviceRead.status === 403, `${serviceRead.status}`);
+  const search = await rpc(anon, "search_catalog", { p_query: "Joe & Mac", p_limit: 20 });
+  check("catalog search never lists a private game", search.status === 200 && !search.text.toLowerCase().includes("joe"), `${search.status}`);
+  const ownerSearch = await rpc(owner.headers, "search_catalog", { p_query: "Joe & Mac", p_limit: 20 });
+  check("not even for its owner", ownerSearch.status === 200 && !ownerSearch.text.toLowerCase().includes("joe"));
+
+  section("Concurrent requests");
+  {
+    const id = uuidv7();
+    const add = `${as(owner)}\nselect public.add_private_game('${id}', 'Retry Racer', '${snes}');`;
+    const [a, b] = await race(add, add);
+    check("a request and its retry at once: one adds it", a.out.includes('"created": true') && b.out.includes('"created": false'), `${firstLine(a)} / ${firstLine(b)}`);
+    check("one game, one copy", count(`public.private_games where owner_id = '${owner.id}' and title = 'Retry Racer'`) === 1 && count(`public.collection_items where id = '${id}'`) === 1);
+    check("no deadlock", noDeadlock(a, b));
+  }
+  {
+    const [a, b] = await race(`${as(owner)}\nselect public.add_private_game('${uuidv7()}', 'Twin Title', '${snes}');`, `${as(owner)}\nselect public.add_private_game('${uuidv7()}', 'TWIN TITLE', '${snes}');`);
+    check("two adds of one title at once: the second waits", b.ms >= 1000, `${b.ms} ms`);
+    check("and finds the first's game instead of making another", a.out.includes('"created": true') && b.out.includes('"existing": true'), `${firstLine(a)} / ${firstLine(b)}`);
+    check("one game, one copy", count(`public.private_games where owner_id = '${owner.id}' and lower(title) = 'twin title'`) === 1 &&
+      count(`public.collection_items c join public.private_games g on g.id = c.private_game_id where g.owner_id = '${owner.id}' and lower(g.title) = 'twin title'`) === 1);
+    check("no deadlock", noDeadlock(a, b));
+  }
+  {
+    const made = await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Last Copy Standing", p_platform: snes });
+    const gameId = made.body.private_game_id;
+    const [a, b] = await race(`${as(owner)}\nselect public.remove_collection_item('${made.body.item_id}');`, `${as(owner)}\nselect public.add_private_game_copy('${uuidv7()}', '${gameId}');`);
+    check("a copy added while the last one is removed: the removal goes ahead", a.code === 0, firstLine(a));
+    check("the add waits, then is refused: the game went with its last copy", b.ms >= 1000 && b.code !== 0 && b.out.includes("private game unavailable"), `${b.ms} ms ${firstLine(b)}`);
+    check("no game or copy is left", count(`public.private_games where id = '${gameId}'`) === 0 && count(`public.collection_items where private_game_id = '${gameId}'`) === 0);
+    check("no deadlock", noDeadlock(a, b));
+  }
+  {
+    const made = await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Added First", p_platform: snes });
+    const gameId = made.body.private_game_id;
+    const extra = uuidv7();
+    const [a, b] = await race(`${as(owner)}\nselect public.add_private_game_copy('${extra}', '${gameId}');`, `${as(owner)}\nselect public.remove_collection_item('${made.body.item_id}');`);
+    check("the last copy removed while another is added: the add goes ahead", a.out.includes('"created": true'), firstLine(a));
+    check("the removal waits, then removes only its copy", b.ms >= 1000 && b.code === 0, `${b.ms} ms`);
+    check("the game stays, with the added copy", count(`public.private_games where id = '${gameId}'`) === 1 && count(`public.collection_items where private_game_id = '${gameId}'`) === 1 && count(`public.collection_items where id = '${extra}'`) === 1);
+    check("no deadlock", noDeadlock(a, b));
+  }
+  {
+    const made = await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Two Left", p_platform: snes });
+    const gameId = made.body.private_game_id;
+    const other2 = uuidv7();
+    await rpc(owner.headers, "add_private_game_copy", { p_item_id: other2, p_private_game: gameId });
+    const [a, b] = await race(`${as(owner)}\nselect public.remove_collection_item('${made.body.item_id}');`, `${as(owner)}\nselect public.remove_collection_item('${other2}');`);
+    check("its last two copies removed at once: both go", a.code === 0 && b.code === 0, `${firstLine(a)} / ${firstLine(b)}`);
+    check("and so does the game: no empty game is left", count(`public.private_games where id = '${gameId}'`) === 0);
+    check("no deadlock", noDeadlock(a, b));
+  }
+  {
+    const made = await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Moving Day", p_platform: snes });
+    const gameId = made.body.private_game_id;
+    const extra = uuidv7();
+    const [a, b] = await race(`${as(owner)}\nselect public.update_private_game('${gameId}', 'Moving Day', '${n64}');`, `${as(owner)}\nselect public.add_private_game_copy('${extra}', '${gameId}');`);
+    check("a copy added while the game moves platform: the move goes ahead", a.out.includes('"changed": true'), firstLine(a));
+    check("the add waits for it", b.ms >= 1000 && b.out.includes('"created": true'), `${b.ms} ms ${firstLine(b)}`);
+    check("every copy is on the new platform", psql(`select string_agg(distinct claimed_platform_id::text, ',') from public.collection_items where private_game_id = '${gameId}';`) === n64);
+    check("no deadlock", noDeadlock(a, b));
+  }
+
+  section("Editing and removing through the API");
+  check("the owner renames it", (await rpc(owner.headers, "update_private_game", { p_private_game: privateGame, p_title: "Joe & Mac 2: Lost in the Tropics", p_platform: snes })).body?.changed === true);
+  check("and changes a copy's region", (await rpc(owner.headers, "set_my_private_copy_claim", { p_item: second, p_claim: { region_code: "ntsc-j" } })).body?.changed === true);
+  check("and a copy's details", (await rpc(owner.headers, "update_collection_item", { p_item: first, p_changes: { completeness: "complete", box_condition: "good" } })).body === true);
+  const read = (await rpc(owner.headers, "get_my_collection_item", { p_item: first })).body;
+  check("the copy page reads it all", read?.private_game?.title === "Joe & Mac 2: Lost in the Tropics" && read?.status === "private" && read?.completeness === "complete" && read?.notes === "From a car boot sale",
+    JSON.stringify(read?.private_game));
+  const moveTo = await rpc(owner.headers, "move_my_copy", { p_item: first, p_release: release, p_expected_copy: { private_game_id: privateGame, platform_id: snes, region_code: "pal", edition_kind: null, edition_name: null }, p_expected_release_revision: Number(psql(`select revision from public.releases where id = '${release}';`)), p_confirm_other_game: true });
+  check("no move puts a private copy on a release in this phase", moveTo.status >= 400 && count(`public.collection_items where id = '${first}' and private_game_id is not null and release_id is null`) === 1, moveTo.body?.message);
+  psql(`update public.profiles set account_status = 'suspended' where id = '${owner.id}';`);
+  check("a suspended owner can't add", error(await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Suspended", p_platform: snes }), "account not active"));
+  const removed = await rpc(owner.headers, "remove_private_game", { p_private_game: privateGame });
+  check("but can remove a private game with every copy", removed.body === 2, removed.text);
+  psql(`update public.profiles set account_status = 'active' where id = '${owner.id}';`);
+  check("nothing of it is left", count(`public.private_games where id = '${privateGame}'`) === 0 && count(`public.collection_items where private_game_id = '${privateGame}'`) === 0);
+  check("the owner's catalog copies are exactly as they were", catalogRows() === catalogBefore);
+
+  section("Account deletion");
+  const leaving = await createUser();
+  await rpc(leaving.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Leaving Soon", p_platform: snes, p_details: { notes: "private" } });
+  const deletion = await fetch(`${api}/auth/v1/admin/users/${leaving.id}`, { method: "DELETE", headers: service });
+  check("Auth deletes an account that has private games", deletion.ok, `${deletion.status}`);
+  check("and its private games and copies go with it",
+    count(`public.private_games where owner_id = '${leaving.id}'`) + count(`public.collection_items where owner_id = '${leaving.id}'`) + count(`public.collection_item_private where owner_id = '${leaving.id}'`) === 0);
+} catch (caught) {
+  check("the checks ran to the end", false, caught.message);
+} finally {
+  let deletions = 0;
+  for (const id of createdUsers) {
+    const response = await fetch(`${api}/auth/v1/admin/users/${id}`, { method: "DELETE", headers: service });
+    if (response.ok || response.status === 404) deletions += 1;
+  }
+  check("every test account is removed", deletions === createdUsers.size, `${deletions} of ${createdUsers.size}`);
+  if (createdUsers.size) {
+    const ids = [...createdUsers].map((id) => `'${id}'`).join(",");
+    psql(`begin;
+set local session_replication_role = replica;
+delete from private.audit_events where actor_id in (${ids}) or target_profile_id in (${ids});
+commit;`);
+  }
+  psql("delete from private.handle_holds where kind = 'released' and handle like 'pg\\_%';");
+  // After the accounts: their unidentified copy holds the fixture's game.
+  let fixtureRemoved = true;
+  try {
+    removeFixture();
+  } catch {
+    fixtureRemoved = false;
+  }
+  check("the catalog fixture is removed", fixtureRemoved);
+  check("no collection or catalog data is left behind", footprint(psql, LEFTOVER_TABLES) === startingFootprint);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

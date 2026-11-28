@@ -188,11 +188,13 @@ export function copyItem(
   const overall = entry.conditions.overall;
   const rank = overall ? CONDITION_ORDER.indexOf(overall) : -1;
   const identity = entry.release ? labels.releaseLine(entry.release) : entry.claim ? labels.claimLine(entry.claim) : "";
+  // M19: a private game's copy: the owner's own title, never a catalog record.
+  const privateGame = entry.identity === "private" && entry.private_game !== null;
   return {
     key: entry.id,
     href: `/collection/${entry.id}`,
     // A preserved copy's game may no longer be readable; its owner's own record of the title is used then.
-    title: entry.game?.title ?? preservedTitle ?? "Title not available",
+    title: entry.game?.title ?? (privateGame ? entry.private_game!.title : null) ?? preservedTitle ?? "Title not available",
     media: platform ? physicalMedia(platform.slug, format?.code ?? null, region?.code ?? null) : null,
     // The same game gets the same placeholder label on every copy.
     labelSeed: entry.game?.id ?? entry.id,
@@ -206,9 +208,11 @@ export function copyItem(
     added: entry.added_at,
     year: null,
     details: [identity, copyNumber ? `Copy ${copyNumber.number} of ${copyNumber.total}` : null].filter(Boolean).join(" · "),
-    note: labels.status(entry.status),
+    // A private copy is marked as private instead (privateGame).
+    note: privateGame ? null : labels.status(entry.status),
     format: format?.name ?? null,
     platformName: platform?.name ?? null,
     edition: entry.release?.edition_name ?? entry.claim?.edition_name ?? null,
+    privateGame,
   };
 }

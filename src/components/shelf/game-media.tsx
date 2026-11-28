@@ -137,6 +137,11 @@ function MediaLabel({ title, systemLabel, seed, isCase, radius, style }: { title
   );
 }
 
+/** The label recess left blank, as on a release card without approved artwork (release-card.tsx). */
+function BlankLabel({ radius, style }: { radius: string; style: React.CSSProperties }) {
+  return <div className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]" style={{ ...style, borderRadius: radius }} />;
+}
+
 /** The placeholder's shape when its system has no shelf frame: a little wider than tall. */
 const PLACEHOLDER_ASPECT = 1.3;
 
@@ -148,7 +153,8 @@ const PLACEHOLDER_ASPECT = 1.3;
  * label artwork. Decorative: callers give the accessible name. `sizes` is the rendered
  * width, for the image's responsive sources. `frame` stands it in a box shared by every
  * item on the shelf, so mixed shells line up. `interactive` gives it a soft glow on its
- * parent link's hover and focus.
+ * parent link's hover and focus. `blank` (M19, a private game's copy) leaves the label recess
+ * blank: no title, no generated art, no words, as a release without approved artwork is drawn.
  */
 export function GameMedia({
   media,
@@ -159,6 +165,7 @@ export function GameMedia({
   sizes = "160px",
   priority = false,
   interactive = false,
+  blank = false,
   className,
 }: {
   media: { kind: MediaKind; region: Region } | null;
@@ -169,10 +176,11 @@ export function GameMedia({
   sizes?: string;
   priority?: boolean;
   interactive?: boolean;
+  blank?: boolean;
   className?: string;
 }) {
   const object = media ? (
-    <ShellObject media={media} seed={seed} title={title} systemLabel={systemLabel} sizes={sizes} priority={priority} interactive={interactive} />
+    <ShellObject media={media} seed={seed} title={title} systemLabel={systemLabel} sizes={sizes} priority={priority} interactive={interactive} blank={blank} />
   ) : (
     <div
       className={cn(
@@ -182,7 +190,11 @@ export function GameMedia({
       style={{ aspectRatio: frame ? Math.max(frameAspect(frame), 0.75) : PLACEHOLDER_ASPECT }}
     >
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(118deg,rgb(255_255_255/0.1)_0%,transparent_40%)]" />
-      <MediaLabel title={title} systemLabel={systemLabel} seed={seed} isCase={false} radius="3%" style={{ left: "9%", top: "9%", width: "82%", height: "74%" }} />
+      {blank ? (
+        <BlankLabel radius="3%" style={{ left: "9%", top: "9%", width: "82%", height: "74%" }} />
+      ) : (
+        <MediaLabel title={title} systemLabel={systemLabel} seed={seed} isCase={false} radius="3%" style={{ left: "9%", top: "9%", width: "82%", height: "74%" }} />
+      )}
     </div>
   );
 
@@ -191,6 +203,8 @@ export function GameMedia({
       aria-hidden="true"
       // Which shell was drawn ("snes-cart:PAL", or "placeholder"), for the app checks.
       data-media={media ? `${media.kind}:${media.region}` : "placeholder"}
+      // M19: "blank" when the label recess is left blank (a private game's copy), else "generated".
+      data-label={blank ? "blank" : "generated"}
       className={cn("relative w-full select-none", frame && "flex items-end", className)}
       style={frame ? { aspectRatio: frameAspect(frame) } : undefined}
     >
@@ -209,6 +223,7 @@ function ShellObject({
   sizes,
   priority,
   interactive,
+  blank,
 }: {
   media: { kind: MediaKind; region: Region };
   seed: string;
@@ -217,6 +232,7 @@ function ShellObject({
   sizes: string;
   priority: boolean;
   interactive: boolean;
+  blank: boolean;
 }) {
   const shell = shellFor(media.kind, media.region);
   const { label } = shell;
@@ -229,14 +245,18 @@ function ShellObject({
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(118deg,rgb(255_255_255/0.13)_0%,rgb(255_255_255/0.035)_30%,transparent_48%,transparent_78%,rgb(0_0_0/0.12)_100%)]"
         style={{ maskImage: `url(${shell.image.src})`, maskSize: "100% 100%", WebkitMaskImage: `url(${shell.image.src})`, WebkitMaskSize: "100% 100%" }}
       />
-      <MediaLabel
-        title={title}
-        systemLabel={systemLabel}
-        seed={seed}
-        isCase={shell.isCase}
-        radius={shell.radius}
-        style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` }}
-      />
+      {blank ? (
+        <BlankLabel radius={shell.radius} style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` }} />
+      ) : (
+        <MediaLabel
+          title={title}
+          systemLabel={systemLabel}
+          seed={seed}
+          isCase={shell.isCase}
+          radius={shell.radius}
+          style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` }}
+        />
+      )}
     </div>
   );
 }

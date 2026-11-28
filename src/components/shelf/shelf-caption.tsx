@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { Lock, Star } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * keyboard focus of its link (the `group`); screen readers and touch users get the full
  * title from the link's text and the game page it opens.
  */
-export function ShelfCaption({ title, favorite }: { title: string; favorite: boolean }) {
+export function ShelfCaption({ title, favorite, privateGame = false }: { title: string; favorite: boolean; /** M19: a private game's copy, marked with a lock. */ privateGame?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
 
@@ -28,6 +28,7 @@ export function ShelfCaption({ title, favorite }: { title: string; favorite: boo
   const text = (
     <>
       {favorite ? <Star aria-hidden="true" className="mr-1 inline size-3 shrink-0 -translate-y-px fill-amber-300 text-amber-300" /> : null}
+      {privateGame ? <Lock aria-hidden="true" data-private-marker="" className="mr-1 inline size-3 shrink-0 -translate-y-px text-stone-400" /> : null}
       {title}
     </>
   );
@@ -40,6 +41,7 @@ export function ShelfCaption({ title, favorite }: { title: string; favorite: boo
       >
         {text}
         {favorite ? <span className="sr-only"> (favorite)</span> : null}
+        {privateGame ? <span className="sr-only"> (private game, only you can see it)</span> : null}
       </span>
       {cut ? (
         // The full title, laid over the clipped one; decorative, as the text above is complete.

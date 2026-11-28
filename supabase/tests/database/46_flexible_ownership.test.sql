@@ -452,7 +452,7 @@ select is(pg_temp.item('c1', 'q1') ->> 'release', null, 'with no release');
 select is(pg_temp.item('c1', 'q1') -> 'game' ->> 'title', 'Flx Crash Coast', 'and its game');
 select is(pg_temp.item('c1', 'i1') ->> 'identity', 'release', 'an identified copy says so');
 select is(pg_temp.item('c1', 'i1') ->> 'claim', null, 'and has no claim');
-select is(pg_temp.summary('c1') - 'platforms', '{"total": 12, "owned": 3, "pending": 0, "not_approved": 0, "invalid": 0, "unidentified": 9, "limit": 100000}'::jsonb,
+select is(pg_temp.summary('c1') - 'platforms', '{"total": 12, "owned": 3, "pending": 0, "not_approved": 0, "invalid": 0, "unidentified": 9, "private": 0, "limit": 100000}'::jsonb,
           'the summary keeps confirmed copies and unidentified ones apart');
 select is((select string_agg((e ->> 'slug') || ':' || (e ->> 'count'), ',' order by e ->> 'slug') from jsonb_array_elements(pg_temp.summary('c1') -> 'platforms') e), 'nes:1,snes:11',
           'and groups both by platform');

@@ -15,6 +15,8 @@ export function CollectionSummaryView({ summary, params }: { summary: Collection
     { count: summary.pending, label: "awaiting review" },
     { count: summary.not_approved, label: "not approved" },
     { count: summary.invalid, label: "no longer in the catalog" },
+    // M19: copies of the owner's private games, which only they see.
+    { count: summary.private ?? 0, label: "of private games" },
   ].filter((s) => s.count > 0);
 
   return (
