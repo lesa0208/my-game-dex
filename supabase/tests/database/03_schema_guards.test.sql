@@ -185,7 +185,7 @@ insert into approved_function_grants values
   -- M19: private games. Definers that check the caller themselves: signed in, a live session,
   -- and an active account to add or edit.
   ('add_private_game(uuid,text,uuid,jsonb,jsonb)', 'authenticated'), ('add_private_game_copy(uuid,uuid,jsonb,jsonb)', 'authenticated'),
-  ('update_private_game(uuid,text,uuid)', 'authenticated'), ('set_my_private_copy_claim(uuid,jsonb)', 'authenticated'), ('remove_private_game(uuid)', 'authenticated'),
+  ('update_private_game(uuid,text,uuid,integer)', 'authenticated'), ('set_my_private_copy_claim(uuid,jsonb)', 'authenticated'), ('remove_private_game(uuid)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

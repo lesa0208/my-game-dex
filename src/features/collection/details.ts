@@ -454,6 +454,8 @@ export function claimErrorMessage(message: unknown): { text: string; renewId: bo
       return { text: "This private game isn't in your collection any more.", renewId: false };
     case "private game exists":
       return { text: "You already have a private game with this title on that platform.", renewId: false };
+    case "confirm platform change":
+      return { text: "Moving the game to another platform moves every copy of it. Check the number of copies below and confirm the move.", renewId: false };
     case "private game copy":
       return { text: "A private game's copy can't be moved to a catalog release yet.", renewId: false };
     case "invalid identity":

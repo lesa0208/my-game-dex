@@ -482,7 +482,7 @@ Signed out, or with an ended session, every function answers `not permitted` and
 | --- | --- | --- | --- |
 | `add_private_game(item_id, title, platform, claim, details)` | Required | Required | The game and its first copy in one transaction. A retry returns the same copy; the same title on the same platform returns the existing game and adds nothing. Another collector's copy id is a plain `request conflict` |
 | `add_private_game_copy(item_id, private_game, claim, details)` | Required | Required | Own private games only (`private game unavailable`), locked `FOR KEY SHARE` against the removal of its last copy |
-| `update_private_game(private_game, title, platform)` | Required | Required | Own only. A platform change cascades to every copy, recorded as the owner's change |
+| `update_private_game(private_game, title, platform, confirm_copies)` | Required | Required | Own only. A platform change cascades to every copy, recorded as the owner's change, and needs `confirm_copies` equal to the game's copies counted under its row lock (`confirm platform change` otherwise). A rename needs none |
 | `set_my_private_copy_claim(item, claim)` | Required | Required | Region and edition of one own private copy, recorded in its history |
 | `remove_private_game(private_game)` | Required | Not required | Removes the game and every copy. A suspended collector can still remove |
 

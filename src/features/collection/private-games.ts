@@ -101,14 +101,24 @@ export async function addPrivateGameCopy(input: {
   return { ok: true, data: { itemId: input.itemId, created: (data as { created?: unknown } | null)?.created === true } };
 }
 
-/** Changes a private game's title or platform; every copy follows. */
-export async function updatePrivateGame(privateGameId: string, title: string, platformId: string): Promise<PrivateGameOutcome<{ changed: boolean }>> {
+/**
+ * Changes a private game's title or platform; every copy follows. A platform change needs
+ * `confirmCopies`, the number of copies the owner confirmed moving: the database refuses it
+ * unless that is exactly how many the game has. A rename alone needs none (null).
+ */
+export async function updatePrivateGame(
+  privateGameId: string,
+  title: string,
+  platformId: string,
+  confirmCopies: number | null,
+): Promise<PrivateGameOutcome<{ changed: boolean }>> {
   if (!UUID.test(privateGameId) || !UUID.test(platformId) || title.length > MAX_TITLE_INPUT) return failed(null);
+  if (confirmCopies !== null && !(Number.isInteger(confirmCopies) && confirmCopies >= 1 && confirmCopies <= 100_000)) return failed(null);
   if (!title.trim()) return failed("invalid title");
   const supabase = await client();
   if (!supabase) return failed(null);
   if (supabase === "signed_out") return signedOut;
-  const { data, error } = await supabase.rpc("update_private_game", { p_private_game: privateGameId, p_title: title, p_platform: platformId });
+  const { data, error } = await supabase.rpc("update_private_game", { p_private_game: privateGameId, p_title: title, p_platform: platformId, p_confirm_copies: confirmCopies });
   if (error) return failed(error.message);
   return { ok: true, data: { changed: (data as { changed?: unknown } | null)?.changed === true } };
 }

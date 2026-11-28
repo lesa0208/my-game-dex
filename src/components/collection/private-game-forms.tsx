@@ -1,7 +1,7 @@
 "use client";
 
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
-import { useActionState, useId } from "react";
+import { CircleAlert, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { useActionState, useId, useState } from "react";
 
 import { Field, selectClassName } from "@/components/collection/copy-fields";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,12 @@ function Back({ back }: { back: [string, string][] }) {
   return back.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);
 }
 
-/** The game's title and platform. Changing the platform moves every copy of it. */
+/**
+ * The game's title and platform. Choosing another platform shows how many copies move with
+ * it and asks the owner to confirm, ticking a box that sends that number; the database moves
+ * them only if it is still exactly how many there are, so a request without the confirmation
+ * (or with a stale count) moves nothing. A rename alone needs none.
+ */
 export function PrivateGameForm({
   itemId,
   privateGameId,
@@ -56,7 +61,11 @@ export function PrivateGameForm({
   back: [string, string][];
 }) {
   const [state, action, pending] = useActionState(changePrivateGame, IDLE);
+  const [platform, setPlatform] = useState(state.sent?.platformId ?? platformId);
   const id = useId();
+  const moving = platform !== platformId;
+  const destination = platforms.find((p) => p.id === platform)?.name ?? "the new platform";
+  const which = copies === 1 ? "your only copy" : `all ${copies} of your copies`;
   return (
     <form action={action} onSubmit={(event) => pending && event.preventDefault()} className="flex flex-col gap-3">
       <input type="hidden" name="item_id" value={itemId} />
@@ -64,10 +73,18 @@ export function PrivateGameForm({
       <Back back={back} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id={`${id}-title`} label="Game title">
-          <Input id={`${id}-title`} name="title" required maxLength={200} autoComplete="off" defaultValue={title} className="h-10" />
+          <Input id={`${id}-title`} name="title" required maxLength={200} autoComplete="off" defaultValue={state.sent?.title ?? title} className="h-10" />
         </Field>
         <Field id={`${id}-platform`} label="Physical platform">
-          <select id={`${id}-platform`} name="platform_id" required defaultValue={platformId} className={selectClassName}>
+          <select
+            id={`${id}-platform`}
+            name="platform_id"
+            required
+            value={platform}
+            onChange={(event) => setPlatform(event.target.value)}
+            aria-describedby={moving ? `${id}-move` : undefined}
+            className={selectClassName}
+          >
             {platforms.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -76,13 +93,33 @@ export function PrivateGameForm({
           </select>
         </Field>
       </div>
+      {moving ? (
+        <div id={`${id}-move`} data-platform-move className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <p className="flex gap-2 font-medium">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Moving this game to {destination} moves {which} of it to the {destination} shelf.
+            </span>
+          </p>
+          <p className="text-muted-foreground">
+            {copies === 1 ? "It keeps" : "Each keeps"} its condition, completeness, region, edition, purchase details and notes, and {copies === 1 ? "its" : "each copy's"} private history records the move.
+          </p>
+          {/* Keyed by the count: if the page comes back with another number, the box starts unticked. */}
+          <label key={copies} className="flex min-h-10 items-center gap-2 font-medium">
+            <input type="checkbox" name="confirm_copies" value={copies} required className="size-4" />
+            {copies === 1 ? `Move the copy to ${destination}` : `Move all ${copies} copies to ${destination}`}
+          </label>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="submit" size="lg" className="h-10" aria-disabled={pending || undefined}>
-          {pending ? "Saving…" : "Save"}
+          {pending ? "Saving…" : moving ? "Save and move" : "Save"}
         </Button>
-        <p className="text-xs text-muted-foreground">
-          {copies > 1 ? `Applies to all ${copies} of your copies of this game.` : "Applies to this game and any copies you add of it."} A new platform moves them to its shelf.
-        </p>
+        {moving ? null : (
+          <p className="text-xs text-muted-foreground">
+            {copies > 1 ? `A new title applies to all ${copies} of your copies of this game.` : "A new title applies to this game and any copies you add of it."}
+          </p>
+        )}
       </div>
       <Problem state={state} />
     </form>

@@ -82,17 +82,31 @@ export async function addPrivateGameFromForm(state: AddPrivateGameState, formDat
   redirect(`/collection/${outcome.data.itemId}?notice=private_added`);
 }
 
-export type PrivateGameFormState = { status: "idle" | "error"; message: string | null };
+export type PrivateGameFormState = {
+  status: "idle" | "error";
+  message: string | null;
+  /** The game form only: what was sent, kept when the move still needs confirming, so the form keeps it. */
+  sent?: { title: string; platformId: string; confirm: boolean };
+};
 
-/** Renames a private game or moves it to another platform, from one of its copies' pages. */
+/**
+ * Renames a private game or moves it to another platform, from one of its copies' pages. A
+ * move sends `confirm_copies`, the number of copies the owner ticked to confirm; the
+ * database refuses the move unless it is exactly how many the game has now. Refused, the page
+ * is refreshed so the form shows the current number.
+ */
 export async function changePrivateGame(_state: PrivateGameFormState, formData: FormData): Promise<PrivateGameFormState> {
   const itemId = field(formData, "item_id");
   const back = backOf(formData);
   if (!UUID.test(itemId)) return { status: "error", message: "This copy isn't in your collection any more." };
-  const outcome = await updatePrivateGame(field(formData, "private_game_id"), field(formData, "title"), field(formData, "platform_id"));
+  const confirm = field(formData, "confirm_copies");
+  const confirmCopies = /^[1-9]\d{0,5}$/.test(confirm) ? Number(confirm) : null;
+  const sent = { title: field(formData, "title"), platformId: field(formData, "platform_id"), confirm: false };
+  const outcome = await updatePrivateGame(field(formData, "private_game_id"), sent.title, sent.platformId, confirmCopies);
   if (!outcome.ok) {
     if (outcome.reason === "signed_out") redirect(signInHref(copyHref(itemId, back)));
-    return { status: "error", message: outcome.message };
+    refresh();
+    return { status: "error", message: outcome.message, sent: { ...sent, confirm: true } };
   }
   refresh();
   redirect(withNotice(copyHref(itemId, back), outcome.data.changed ? "private_game" : "identity_same"));

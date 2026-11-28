@@ -124,7 +124,7 @@ select is(
     'set_my_copy_identity(uuid,jsonb)', 'set_my_private_copy_claim(uuid,jsonb)', 'set_owner_successor(uuid,text)', 'set_release_components(uuid,jsonb,text)', 'set_release_markets(uuid,text[],text)', 'set_release_requirements(uuid,jsonb,text)',
     'start_ownership_transfer(uuid,text)', 'start_submission_review(uuid,integer,text)', 'submit_game(text,game_kind,integer,text,text,text,jsonb,jsonb,text,boolean)', 'submit_game_once(uuid,text,game_kind,integer,text,text,text,jsonb,jsonb,text,boolean)', 'submit_release(uuid,text,text,text,jsonb,jsonb,text,boolean)',
     'submit_release_once(uuid,uuid,text,text,text,jsonb,jsonb,text,boolean)', 'take_request_slot(text)', 'unblock_user(uuid)', 'unfollow(uuid)', 'update_game(uuid,jsonb,text)',
-    'update_my_submission(uuid,jsonb)', 'update_private_game(uuid,text,uuid)', 'update_release(uuid,jsonb,text)', 'update_wishlist_item(uuid,jsonb)', 'verify_game(uuid,text,bigint)', 'verify_game_platform(uuid,uuid,jsonb,text,bigint)',
+    'update_my_submission(uuid,jsonb)', 'update_private_game(uuid,text,uuid,integer)', 'update_release(uuid,jsonb,text)', 'update_wishlist_item(uuid,jsonb)', 'verify_game(uuid,text,bigint)', 'verify_game_platform(uuid,uuid,jsonb,text,bigint)',
     'verify_release(uuid,text,bigint)', 'withdraw_game_platform(uuid,uuid,text,bigint)', 'withdraw_my_submission(uuid)', 'withdraw_release_evidence(uuid,text)'
   ],
   'only the expected functions are SECURITY DEFINER'

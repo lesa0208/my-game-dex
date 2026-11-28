@@ -110,6 +110,18 @@ export function releaseImageFor(images: readonly GameImage[], query: { game: str
   return images.find((i) => i.game === query.game && i.platform === query.platform && i.release === query.release && imageProblems(i).length === 0) ?? null;
 }
 
+/**
+ * A featured game on a system's shelf (featured.ts): an approved photo of that game's media on
+ * that platform, of exactly that region and kind (its cartridge, or its case), or null. Stricter
+ * than imageFor: never an image for every region, since labels and covers differ between
+ * regions, and never another kind of item.
+ */
+export function featuredImageFor(images: readonly GameImage[], query: { game: string; platform: string; region: string; kind: ImageKind }): GameImage | null {
+  return (
+    images.find((i) => i.game === query.game && i.platform === query.platform && i.region === query.region && i.kind === query.kind && imageProblems(i).length === 0) ?? null
+  );
+}
+
 /** What the caption says it shows: the release itself, or an example. */
 export function imageCaption(image: GameImage, regionLabel: string | null): string {
   const what = image.release ? "This release" : `An example ${image.kind}${regionLabel ? ` (${regionLabel})` : ""}`;

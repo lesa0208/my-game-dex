@@ -467,11 +467,15 @@ end;
 $$;
 
 -- Changes a private game's title or platform. A platform change moves every copy with it,
--- recorded in each copy's history. Returns {changed, private_game_id}.
+-- recorded in each copy's history, and needs the owner's explicit confirmation of how many
+-- copies move: p_confirm_copies must equal the game's copies, counted under its row lock (an
+-- added copy takes FOR KEY SHARE on the game, so the count can't change before the move).
+-- A rename alone needs no confirmation. Returns {changed, private_game_id}.
 -- Errors: 42501 'not permitted'; 22023 'invalid title'; P0001 'account not active',
--- 'private game unavailable', 'platform unavailable', 'private game exists' (the owner
+-- 'private game unavailable', 'platform unavailable', 'confirm platform change' (no
+-- confirmation, or one for another number of copies), 'private game exists' (the owner
 -- already has a game with that title on that platform).
-create function public.update_private_game(p_private_game uuid, p_title text, p_platform uuid)
+create function public.update_private_game(p_private_game uuid, p_title text, p_platform uuid, p_confirm_copies integer)
 returns jsonb
 language plpgsql
 security definer
@@ -498,6 +502,10 @@ begin
   end if;
   if (v_game.title, v_game.platform_id) = (v_title, p_platform) then
     return pg_catalog.jsonb_build_object('changed', false, 'private_game_id', v_game.id);
+  end if;
+  if p_platform <> v_game.platform_id
+     and p_confirm_copies is distinct from (select pg_catalog.count(*)::integer from public.collection_items c where c.private_game_id = v_game.id) then
+    raise exception 'confirm platform change' using errcode = 'P0001';
   end if;
 
   perform pg_catalog.set_config('mgd.private_game_change', v_game.id::text, true);
@@ -579,12 +587,12 @@ $$;
 
 revoke all on function public.add_private_game(uuid, text, uuid, jsonb, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.add_private_game_copy(uuid, uuid, jsonb, jsonb) from public, anon, authenticated, service_role;
-revoke all on function public.update_private_game(uuid, text, uuid) from public, anon, authenticated, service_role;
+revoke all on function public.update_private_game(uuid, text, uuid, integer) from public, anon, authenticated, service_role;
 revoke all on function public.set_my_private_copy_claim(uuid, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.remove_private_game(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.add_private_game(uuid, text, uuid, jsonb, jsonb) to authenticated;
 grant execute on function public.add_private_game_copy(uuid, uuid, jsonb, jsonb) to authenticated;
-grant execute on function public.update_private_game(uuid, text, uuid) to authenticated;
+grant execute on function public.update_private_game(uuid, text, uuid, integer) to authenticated;
 grant execute on function public.set_my_private_copy_claim(uuid, jsonb) to authenticated;
 grant execute on function public.remove_private_game(uuid) to authenticated;
 

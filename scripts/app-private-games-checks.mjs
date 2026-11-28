@@ -21,7 +21,7 @@ import { join } from "node:path";
 
 import { chromium } from "playwright-core";
 
-import { appErrorLines, Browser, check, createUser, deleteUsers, formWith, isRedirect, psql, results, section, signInAs, startApp, stopApp, streamedRedirectTo } from "./app-harness.mjs";
+import { appErrorLines, Browser, check, createUser, deleteUsers, forms, formWith, isRedirect, psql, results, section, signInAs, startApp, stopApp, streamedRedirectTo } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { footprint } from "./lib/footprint.mjs";
 import { stackName } from "./lib/stack.mjs";
@@ -90,6 +90,12 @@ async function shot(page, name) {
   await page.screenshot({ path: join(shots, `${name}.png`) });
   await page.setViewportSize(viewport);
 }
+/** A screenshot of what the window shows from the top of the page: the header as a collector first sees it. */
+async function shotHero(page, name) {
+  if (!shots) return;
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: join(shots, `${name}.png`) });
+}
 
 const privateGames = (userId) => psql(`select count(*) from public.private_games where owner_id = '${userId}';`);
 const privateCopies = (userId) => psql(`select count(*) from public.collection_items where owner_id = '${userId}' and private_game_id is not null;`);
@@ -128,6 +134,27 @@ try {
   await audit(desk, "add a private game");
   await shot(desk, "1-add-private-game-desktop");
 
+  section("The header search offers it too");
+  const headerSearch = desk.locator('form[role="search"] input[role="combobox"]:visible').first();
+  await headerSearch.click();
+  await desk.keyboard.type("Starfall", { delay: 40 });
+  const headerOffer = desk.locator("[data-private-game-offer]:visible");
+  check("with catalog suggestions, the list ends with Add as a Private Game",
+    await eventually(async () => (await headerOffer.count()) === 1) &&
+      (await desk.locator("[role=listbox]:visible [role=option]").last().getAttribute("data-private-game-offer")) !== null &&
+      (await desk.locator("[role=listbox]:visible [role=option][data-suggestion]").count()) >= 1);
+  await headerSearch.fill("");
+  await desk.keyboard.type(TITLE, { delay: 40 });
+  check("with none, it is the only option, naming the title", await eventually(async () => (await desk.locator("[role=listbox]:visible [role=option]").count()) === 1 && (await headerOffer.innerText()).includes(`Add “${TITLE}” as a Private Game`)));
+  await shot(desk, "0-header-search-offer-desktop");
+  await desk.keyboard.press("ArrowDown");
+  check("the arrow keys reach it", (await headerOffer.getAttribute("aria-selected")) === "true");
+  await desk.keyboard.press("Enter");
+  await desk.waitForURL((u) => u.pathname === "/collection/private/new");
+  await desk.waitForLoadState("networkidle");
+  check("Enter opens the existing form with the title carried over", (await desk.locator('main input[name="title"]').inputValue()) === TITLE);
+  await desk.goto(`${origin}/collection/private/new?title=${encodeURIComponent(TITLE)}&platform=snes`, { waitUntil: "networkidle" });
+
   section("Adding it");
   await desk.selectOption('main select[name="region"]', "pal");
   await desk.locator("main summary").filter({ hasText: "Condition, purchase and notes" }).click();
@@ -164,6 +191,29 @@ try {
   check("with a private marker", (await item.locator("[data-private-marker]").count()) === 1 && (await item.innerText()).includes("private game, only you can see it"));
   await audit(desk, "the shelf");
   await shot(desk, "3-shelf-desktop");
+  {
+    // The featured lineup above the shelf (featured-hero.tsx): fixed, decorative, never the collection.
+    const hero = desk.locator("main [data-featured-hero]");
+    const visibleGames = () => hero.locator("[data-featured-game]:visible").count();
+    check("the shelf opens with the featured lineup", (await hero.count()) === 1 && (await hero.locator("[data-featured-game]").count()) === 7);
+    check("none of the collector's games is in it, and nothing private", !(await hero.innerText()).includes(TITLE) && (await hero.locator("[data-private-marker]").count()) === 0);
+    check("its labels are blank, with no photo", (await hero.locator('[data-label="blank"]').count()) === 7 && (await hero.locator("[data-featured-photo]").count()) === 0);
+    check("its numbers are the collector's: 1 copy, 1 game", /1\s*Copies/.test(await hero.innerText()) && /1\s*Games/.test(await hero.innerText()));
+    for (const [width, height, games, name] of [[1440, 900, 7, "desktop"], [820, 1180, 5, "tablet"], [390, 844, 3, "phone"]]) {
+      await desk.setViewportSize({ width, height });
+      await desk.waitForTimeout(300);
+      check(`at ${width} pixels it shows ${games} games, none cut off, with no sideways scrolling`,
+        (await visibleGames()) === games &&
+          (await desk.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)) &&
+          (await hero.evaluate((h) => { const box = h.getBoundingClientRect(); return [...h.querySelectorAll("[data-featured-game]")].filter((li) => li.getClientRects().length).every((li) => { const r = li.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }); })),
+        String(await visibleGames()));
+      check(`at ${width} pixels its titles stay readable (11 pixels or more)`, await hero.evaluate((h) => [...h.querySelectorAll("[data-featured-game] p")].filter((p) => p.getClientRects().length).every((p) => parseFloat(getComputedStyle(p).fontSize) >= 11)));
+      await audit(desk, `the featured lineup, ${name}`);
+      await shotHero(desk, `hero-${name}-${width}`);
+    }
+    await desk.setViewportSize(DESKTOP);
+    await desk.waitForTimeout(300);
+  }
   await desk.locator('main [role="group"][aria-label="View"] button').filter({ hasText: "List" }).click();
   const listItem = desk.locator("main li").filter({ hasText: TITLE }).first();
   check("the list view marks it Private too", await eventually(async () => (await listItem.locator("[data-private-marker]").innerText()).includes("Private")));
@@ -211,7 +261,49 @@ try {
   check("a third copy from a copy's page opens to fill in", await eventually(async () => (await mainText(desk)).includes("Fill in what you know about it")) && privateCopies(alex.id) === "3");
   check("its page lists the game's copies", await eventually(async () => (await mainText(desk)).includes("Copy 3") && (await mainText(desk)).includes("(this copy)")), (await mainText(desk)).slice(0, 600));
   await desk.goto(`${origin}/collection/systems/snes`, { waitUntil: "networkidle" });
-  check("each copy is its own item on the shelf", (await desk.locator('main [data-label="blank"]').count()) === 3);
+  check("each copy is its own item on the shelf", (await desk.locator('main [data-label="blank"]:not([data-featured-hero] [data-label])').count()) === 3);
+
+  section("Moving it to another platform needs a confirmation");
+  const n64Id = psql("select id from public.platforms where slug = 'nintendo-64';");
+  const snesId = psql("select id from public.platforms where slug = 'snes';");
+  const platformsOf = () => psql(`select string_agg(distinct p.slug, ',') from public.collection_items c join public.platforms p on p.id = c.claimed_platform_id where c.owner_id = '${alex.id}' and c.private_game_id is not null;`);
+  {
+    // A request that posts the platform alone (as a form sent without JavaScript would): the
+    // database refuses it, and the action returns why. The confirmation panel itself is the
+    // browser's (checked below); this checks the server never moves copies without it.
+    const page = await alex.http.get(`/collection/${firstCopy}`);
+    const gameForm = forms(page.html).find((x) => x.names.includes("platform_id") && "private_game_id" in x.hidden);
+    const refused = await alex.http.submit(`/collection/${firstCopy}`, gameForm, { title: `${TITLE}: Director's Cut`, platform_id: n64Id });
+    check("a move without confirmation is refused, and nothing moves", platformsOf() === "snes", platformsOf());
+    check("and the response says the move needs confirming", refused.html.includes("Check the number of copies below and confirm the move"), `${refused.response.status}`);
+    const stale = await alex.http.submit(`/collection/${firstCopy}`, gameForm, { title: `${TITLE}: Director's Cut`, platform_id: n64Id, confirm_copies: "2" });
+    check("a confirmation for another number of copies is refused too", platformsOf() === "snes" && stale.html.includes("Check the number of copies below"));
+  }
+  await desk.goto(`${origin}/collection/${firstCopy}`, { waitUntil: "networkidle" });
+  await desk.locator("main summary").filter({ hasText: "Edit the game's title or platform" }).click();
+  check("only a rename: no confirmation is asked for", (await desk.locator("#private-game [data-platform-move]").count()) === 0);
+  await desk.selectOption('#private-game select[name="platform_id"]', { label: "Nintendo 64" });
+  const move = desk.locator("#private-game [data-platform-move]");
+  check("choosing another platform says how many copies move, and where", await eventually(async () => (await move.count()) === 1) && (await move.innerText()).includes("moves all 3 of your copies of it to the Nintendo 64 shelf"));
+  check("and that their details and history are kept", (await move.innerText()).includes("condition, completeness, region, edition, purchase details and notes"));
+  await audit(desk, "a platform move to confirm");
+  await shot(desk, "10-platform-move-confirm-desktop");
+  await desk.locator("#private-game").getByRole("button", { name: "Save and move" }).click();
+  await desk.waitForTimeout(500);
+  check("unticked, the browser keeps it from being sent", platformsOf() === "snes" && (await desk.locator("#private-game input[name=confirm_copies]").evaluate((el) => !el.validity.valid)));
+  await move.getByLabel("Move all 3 copies to Nintendo 64").check();
+  await desk.locator("#private-game").getByRole("button", { name: "Save and move" }).click();
+  check("confirmed, every copy moves", await eventually(async () => platformsOf() === "nintendo-64"), platformsOf());
+  check("keeping its details", psql(`select pv.notes || ' ' || c.completeness || ' ' || c.claimed_region_code from public.collection_items c join public.collection_item_private pv on pv.item_id = c.id where c.id = '${firstCopy}';`) === "Found at a retro fair complete pal");
+  check("with the move in each copy's history",
+    psql(`select count(*) from private.collection_item_identity_events e join public.collection_items c on c.id = e.item_id where c.owner_id = '${alex.id}' and e.source = 'owner' and e.current ->> 'platform_id' = '${n64Id}';`) === "3");
+  // Back to the SNES for the checks that follow, confirming again.
+  await desk.goto(`${origin}/collection/${firstCopy}`, { waitUntil: "networkidle" });
+  await desk.locator("main summary").filter({ hasText: "Edit the game's title or platform" }).click();
+  await desk.selectOption('#private-game select[name="platform_id"]', { value: snesId });
+  await desk.locator("#private-game").getByLabel("Move all 3 copies to Super Nintendo Entertainment System").check();
+  await desk.locator("#private-game").getByRole("button", { name: "Save and move" }).click();
+  check("and back again", await eventually(async () => platformsOf() === "snes"), platformsOf());
 
   section("Nobody else sees it");
   const other = await sam.http.get(`/collection/${firstCopy}`);

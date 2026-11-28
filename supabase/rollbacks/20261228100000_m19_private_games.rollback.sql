@@ -42,11 +42,11 @@ end;
 $$;
 
 revoke all on function public.add_private_game(uuid, text, uuid, jsonb, jsonb), public.add_private_game_copy(uuid, uuid, jsonb, jsonb),
-  public.update_private_game(uuid, text, uuid), public.set_my_private_copy_claim(uuid, jsonb), public.remove_private_game(uuid)
+  public.update_private_game(uuid, text, uuid, integer), public.set_my_private_copy_claim(uuid, jsonb), public.remove_private_game(uuid)
   from public, anon, authenticated, service_role;
 drop function public.add_private_game(uuid, text, uuid, jsonb, jsonb);
 drop function public.add_private_game_copy(uuid, uuid, jsonb, jsonb);
-drop function public.update_private_game(uuid, text, uuid);
+drop function public.update_private_game(uuid, text, uuid, integer);
 drop function public.set_my_private_copy_claim(uuid, jsonb);
 drop function public.remove_private_game(uuid);
 drop function private.parse_private_copy_claim(jsonb);

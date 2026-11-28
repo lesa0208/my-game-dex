@@ -4,7 +4,7 @@
 -- are in scripts/db-private-games-checks.mjs.)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(78);
+select plan(85);
 
 create function pg_temp.claims(p_user uuid, p_session uuid default null) returns jsonb language plpgsql as $mfa$
 begin
@@ -201,20 +201,35 @@ select is(pg_temp.j(pg_temp.as_user('c1', format('select public.set_my_private_c
 select is(pg_temp.row_text('p1'), '-/-/snes/ntsc-j/-/Limited Box/private', 'stored tidied');
 select is((select source || ' ' || (current ->> 'region_code') || ' ' || (current ? 'private_game_id')::text from private.collection_item_identity_events where item_id = pg_temp.id('p1') order by changed_at desc limit 1),
           'owner ntsc-j true', 'recorded in the copy''s history as the owner''s change');
-select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''joe & mac 2'', %L)::text', pg_temp.id('pg1'), pg_temp.n64()))) ->> 'error',
+select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''joe & mac 2'', %L, 2)::text', pg_temp.id('pg1'), pg_temp.n64()))) ->> 'error',
           'error: private game exists', 'a title and platform the owner already has is refused');
-select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''Joe & Mac 2: Lost in the Tropics'', %L)::text', pg_temp.id('pg1'), pg_temp.snes()))) ->> 'changed', 'true',
-          'the owner renames the game');
+select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''Joe & Mac 2: Lost in the Tropics'', %L, null)::text', pg_temp.id('pg1'), pg_temp.snes()))) ->> 'changed', 'true',
+          'the owner renames the game, with no confirmation needed');
 select is(pg_temp.item('c1', 'p2') -> 'private_game' ->> 'title', 'Joe & Mac 2: Lost in the Tropics', 'every copy shows the new title');
 delete from public.collection_items where id = pg_temp.id('p-n64');
-select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''Joe & Mac 2: Lost in the Tropics'', %L)::text', pg_temp.id('pg1'), pg_temp.n64()))) ->> 'changed', 'true',
-          'and moves it to another platform');
+select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''Joe & Mac 2: Lost in the Tropics'', %L, null)::text', pg_temp.id('pg1'), pg_temp.n64()))) ->> 'error',
+          'error: confirm platform change', 'a platform change without the owner''s confirmation is refused');
+select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''Joe & Mac 2: Lost in the Tropics'', %L, 1)::text', pg_temp.id('pg1'), pg_temp.n64()))) ->> 'error',
+          'error: confirm platform change', 'and so is one confirming another number of copies than the game has');
+select is((select string_agg(distinct (select slug from public.platforms where id = claimed_platform_id), ',') from public.collection_items where private_game_id = pg_temp.id('pg1')), 'snes',
+          'neither moves a copy');
+select is((select count(*)::integer from private.collection_item_identity_events where item_id in (pg_temp.id('p1'), pg_temp.id('p2')) and current ->> 'platform_id' = pg_temp.n64()::text), 0,
+          'nor writes history');
+select is(pg_temp.j(pg_temp.as_user('c1', format('select public.update_private_game(%L, ''Joe & Mac 2: Lost in the Tropics'', %L, 2)::text', pg_temp.id('pg1'), pg_temp.n64()))) ->> 'changed', 'true',
+          'confirming its 2 copies, the owner moves it to another platform');
 select is((select string_agg(distinct (select slug from public.platforms where id = claimed_platform_id), ',') from public.collection_items where private_game_id = pg_temp.id('pg1')), 'nintendo-64',
           'its copies move with it');
 select is((select count(*)::integer from private.collection_item_identity_events where item_id in (pg_temp.id('p1'), pg_temp.id('p2')) and source = 'owner' and current ->> 'platform_id' = pg_temp.n64()::text), 2,
           'each with the owner''s change in its history');
-select is(pg_temp.j(pg_temp.as_user('c2', format('select public.update_private_game(%L, ''Taken'', %L)::text', pg_temp.id('pg1'), pg_temp.snes()))) ->> 'error', 'error: private game unavailable',
+select is(pg_temp.j(pg_temp.as_user('c2', format('select public.update_private_game(%L, ''Taken'', %L, 2)::text', pg_temp.id('pg1'), pg_temp.snes()))) ->> 'error', 'error: private game unavailable',
           'nobody else can edit it');
+select is(pg_temp.j(pg_temp.as_user('c2', format('select public.set_my_private_copy_claim(%L, ''{"region_code": "pal"}'')::text', pg_temp.id('p1')))) ->> 'error', 'error: item unavailable',
+          'nor change a copy''s region or edition');
+select throws_ok(format('insert into public.collection_items (id, owner_id, private_game_id, claimed_platform_id) values (%L, %L, %L, %L)',
+                 private.uuid_v7(), pg_temp.u('c2'), pg_temp.id('pg1'), pg_temp.n64()), '23503', null,
+                 'even below the functions, a copy can''t name another collector''s private game');
+select throws_ok(format('update public.collection_items set visibility = ''public'' where id = %L', pg_temp.id('p1')), '23514', null,
+                 'and a private game''s copy can''t be made public');
 select is(pg_temp.as_user('c1', format('update public.collection_items set private_game_id = %L where id = %L returning 1', pg_temp.id('pg1'), pg_temp.id('claim-copy'))),
           'error: permission denied for table collection_items', 'a client can''t move a copy into or out of a private game');
 

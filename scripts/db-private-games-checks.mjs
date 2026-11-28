@@ -177,7 +177,8 @@ try {
   check("nor the copy through the copy read", (await rpc(other.headers, "get_my_collection_item", { p_item: first })).body === null);
   check("nor in their collection", !(await rpc(other.headers, "get_my_collection", { p_query: "joe" })).text.includes("Joe & Mac"));
   check("nor can add a copy to it", error(await rpc(other.headers, "add_private_game_copy", { p_item_id: uuidv7(), p_private_game: privateGame }), "private game unavailable"));
-  check("nor rename it", error(await rpc(other.headers, "update_private_game", { p_private_game: privateGame, p_title: "Mine now", p_platform: snes }), "private game unavailable"));
+  check("nor rename it", error(await rpc(other.headers, "update_private_game", { p_private_game: privateGame, p_title: "Mine now", p_platform: snes, p_confirm_copies: null }), "private game unavailable"));
+  check("nor move it, even confirming its copies", error(await rpc(other.headers, "update_private_game", { p_private_game: privateGame, p_title: "Joe & Mac 2", p_platform: n64, p_confirm_copies: 2 }), "private game unavailable"));
   check("nor remove it", error(await rpc(other.headers, "remove_private_game", { p_private_game: privateGame }), "private game unavailable"));
   const anonRead = await table(anon, "private_games?select=id");
   check("signed out, the table can't be read", anonRead.status === 401 || anonRead.status === 403, `${anonRead.status}`);
@@ -239,7 +240,7 @@ try {
     const made = await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: "Moving Day", p_platform: snes });
     const gameId = made.body.private_game_id;
     const extra = uuidv7();
-    const [a, b] = await race(`${as(owner)}\nselect public.update_private_game('${gameId}', 'Moving Day', '${n64}');`, `${as(owner)}\nselect public.add_private_game_copy('${extra}', '${gameId}');`);
+    const [a, b] = await race(`${as(owner)}\nselect public.update_private_game('${gameId}', 'Moving Day', '${n64}', 1);`, `${as(owner)}\nselect public.add_private_game_copy('${extra}', '${gameId}');`);
     check("a copy added while the game moves platform: the move goes ahead", a.out.includes('"changed": true'), firstLine(a));
     check("the add waits for it", b.ms >= 1000 && b.out.includes('"created": true'), `${b.ms} ms ${firstLine(b)}`);
     check("every copy is on the new platform", psql(`select string_agg(distinct claimed_platform_id::text, ',') from public.collection_items where private_game_id = '${gameId}';`) === n64);
@@ -247,7 +248,13 @@ try {
   }
 
   section("Editing and removing through the API");
-  check("the owner renames it", (await rpc(owner.headers, "update_private_game", { p_private_game: privateGame, p_title: "Joe & Mac 2: Lost in the Tropics", p_platform: snes })).body?.changed === true);
+  check("the owner renames it, with no confirmation needed", (await rpc(owner.headers, "update_private_game", { p_private_game: privateGame, p_title: "Joe & Mac 2: Lost in the Tropics", p_platform: snes, p_confirm_copies: null })).body?.changed === true);
+  {
+    const platformOf = () => psql(`select string_agg(distinct claimed_platform_id::text, ',') from public.collection_items where private_game_id = '${privateGame}';`);
+    check("moving it to another platform unconfirmed is refused", error(await rpc(owner.headers, "update_private_game", { p_private_game: privateGame, p_title: "Joe & Mac 2: Lost in the Tropics", p_platform: n64, p_confirm_copies: null }), "confirm platform change"));
+    check("and so is confirming a number of copies it no longer has", error(await rpc(owner.headers, "update_private_game", { p_private_game: privateGame, p_title: "Joe & Mac 2: Lost in the Tropics", p_platform: n64, p_confirm_copies: 1 }), "confirm platform change"));
+    check("its copies stay where they are", platformOf() === snes);
+  }
   check("and changes a copy's region", (await rpc(owner.headers, "set_my_private_copy_claim", { p_item: second, p_claim: { region_code: "ntsc-j" } })).body?.changed === true);
   check("and a copy's details", (await rpc(owner.headers, "update_collection_item", { p_item: first, p_changes: { completeness: "complete", box_condition: "good" } })).body === true);
   const read = (await rpc(owner.headers, "get_my_collection_item", { p_item: first })).body;

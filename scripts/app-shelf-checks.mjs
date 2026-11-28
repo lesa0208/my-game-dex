@@ -46,7 +46,15 @@ const shelfIds = (html) =>
     .filter((tag) => tag.includes('class="group relative mt-5'))
     .map((tag) => /href="\/collection\/([0-9a-f-]{36})"/.exec(tag)?.[1])
     .filter(Boolean);
-const mediaOf = (html) => [...html.matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]);
+/** The featured lineup at the top of a shelf (featured-hero.tsx), or "" when the platform has none. */
+const heroOf = (html) => /<header data-featured-hero[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+/** The media drawn for the collector's copies: the featured lineup's shells are not copies. */
+const mediaOf = (html) => [...html.replace(heroOf(html), "").matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]);
+/** The SNES lineup, in order (src/features/shelf/featured.ts). */
+const SNES_FEATURED = ["chrono-trigger", "donkey-kong-country", "the-legend-of-zelda-a-link-to-the-past", "super-metroid", "super-mario-world", "street-fighter-ii-the-world-warrior", "star-fox"];
+const featuredOf = (html) => [...heroOf(html).matchAll(/data-featured-game="([a-z0-9-]+)"/g)].map((m) => m[1]);
+/** The lineup itself, without the collector's numbers beneath it. */
+const lineupOf = (html) => /<ul aria-labelledby="featured-lineup-label"[\s\S]*?<\/ul>/.exec(heroOf(html))?.[0] ?? "";
 const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
 const count = (sql) => Number(psql(sql));
 
@@ -145,6 +153,9 @@ async function empty() {
   check("with no system tiles", !systems.html.includes('href="/collection/systems/'));
   const shelf = await user.browser.get("/collection/systems/snes");
   check("a system's shelf is an empty shelf, not an error", shelf.response.status === 200 && plain(shelf.html).includes("This shelf is waiting for its first game"));
+  check("with the SNES featured lineup above it all the same", featuredOf(shelf.html).join() === SNES_FEATURED.join());
+  check("and the collector's own numbers under it: nothing yet", /0\s*<\/p>[\s\S]{0,120}Copies/.test(heroOf(shelf.html)));
+  emptyLineup = lineupOf(shelf.html);
   const unknown = await user.browser.get("/collection/systems/not-a-platform");
   // Not-found pages stream inside Suspense, as the collection's copy page does: judged by what they say.
   check("an unknown platform is not found", plain(unknown.html).includes("There's no such system") && !unknown.html.includes('data-media="'));
@@ -153,6 +164,9 @@ async function empty() {
   await shot(user, "01-systems-empty", "/collection/systems", { full: false });
   return user;
 }
+
+/** The SNES lineup an empty collection sees, to compare with a full one's. */
+let emptyLineup = "";
 
 async function small() {
   section("A small collection");
@@ -204,6 +218,17 @@ async function small() {
   check("the shelf counts copies and games", plain(snes.html).includes("8 Copies") || /8\s*<\/span>[\s\S]{0,200}Copies/.test(snes.html));
   check("copies of the shelf link to their own pages", snesIds.includes(ids.na) && snes.html.includes(`href="/collection/${ids.na}"`));
   check("the list's details are rendered for copies", plain(snes.html).includes(WORLD));
+
+  section("The featured lineup");
+  const hero = heroOf(snes.html);
+  check("the SNES shelf opens with its seven featured games, in their fixed order", featuredOf(snes.html).join() === SNES_FEATURED.join(), featuredOf(snes.html).join());
+  check("Super Metroid in the middle, a little larger", /data-featured-game="super-metroid" class="[^"]*lg:w-\[15\.9%\]/.test(hero));
+  check("each in the North American SNES shell its release has", [...hero.matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]).join() === Array(7).fill("snes-cart:NTSC-U").join());
+  check("with its label left blank: no approved photo exists, so nothing is drawn on it", (hero.match(/data-label="blank"/g) ?? []).length === 7 && !hero.includes("data-featured-photo") && !/game-images\/|igdb|images\.igdb/i.test(hero));
+  check("its titles are text beneath", ["Chrono Trigger", "Super Metroid", "Star Fox", "The Legend of Zelda: A Link to the Past"].every((t) => plain(hero).includes(t)));
+  check("the numbers under it are the collector's", plain(hero).includes("8 Copies") && plain(hero).includes(`${count(`select count(distinct coalesce(r.game_id, c.claimed_game_id)) from public.collection_items c left join public.releases r on r.id = c.release_id left join public.platforms p on p.id = coalesce(r.platform_id, c.claimed_platform_id) where c.owner_id = '${user.id}' and p.slug = 'snes'`)} Games`), plain(hero).slice(-160));
+  check("and the lineup is the same for every collector: nothing of this collection is in it", Boolean(emptyLineup) && lineupOf(snes.html) === emptyLineup);
+  check("a platform without a lineup keeps its system header", !heroOf((await user.browser.get("/collection/systems/playstation")).html));
 
   const ps = await user.browser.get("/collection/systems/playstation");
   check("the PlayStation shelf draws every copy in a jewel case, the claim too", mediaOf(ps.html).filter((m) => m.startsWith("ps1-case")).length === 4);

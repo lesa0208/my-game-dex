@@ -168,7 +168,9 @@ async function explore() {
   const hidden = plain((await visitor.get(`/explore?q=${encodeURIComponent("Zqx Awaiting")}`)).html);
   check("the game without physical evidence isn't found", !hidden.includes(AWAITING));
   const fixture = plain((await visitor.get(`/explore?q=${encodeURIComponent("Starfall Odyssey")}`)).html);
-  check("a game with releases still shows its release count, and no such message", /SNES · \d+ releases?/.test(fixture) && !fixture.includes(MESSAGE));
+  // M17a: the card names the system and says how many verified releases there are to choose from.
+  check("a game with releases still shows its release count, and no such message",
+    /Starfall Odyssey 1993 SNES Super Nintendo Entertainment System [1-9]\d* verified releases? to choose from/.test(fixture) && !fixture.includes(MESSAGE), fixture.slice(fixture.indexOf("Starfall"), fixture.indexOf("Starfall") + 300));
 }
 
 async function gameDetails() {
@@ -178,7 +180,9 @@ async function gameDetails() {
   const text = plain(page.html);
   people.gameText = text;
   check("the page loads for a visitor", page.response.status === 200, `${page.response.status}`);
-  check("its facts give the platform and the message", text.includes("System Super Nintendo Entertainment System") && text.includes(`Physical releases ${MESSAGE}`));
+  // M17b: the About section labels the system "Platform", and Game Information gives the message.
+  check("its facts give the platform and the message",
+    text.includes("Platform Super Nintendo Entertainment System No physical release verified on this platform yet.") && text.includes(`Physical releases ${MESSAGE}`));
   check("the releases section says briefly that none is recorded, and that a copy can still be added",
     text.includes(`${MESSAGE} You can still add your copy. It's kept without a specific release.`));
   check("no release row, product code or shell is shown", !/Want this release|SNS-|NTSC-U\/C release|PAL release/.test(text) && !resolveSegments(page.html).includes('data-media="snes-cart"'));
@@ -208,9 +212,11 @@ async function collecting() {
 async function wishing() {
   section("The wishlist");
   const c = people.collector;
-  const page = await c.browser.get(`/games/${G.confirmed.slug}/add`);
+  // M17b: the wishlist form is on the game page itself, not on the add steps.
+  const page = await c.browser.get(`/games/${G.confirmed.slug}`);
   const add = formById(page.html, "add-wish");
   check("the game page has the wishlist form", Boolean(add));
+  check("and the add steps don't repeat it", !formById((await c.browser.get(`/games/${G.confirmed.slug}/add`)).html, "add-wish"));
   const raw = resolveSegments(page.html);
   const wishForm = raw.slice(raw.indexOf('id="add-wish"'), raw.indexOf("</form>", raw.indexOf('id="add-wish"')));
   check("it offers the game, platform and region levels, and no exact release", ["game", "platform", "region"].every((l) => wishForm.includes(`value="${l}"`)) && !wishForm.includes('value="release"'));
@@ -271,7 +277,9 @@ async function staffEvidence() {
 
   const confirmed = await browser.get(`/admin/catalog/games/${G.confirmed.id}`);
   const c = plain(confirmed.html);
-  check("staff see the game's platforms with their physical evidence", confirmed.response.status === 200 && c.includes("Platforms and physical evidence"));
+  // Since the M15 catalog UX the section is "Physical evidence" (id game-platforms), one entry per platform.
+  check("staff see the game's platforms with their physical evidence",
+    confirmed.response.status === 200 && resolveSegments(confirmed.html).includes('id="game-platforms"') && c.includes("Physical evidence Super Nintendo Entertainment System Published"));
   check("the published identity says so, with no verified release", c.includes("Published identity, no verified release.") && c.includes("Physical releases None recorded"));
   const facts = ["Physical existence Confirmed with evidence", "Evidence source editor", "Evidence reference Cartridge and box photographed; label checked", `Evidence note ${EVIDENCE_NOTE}`];
   check("with its evidence: confirmed, source, reference and the reviewer's note", facts.every((f) => c.includes(f)),
@@ -285,11 +293,13 @@ async function staffEvidence() {
   check("and that it can't be published until its physical existence is confirmed",
     awaiting.includes("Identity publication Not yet: its physical existence hasn't been confirmed with evidence."));
 
-  const asCollector = plain((await people.collector.browser.get(`/admin/catalog/games/${G.confirmed.id}`)).html);
-  check("a collector doesn't get the staff record or its evidence", !asCollector.includes("Platforms and physical evidence") && !asCollector.includes(EVIDENCE_NOTE));
+  const collectorPage = await people.collector.browser.get(`/admin/catalog/games/${G.confirmed.id}`);
+  const asCollector = plain(collectorPage.html);
+  check("a collector doesn't get the staff record or its evidence",
+    !resolveSegments(collectorPage.html).includes('id="game-platforms"') && !asCollector.includes("Physical evidence Super Nintendo") && !asCollector.includes(EVIDENCE_NOTE));
   const visitor = await new Browser().get(`/admin/catalog/games/${G.confirmed.id}`);
   const v = plain(visitor.html);
-  check("nor does a visitor", !v.includes("Platforms and physical evidence") && !v.includes(EVIDENCE_NOTE));
+  check("nor does a visitor", !resolveSegments(visitor.html).includes('id="game-platforms"') && !v.includes("Physical evidence Super Nintendo") && !v.includes(EVIDENCE_NOTE));
   const publicPage = plain((await new Browser().get(`/games/${G.confirmed.slug}`)).html);
   check("the public game page shows no evidence note, basis or verifier",
     !publicPage.includes(EVIDENCE_NOTE) && !publicPage.includes("Evidence note") && !publicPage.includes("Cartridge and box photographed; label checked") && !publicPage.includes(`@${reviewer}`));

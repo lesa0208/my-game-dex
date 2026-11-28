@@ -5,12 +5,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { FeaturedShelfHero } from "@/components/shelf/featured-hero";
 import { ShelfBrowser } from "@/components/shelf/shelf-browser";
 import { Breadcrumbs, ShelfSkeleton } from "@/components/shelf/shelf-parts";
 import { EmptyShelf, SystemHeader } from "@/components/shelf/system-header";
 import { requireViewerWithHandle } from "@/features/account/queries";
+import { approvedFeaturedImageFor } from "@/features/media/registry";
 import type { ShelfSort } from "@/features/shelf/browse";
 import { getMyShelf, SHELF_LIMIT } from "@/features/shelf/collection";
+import { featuredLineup } from "@/features/shelf/featured";
 
 export const metadata: Metadata = {
   title: "System shelf",
@@ -39,6 +42,19 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
 
   const { system, items, truncated, stats } = result.data;
   const completeShare = stats.copies ? Math.round((stats.complete / stats.copies) * 100) : 0;
+  // The collector's own numbers, whichever header shows them.
+  const headerStats = [
+    { icon: Copy, value: `${stats.copies.toLocaleString("en")}${truncated ? "+" : ""}`, label: "Copies" },
+    { icon: Gamepad2, value: stats.games.toLocaleString("en"), label: "Games" },
+    { icon: PackageCheck, value: `${completeShare}%`, label: "Complete or sealed" },
+  ];
+  // The fixed featured lineup (the same for everyone, never read from the collection), where
+  // the platform has one; each game's approved photo, or null for its neutral shell.
+  const lineup = featuredLineup(system.slug);
+  const featured = lineup?.titles.map((title) => ({
+    ...title,
+    image: approvedFeaturedImageFor({ game: title.game, platform: lineup.platform, region: title.region, kind: lineup.imageKind }),
+  }));
 
   return (
     <>
@@ -49,18 +65,11 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
           { label: system.shortName },
         ]}
       />
-      <SystemHeader
-        name={system.name}
-        maker={system.maker}
-        released={system.released}
-        console={system.console}
-        accent={system.accent[0]}
-        stats={[
-          { icon: Copy, value: `${stats.copies.toLocaleString("en")}${truncated ? "+" : ""}`, label: "Copies" },
-          { icon: Gamepad2, value: stats.games.toLocaleString("en"), label: "Games" },
-          { icon: PackageCheck, value: `${completeShare}%`, label: "Complete or sealed" },
-        ]}
-      />
+      {featured ? (
+        <FeaturedShelfHero name={system.name} shortName={system.shortName} maker={system.maker} released={system.released} items={featured} stats={headerStats} />
+      ) : (
+        <SystemHeader name={system.name} maker={system.maker} released={system.released} console={system.console} accent={system.accent[0]} stats={headerStats} />
+      )}
 
       {truncated ? (
         <p className="mt-4 flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">

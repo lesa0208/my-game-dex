@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { imageCaption, imageFor, imageProblems, releaseImageFor } from "./game-images.ts";
+import { featuredImageFor, imageCaption, imageFor, imageProblems, releaseImageFor } from "./game-images.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const base = {
@@ -69,6 +69,27 @@ test("never another platform's image, nor another region's when the region is kn
 test("with no platform chosen, only a game imaged on a single platform shows one", () => {
   assert.equal(imageFor([image("na")], { game: "chrono-trigger", platform: null, region: null, release: null })?.id, "na");
   assert.equal(imageFor([image("na"), image("ps", { platform: "playstation", region: null })], { game: "chrono-trigger", platform: null, region: null, release: null }), null);
+});
+
+test("a featured game shows only an approved photo of its exact region and kind", () => {
+  const query = { game: "chrono-trigger", platform: "snes", region: "ntsc-uc", kind: "cartridge" };
+  assert.equal(featuredImageFor([image("na")], query)?.id, "na");
+  assert.equal(featuredImageFor([image("any", { region: null })], query), null, "not an image for every region: labels differ");
+  assert.equal(featuredImageFor([image("jp", { region: "ntsc-j" })], query), null, "not another region's");
+  assert.equal(featuredImageFor([image("box", { kind: "box" })], query), null, "not a box for a cartridge");
+  assert.equal(featuredImageFor([image("ps", { platform: "playstation" })], query), null, "not another platform's");
+  assert.equal(featuredImageFor([image("unapproved", { approvedBy: "" })], query), null, "not one without its approval");
+  assert.equal(featuredImageFor([image("na")], { ...query, game: "super-metroid" }), null, "not another game's");
+});
+
+test("every featured lineup is about seven games, each one release in its platform's real format", async () => {
+  const source = readFileSync(join(root, "src", "features", "shelf", "featured.ts"), "utf8");
+  const snes = source.slice(source.indexOf("const SNES: FeaturedLineup"), source.indexOf("};", source.indexOf("const SNES: FeaturedLineup")));
+  const titles = [...snes.matchAll(/\{ title: "([^"]+)", game: "([a-z0-9-]+)", region: "([a-z-]+)", media: (\w+) \}/g)];
+  assert.equal(titles.length, 7);
+  assert.equal(titles[3][1], "Super Metroid", "Super Metroid stands in the middle");
+  assert.ok(titles.every((t) => t[3] === "ntsc-uc" && t[4] === "SNES_NTSC_U"), "one region, and the shell drawn is that region's");
+  assert.equal(new Set(titles.map((t) => t[2])).size, 7, "no game twice");
 });
 
 test("the caption never claims to be the collector's copy", () => {
