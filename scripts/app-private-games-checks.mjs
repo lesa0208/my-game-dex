@@ -199,6 +199,7 @@ try {
     check("none of the collector's games is in it, and nothing private", !(await hero.innerText()).includes(TITLE) && (await hero.locator("[data-private-marker]").count()) === 0);
     check("its labels are blank, with no photo", (await hero.locator('[data-label="blank"]').count()) === 7 && (await hero.locator("[data-featured-photo]").count()) === 0);
     check("its numbers are the collector's: 1 copy, 1 game", /1\s*Copies/.test(await hero.innerText()) && /1\s*Games/.test(await hero.innerText()));
+    check("in PAL cartridges: the private copy's claimed region is the collector's dominant one", (await hero.getAttribute("data-featured-shell")) === "PAL" && (await hero.locator('[data-media="snes-cart:PAL"]').count()) === 7);
     for (const [width, height, games, name] of [[1440, 900, 7, "desktop"], [820, 1180, 5, "tablet"], [390, 844, 3, "phone"]]) {
       await desk.setViewportSize({ width, height });
       await desk.waitForTimeout(300);
@@ -207,6 +208,29 @@ try {
           (await desk.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)) &&
           (await hero.evaluate((h) => { const box = h.getBoundingClientRect(); return [...h.querySelectorAll("[data-featured-game]")].filter((li) => li.getClientRects().length).every((li) => { const r = li.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }); })),
         String(await visibleGames()));
+      // The display: each game tucked behind its inner neighbour, the centre largest and in front,
+      // and every caption on its own game's uncovered part, clear of the others.
+      const layout = await hero.evaluate((h) => {
+        const games = [...h.querySelectorAll("[data-featured-game]")].filter((li) => li.getClientRects().length);
+        const boxes = games.map((li) => li.querySelector("[data-media], [data-featured-photo]").getBoundingClientRect());
+        const centre = games.findIndex((li) => li.dataset.featuredDepth === "0");
+        const overlaps = boxes.slice(1).map((b, i) => Math.round(boxes[i].right - b.left));
+        // At the middle of each overlap, the game nearer the centre is the one on top.
+        const front = boxes.slice(1).every((b, i) => {
+          const x = (boxes[i].right + b.left) / 2;
+          const y = Math.max(boxes[i].top, b.top) + Math.min(boxes[i].height, b.height) / 2;
+          const inner = i + 1 <= centre ? games[i + 1] : games[i];
+          return inner.contains(document.elementFromPoint(x, y));
+        });
+        const captions = games.map((li) => li.querySelector("p span").getBoundingClientRect());
+        const gaps = captions.slice(1).map((c, i) => Math.round(c.left - captions[i].right));
+        const clear = gaps.every((gap) => gap >= 6);
+        const widest = boxes.every((b, i) => i === centre || b.width < boxes[centre].width);
+        return { centre, overlaps, gaps, front, clear, widest, count: games.length };
+      });
+      check(`at ${width} pixels the games overlap, each tucked behind its inner neighbour`, layout.overlaps.length > 0 && layout.overlaps.every((o) => o >= 8) && layout.front, JSON.stringify(layout));
+      check(`at ${width} pixels Super Metroid is the centre, and the largest`, layout.centre === Math.floor(layout.count / 2) && layout.widest);
+      check(`at ${width} pixels the titles keep a visible gap between them`, layout.clear, JSON.stringify(layout));
       check(`at ${width} pixels its titles stay readable (11 pixels or more)`, await hero.evaluate((h) => [...h.querySelectorAll("[data-featured-game] p")].filter((p) => p.getClientRects().length).every((p) => parseFloat(getComputedStyle(p).fontSize) >= 11)));
       await audit(desk, `the featured lineup, ${name}`);
       await shotHero(desk, `hero-${name}-${width}`);

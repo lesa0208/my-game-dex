@@ -7,7 +7,7 @@ import type { CollectionEntry, CollectionPage } from "@/features/collection/type
 import { getMyPreservedTitles } from "@/features/exclusion/queries";
 
 import type { ConsoleKind, MediaKind, ShelfItem } from "./browse";
-import { consoleFor, copyItem, type CopyLabels, copyPlatform, shelfFrame } from "./copies";
+import { consoleFor, copyItem, type CopyLabels, copyPlatform, regionOf, shelfFrame } from "./copies";
 
 // The signed-in collector's own shelves, read with their session through the existing
 // collection functions (M6b, M12a: get_my_collection_summary, get_my_collection), which
@@ -107,6 +107,11 @@ export type MyShelf = {
   /** More copies than SHELF_LIMIT: only the first are on the shelf. */
   truncated: boolean;
   stats: { copies: number; games: number; complete: number };
+  /**
+   * The same copies by the region they record (catalog region code), those with a known one
+   * only: what the featured lineup's regional shell is chosen from.
+   */
+  regions: Record<string, number>;
 };
 
 /**
@@ -136,6 +141,11 @@ export async function getMyShelf(slug: string): Promise<Outcome<MyShelf> | null>
 
   const items = await toItems(entries);
   const games = new Set(entries.map((e) => e.game?.id ?? `copy:${e.id}`));
+  const regions: Record<string, number> = {};
+  for (const entry of entries) {
+    const code = regionOf(entry)?.code;
+    if (code) regions[code] = (regions[code] ?? 0) + 1;
+  }
   return {
     ok: true,
     data: {
@@ -147,6 +157,7 @@ export async function getMyShelf(slug: string): Promise<Outcome<MyShelf> | null>
         games: games.size,
         complete: entries.filter((e) => e.completeness === "complete" || e.completeness === "sealed").length,
       },
+      regions,
     },
   };
 }

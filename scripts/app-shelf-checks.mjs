@@ -50,9 +50,12 @@ const shelfIds = (html) =>
 const heroOf = (html) => /<header data-featured-hero[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
 /** The media drawn for the collector's copies: the featured lineup's shells are not copies. */
 const mediaOf = (html) => [...html.replace(heroOf(html), "").matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]);
-/** The SNES lineup, in order (src/features/shelf/featured.ts). */
+/** The SNES lineup, in order (src/features/shelf/featured.ts): North American (the default) and Japanese, and PAL. */
 const SNES_FEATURED = ["chrono-trigger", "donkey-kong-country", "the-legend-of-zelda-a-link-to-the-past", "super-metroid", "super-mario-world", "street-fighter-ii-the-world-warrior", "star-fox"];
+const SNES_FEATURED_PAL = ["secret-of-mana", ...SNES_FEATURED.slice(1)];
 const featuredOf = (html) => [...heroOf(html).matchAll(/data-featured-game="([a-z0-9-]+)"/g)].map((m) => m[1]);
+/** The shells the lineup is drawn in. */
+const shellsOf = (html) => [...heroOf(html).matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]);
 /** The lineup itself, without the collector's numbers beneath it. */
 const lineupOf = (html) => /<ul aria-labelledby="featured-lineup-label"[\s\S]*?<\/ul>/.exec(heroOf(html))?.[0] ?? "";
 const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
@@ -154,6 +157,7 @@ async function empty() {
   const shelf = await user.browser.get("/collection/systems/snes");
   check("a system's shelf is an empty shelf, not an error", shelf.response.status === 200 && plain(shelf.html).includes("This shelf is waiting for its first game"));
   check("with the SNES featured lineup above it all the same", featuredOf(shelf.html).join() === SNES_FEATURED.join());
+  check("in the platform's default, North American cartridges: there's no region to go by", heroOf(shelf.html).includes('data-featured-shell="NTSC-U"') && shellsOf(shelf.html).join() === Array(7).fill("snes-cart:NTSC-U").join());
   check("and the collector's own numbers under it: nothing yet", /0\s*<\/p>[\s\S]{0,120}Copies/.test(heroOf(shelf.html)));
   emptyLineup = lineupOf(shelf.html);
   const unknown = await user.browser.get("/collection/systems/not-a-platform");
@@ -165,8 +169,46 @@ async function empty() {
   return user;
 }
 
-/** The SNES lineup an empty collection sees, to compare with a full one's. */
+/** The SNES lineup an empty collection sees, and a PAL one, to compare with other collectors'. */
 let emptyLineup = "";
+let palLineup = "";
+
+/**
+ * The lineup's regional shell is the collector's dominant SNES region: copies counted by their
+ * release's region, or what an unidentified copy claims; unknown and not-sure don't count; a tie
+ * is the platform's default. Nothing else of the collection is in it.
+ */
+async function regions() {
+  section("The featured lineup's regional shell");
+  // Mostly Japanese: a Japanese release, a claim to a Japanese copy, one North American copy.
+  const jp = await collector("shj");
+  await add(jp, release("Starfall Odyssey", "snes", "ntsc-j", "rom-cartridge"));
+  await claim(jp, "Twin Harbor", "snes", "ntsc-j");
+  await add(jp, release(WORLD, "snes", "ntsc-uc", "snes-game-pak-na"));
+  const jpShelf = await jp.browser.get("/collection/systems/snes");
+  check("a mostly Japanese collection gets Super Famicom cartridges, the claim counting", heroOf(jpShelf.html).includes('data-featured-shell="NTSC-J"') && shellsOf(jpShelf.html).join() === Array(7).fill("snes-cart:NTSC-J").join(), shellsOf(jpShelf.html).join());
+  check("with the games as the Japanese cartridges title them", featuredOf(jpShelf.html).join() === SNES_FEATURED.join() && ["Super Donkey Kong", "Zelda no Densetsu: Kamigami no Triforce", "Chrono Trigger"].every((t) => plain(heroOf(jpShelf.html)).includes(t)));
+  check("and its own copies drawn just as before", mediaOf(jpShelf.html).sort().join() === ["snes-cart:NTSC-J", "snes-cart:NTSC-J", "snes-cart:NTSC-U"].join() && plain(heroOf(jpShelf.html)).includes("3 Copies"));
+
+  // A tie: one PAL and one North American copy; one of unknown region and a claim not sure of it don't count.
+  const tie = await collector("sht");
+  await add(tie, release(WORLD, "snes", "pal", "snes-cartridge-jp-pal"));
+  await add(tie, release(WORLD, "snes", "ntsc-uc", "snes-game-pak-na"));
+  await add(tie, release("Quiet Meadow", "snes", "unknown", "rom-cartridge"));
+  await claim(tie, "Twin Harbor", "snes", null);
+  const tieShelf = await tie.browser.get("/collection/systems/snes");
+  check("a tie is no dominant region: the platform's default, North American cartridges", heroOf(tieShelf.html).includes('data-featured-shell="NTSC-U"') && shellsOf(tieShelf.html).join() === Array(7).fill("snes-cart:NTSC-U").join(), shellsOf(tieShelf.html).join());
+  check("exactly the lineup an empty collection sees: nothing of either collection is in it", Boolean(emptyLineup) && lineupOf(tieShelf.html) === emptyLineup);
+  check("with this collector's own numbers under it", plain(heroOf(tieShelf.html)).includes("4 Copies"));
+
+  // Another PAL collector, with a single copy: the very same PAL lineup as the small collection's.
+  const pal = await collector("shp");
+  await add(pal, release("Starfall Odyssey", "snes", "pal", "rom-cartridge"));
+  const palShelf = await pal.browser.get("/collection/systems/snes");
+  check("every PAL collector sees the same PAL lineup: nothing of their collections is in it", Boolean(palLineup) && lineupOf(palShelf.html) === palLineup);
+  await shot(jp, "15-snes-hero-ntsc-j", "/collection/systems/snes", { full: false });
+  await shot(tie, "16-snes-hero-default", "/collection/systems/snes", { full: false });
+}
 
 async function small() {
   section("A small collection");
@@ -221,13 +263,16 @@ async function small() {
 
   section("The featured lineup");
   const hero = heroOf(snes.html);
-  check("the SNES shelf opens with its seven featured games, in their fixed order", featuredOf(snes.html).join() === SNES_FEATURED.join(), featuredOf(snes.html).join());
-  check("Super Metroid in the middle, a little larger", /data-featured-game="super-metroid" class="[^"]*lg:w-\[15\.9%\]/.test(hero));
-  check("each in the North American SNES shell its release has", [...hero.matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]).join() === Array(7).fill("snes-cart:NTSC-U").join());
+  // Five of the eight copies are PAL (two releases, three copies of one, and a claim), one North
+  // American, one Japanese and one of unknown region: a PAL collection.
+  check("most of the SNES copies are PAL, so the lineup is in PAL cartridges", hero.includes('data-featured-shell="PAL"') && shellsOf(snes.html).join() === Array(7).fill("snes-cart:PAL").join(), shellsOf(snes.html).join());
+  check("its seven featured games, as their PAL releases, in their fixed order", featuredOf(snes.html).join() === SNES_FEATURED_PAL.join(), featuredOf(snes.html).join());
+  check("Super Metroid in the middle, the largest, in front", /data-featured-game="super-metroid" data-featured-depth="0" class="[^"]*lg:w-\[22%\][^"]*z-40/.test(hero));
+  check("its neighbours tuck behind it, the outer games further back", ["-mr-[4.5%]", "-ml-[4.5%]", "-mr-[4%]", "-ml-[4%]", "-mr-[3.5%]", "-ml-[3.5%]"].every((c) => hero.includes(`lg:${c}`)));
   check("with its label left blank: no approved photo exists, so nothing is drawn on it", (hero.match(/data-label="blank"/g) ?? []).length === 7 && !hero.includes("data-featured-photo") && !/game-images\/|igdb|images\.igdb/i.test(hero));
-  check("its titles are text beneath", ["Chrono Trigger", "Super Metroid", "Star Fox", "The Legend of Zelda: A Link to the Past"].every((t) => plain(hero).includes(t)));
+  check("its titles are text beneath, as the PAL cartridges print them", ["Secret of Mana", "Super Metroid", "Starwing", "The Legend of Zelda: A Link to the Past"].every((t) => plain(hero).includes(t)) && !plain(hero).includes("Chrono Trigger"));
   check("the numbers under it are the collector's", plain(hero).includes("8 Copies") && plain(hero).includes(`${count(`select count(distinct coalesce(r.game_id, c.claimed_game_id)) from public.collection_items c left join public.releases r on r.id = c.release_id left join public.platforms p on p.id = coalesce(r.platform_id, c.claimed_platform_id) where c.owner_id = '${user.id}' and p.slug = 'snes'`)} Games`), plain(hero).slice(-160));
-  check("and the lineup is the same for every collector: nothing of this collection is in it", Boolean(emptyLineup) && lineupOf(snes.html) === emptyLineup);
+  palLineup = lineupOf(snes.html);
   check("a platform without a lineup keeps its system header", !heroOf((await user.browser.get("/collection/systems/playstation")).html));
 
   const ps = await user.browser.get("/collection/systems/playstation");
@@ -277,6 +322,7 @@ async function large() {
   const ids = shelfIds(shelf.html);
   check("a shelf of 260 copies loads every one, across the collection function's pages of 100", shelf.response.status === 200 && ids.length === 260 && new Set(ids).size === 260, `${ids.length}`);
   check("and no copy note says it was cut short", !plain(shelf.html).includes("This shelf shows your first"));
+  check("208 of its copies are North American and 52 PAL: North American cartridges in the lineup", heroOf(shelf.html).includes('data-featured-shell="NTSC-U"'));
   await shot(user, "13-snes-shelf-large", "/collection/systems/snes", { full: false });
   await shot(user, "14-snes-shelf-large-mobile", "/collection/systems/snes", { width: 390, height: 844, full: false });
   return user;
@@ -309,6 +355,7 @@ try {
   await signedOut();
   const nobody = await empty();
   const owner = await small();
+  await regions();
   await large();
   await privacy(owner, nobody);
 } catch (error) {

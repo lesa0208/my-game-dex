@@ -1,6 +1,6 @@
 // Run with: npm run shelf:test. The collection shelf's pure rules: sorting, filtering and
-// statistics, the preview's sample items, how a real copy becomes a shelf item, and which
-// physical shell it is drawn in.
+// statistics, the preview's sample items, how a real copy becomes a shelf item, which
+// physical shell it is drawn in, and the featured lineup's regional shell.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -17,6 +17,7 @@ import {
   titleKey,
 } from "./browse.ts";
 import { consoleFor, copyItem, copyPlatform, gameOverview, physicalMedia, releaseMedia, shelfFrame } from "./copies.ts";
+import { allFeaturedLineups, dominantShellRegion, featuredLineup } from "./featured.ts";
 
 // ---------------------------------------------------------------------------
 // Browsing, on the preview's sample games
@@ -344,4 +345,44 @@ test("M14a: a game confirmed on a platform with no verified release keeps its pl
   const mixed = gameOverview({ platforms: [platformCount("playstation", 1), platformCount("snes", 0)], regions: [], releases: [pickerRelease("p1", "playstation", "pal", "cd-rom")] });
   assert.deepEqual(mixed.platforms.map((p) => p.slug), ["playstation", "snes"]);
   assert.deepEqual(mixed.groups.map((g) => g.platform.slug), ["playstation"]);
+});
+
+test("the featured lineup's shell is the collector's dominant region, else the platform's default", () => {
+  assert.equal(dominantShellRegion({}), null);
+  assert.equal(dominantShellRegion({ pal: 3, "ntsc-uc": 1, "ntsc-j": 1 }), "PAL");
+  assert.equal(dominantShellRegion({ pal: 1, "ntsc-uc": 2 }), "NTSC-U");
+  assert.equal(dominantShellRegion({ "ntsc-j": 2, pal: 1 }), "NTSC-J");
+  // A plurality is enough: the most copies, strictly.
+  assert.equal(dominantShellRegion({ pal: 4, "ntsc-uc": 3, "ntsc-j": 3 }), "PAL");
+  // A tie for the most is no dominant region, even with a third region behind.
+  assert.equal(dominantShellRegion({ pal: 2, "ntsc-uc": 2, "ntsc-j": 1 }), null);
+  assert.equal(dominantShellRegion({ pal: 1, "ntsc-j": 1 }), null);
+  // Other codes (unknown, or regions without their own shell) never count.
+  assert.equal(dominantShellRegion({ unknown: 9, pal: 1 }), "PAL");
+  assert.equal(dominantShellRegion({ unknown: 9 }), null);
+  assert.equal(dominantShellRegion({ "ntsc-k": 5, "ntsc-uc": 1 }), "NTSC-U");
+  assert.equal(dominantShellRegion({ pal: 0, "ntsc-uc": 0 }), null);
+  // Inherited keys are not counts.
+  assert.equal(dominantShellRegion(Object.create({ pal: 5 })), null);
+
+  const fallback = featuredLineup("snes");
+  assert.equal(fallback.shell, "NTSC-U");
+  assert.deepEqual(featuredLineup("snes", { pal: 1, "ntsc-uc": 1 }), fallback);
+  const pal = featuredLineup("snes", { pal: 2, "ntsc-uc": 1 });
+  assert.equal(pal.shell, "PAL");
+  assert.ok(pal.titles.every((t) => t.region === "pal" && t.media.kind === "snes-cart" && t.media.region === "PAL"));
+  // Chrono Trigger had no PAL release: never shown on a PAL cartridge.
+  assert.ok(!pal.titles.some((t) => t.game === "chrono-trigger"));
+  assert.equal(pal.titles.find((t) => t.game === "star-fox").title, "Starwing");
+  const jp = featuredLineup("snes", { "ntsc-j": 1 });
+  assert.ok(jp.shell === "NTSC-J" && jp.titles.every((t) => t.region === "ntsc-j" && t.media.region === "NTSC-J"));
+  // Every regional lineup: seven games, the same centre, the platform's own cartridge.
+  for (const lineup of allFeaturedLineups()) {
+    assert.equal(lineup.titles.length, 7);
+    assert.equal(lineup.titles[3].game, "super-metroid");
+    assert.equal(new Set(lineup.titles.map((t) => t.game)).size, 7);
+  }
+  assert.equal(allFeaturedLineups().length, 3);
+  assert.equal(featuredLineup("playstation", { pal: 3 }), null);
+  assert.equal(featuredLineup("__proto__"), null);
 });

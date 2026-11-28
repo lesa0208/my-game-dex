@@ -40,7 +40,7 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
     );
   }
 
-  const { system, items, truncated, stats } = result.data;
+  const { system, items, truncated, stats, regions } = result.data;
   const completeShare = stats.copies ? Math.round((stats.complete / stats.copies) * 100) : 0;
   // The collector's own numbers, whichever header shows them.
   const headerStats = [
@@ -48,9 +48,10 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
     { icon: Gamepad2, value: stats.games.toLocaleString("en"), label: "Games" },
     { icon: PackageCheck, value: `${completeShare}%`, label: "Complete or sealed" },
   ];
-  // The fixed featured lineup (the same for everyone, never read from the collection), where
-  // the platform has one; each game's approved photo, or null for its neutral shell.
-  const lineup = featuredLineup(system.slug);
+  // The fixed featured lineup, where the platform has one: the same games for everyone, in the
+  // regional shell most of the collector's copies here are from (the platform's default without
+  // one); each game's approved photo, or null for its neutral shell.
+  const lineup = featuredLineup(system.slug, regions);
   const featured = lineup?.titles.map((title) => ({
     ...title,
     image: approvedFeaturedImageFor({ game: title.game, platform: lineup.platform, region: title.region, kind: lineup.imageKind }),
@@ -66,7 +67,7 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
         ]}
       />
       {featured ? (
-        <FeaturedShelfHero name={system.name} shortName={system.shortName} maker={system.maker} released={system.released} items={featured} stats={headerStats} />
+        <FeaturedShelfHero shell={lineup!.shell} name={system.name} shortName={system.shortName} maker={system.maker} released={system.released} items={featured} stats={headerStats} />
       ) : (
         <SystemHeader name={system.name} maker={system.maker} released={system.released} console={system.console} accent={system.accent[0]} stats={headerStats} />
       )}

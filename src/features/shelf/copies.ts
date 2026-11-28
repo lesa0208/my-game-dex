@@ -162,8 +162,11 @@ const COMPLETENESS_SHORT: Record<string, string> = { loose: "Loose", incomplete:
 /** Best first, as in the collection's condition scale. */
 const CONDITION_ORDER = ["mint", "near_mint", "very_good", "good", "fair", "poor"];
 
-/** The region a copy records, or null when it isn't known. */
-function regionOf(entry: CollectionEntry) {
+/**
+ * The region a copy records: its release's, or what an unidentified or private copy claims.
+ * Null when it isn't known.
+ */
+export function regionOf(entry: CollectionEntry) {
   const region = entry.release?.region ?? entry.claim?.region ?? null;
   if (!region || region.code === "unknown") return null;
   return { code: region.code, label: region.label ?? region.code.toUpperCase() };
