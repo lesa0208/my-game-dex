@@ -192,10 +192,12 @@ try {
   await audit(desk, "the shelf");
   await shot(desk, "3-shelf-desktop");
   {
-    // The featured lineup above the shelf (featured-hero.tsx): fixed, decorative, never the collection.
+    // The featured display above the shelf (featured-hero.tsx): fixed, decorative, never the collection.
     const hero = desk.locator("main [data-featured-hero]");
-    const visibleGames = () => hero.locator("[data-featured-game]:visible").count();
-    check("the shelf opens with the featured lineup", (await hero.count()) === 1 && (await hero.locator("[data-featured-game]").count()) === 7);
+    const display = hero.locator("[data-featured-display]");
+    const visibleGames = () => hero.locator("[data-featured-slot]:visible").count();
+    check("the shelf opens with the featured display", (await hero.count()) === 1 && (await hero.locator("[data-featured-slot]").count()) === 7);
+    check("which shows no titles or other text, and is hidden from assistive technology", (await display.getAttribute("aria-hidden")) === "true" && (await display.innerText()).trim() === "" && (await hero.getByRole("list").count()) === 0);
     check("none of the collector's games is in it, and nothing private", !(await hero.innerText()).includes(TITLE) && (await hero.locator("[data-private-marker]").count()) === 0);
     check("its labels are blank, with no photo", (await hero.locator('[data-label="blank"]').count()) === 7 && (await hero.locator("[data-featured-photo]").count()) === 0);
     check("its numbers are the collector's: 1 copy, 1 game", /1\s*Copies/.test(await hero.innerText()) && /1\s*Games/.test(await hero.innerText()));
@@ -206,12 +208,11 @@ try {
       check(`at ${width} pixels it shows ${games} games, none cut off, with no sideways scrolling`,
         (await visibleGames()) === games &&
           (await desk.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)) &&
-          (await hero.evaluate((h) => { const box = h.getBoundingClientRect(); return [...h.querySelectorAll("[data-featured-game]")].filter((li) => li.getClientRects().length).every((li) => { const r = li.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }); })),
+          (await hero.evaluate((h) => { const box = h.getBoundingClientRect(); return [...h.querySelectorAll("[data-featured-slot]")].filter((li) => li.getClientRects().length).every((li) => { const r = li.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }); })),
         String(await visibleGames()));
-      // The display: each game tucked behind its inner neighbour, the centre largest and in front,
-      // and every caption on its own game's uncovered part, clear of the others.
+      // The display: each item tucked behind its inner neighbour, the centre largest and in front.
       const layout = await hero.evaluate((h) => {
-        const games = [...h.querySelectorAll("[data-featured-game]")].filter((li) => li.getClientRects().length);
+        const games = [...h.querySelectorAll("[data-featured-slot]")].filter((li) => li.getClientRects().length);
         const boxes = games.map((li) => li.querySelector("[data-media], [data-featured-photo]").getBoundingClientRect());
         const centre = games.findIndex((li) => li.dataset.featuredDepth === "0");
         const overlaps = boxes.slice(1).map((b, i) => Math.round(boxes[i].right - b.left));
@@ -222,16 +223,11 @@ try {
           const inner = i + 1 <= centre ? games[i + 1] : games[i];
           return inner.contains(document.elementFromPoint(x, y));
         });
-        const captions = games.map((li) => li.querySelector("p span").getBoundingClientRect());
-        const gaps = captions.slice(1).map((c, i) => Math.round(c.left - captions[i].right));
-        const clear = gaps.every((gap) => gap >= 6);
         const widest = boxes.every((b, i) => i === centre || b.width < boxes[centre].width);
-        return { centre, overlaps, gaps, front, clear, widest, count: games.length };
+        return { centre, overlaps, front, widest, count: games.length, centreGame: games[centre]?.dataset.featuredGame };
       });
       check(`at ${width} pixels the games overlap, each tucked behind its inner neighbour`, layout.overlaps.length > 0 && layout.overlaps.every((o) => o >= 8) && layout.front, JSON.stringify(layout));
-      check(`at ${width} pixels Super Metroid is the centre, and the largest`, layout.centre === Math.floor(layout.count / 2) && layout.widest);
-      check(`at ${width} pixels the titles keep a visible gap between them`, layout.clear, JSON.stringify(layout));
-      check(`at ${width} pixels its titles stay readable (11 pixels or more)`, await hero.evaluate((h) => [...h.querySelectorAll("[data-featured-game] p")].filter((p) => p.getClientRects().length).every((p) => parseFloat(getComputedStyle(p).fontSize) >= 11)));
+      check(`at ${width} pixels Super Metroid's slot is the centre, and the largest`, layout.centre === Math.floor(layout.count / 2) && layout.centreGame === "super-metroid" && layout.widest);
       await audit(desk, `the featured lineup, ${name}`);
       await shotHero(desk, `hero-${name}-${width}`);
     }

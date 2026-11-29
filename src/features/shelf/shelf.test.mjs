@@ -17,7 +17,7 @@ import {
   titleKey,
 } from "./browse.ts";
 import { consoleFor, copyItem, copyPlatform, gameOverview, physicalMedia, releaseMedia, shelfFrame } from "./copies.ts";
-import { allFeaturedLineups, dominantShellRegion, featuredLineup } from "./featured.ts";
+import { dominantShellRegion, FEATURED_COUNT, featuredLineup } from "./featured.ts";
 
 // ---------------------------------------------------------------------------
 // Browsing, on the preview's sample games
@@ -365,24 +365,48 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // Inherited keys are not counts.
   assert.equal(dominantShellRegion(Object.create({ pal: 5 })), null);
 
-  const fallback = featuredLineup("snes");
+  const lineup = (platform, counts = {}) => featuredLineup(platform, counts, physicalMedia);
+  const fallback = lineup("snes");
   assert.equal(fallback.shell, "NTSC-U");
-  assert.deepEqual(featuredLineup("snes", { pal: 1, "ntsc-uc": 1 }), fallback);
-  const pal = featuredLineup("snes", { pal: 2, "ntsc-uc": 1 });
-  assert.equal(pal.shell, "PAL");
-  assert.ok(pal.titles.every((t) => t.region === "pal" && t.media.kind === "snes-cart" && t.media.region === "PAL"));
-  // Chrono Trigger had no PAL release: never shown on a PAL cartridge.
-  assert.ok(!pal.titles.some((t) => t.game === "chrono-trigger"));
-  assert.equal(pal.titles.find((t) => t.game === "star-fox").title, "Starwing");
-  const jp = featuredLineup("snes", { "ntsc-j": 1 });
-  assert.ok(jp.shell === "NTSC-J" && jp.titles.every((t) => t.region === "ntsc-j" && t.media.region === "NTSC-J"));
-  // Every regional lineup: seven games, the same centre, the platform's own cartridge.
-  for (const lineup of allFeaturedLineups()) {
-    assert.equal(lineup.titles.length, 7);
-    assert.equal(lineup.titles[3].game, "super-metroid");
-    assert.equal(new Set(lineup.titles.map((t) => t.game)).size, 7);
+  assert.deepEqual(fallback.media, { kind: "snes-cart", region: "NTSC-U" });
+  assert.deepEqual(lineup("snes", { pal: 1, "ntsc-uc": 1 }), fallback);
+  const pal = lineup("snes", { pal: 2, "ntsc-uc": 1 });
+  assert.ok(pal.shell === "PAL" && pal.region === "pal" && pal.media.kind === "snes-cart" && pal.media.region === "PAL");
+  // Chrono Trigger had no PAL release: never a PAL cartridge's artwork.
+  assert.ok(!pal.slots.some((slot) => slot.game === "chrono-trigger"));
+  const jp = lineup("snes", { "ntsc-j": 1 });
+  assert.ok(jp.shell === "NTSC-J" && jp.media.region === "NTSC-J");
+  // Every display has seven items; the SNES ones name their games, Super Metroid in the centre.
+  for (const snes of [fallback, pal, jp]) {
+    assert.equal(snes.slots.length, FEATURED_COUNT);
+    assert.equal(snes.slots[3].game, "super-metroid");
+    assert.equal(new Set(snes.slots.map((slot) => slot.game)).size, 7);
+    assert.equal(snes.imageKind, "cartridge");
   }
-  assert.equal(allFeaturedLineups().length, 3);
-  assert.equal(featuredLineup("playstation", { pal: 3 }), null);
-  assert.equal(featuredLineup("__proto__"), null);
+
+  // Every platform: drawn exactly as the shelves draw a copy of it, in that region.
+  const drawn = (platform, counts) => lineup(platform, counts).media;
+  assert.deepEqual(drawn("nes", {}), { kind: "nes-cart", region: "NTSC-U" });
+  assert.deepEqual(drawn("nes", { pal: 2 }), { kind: "nes-cart", region: "NTSC-U" });
+  // A mostly Famicom collection: no accurate Famicom cartridge, so the neutral placeholder, never the NES Game Pak.
+  assert.equal(drawn("nes", { "ntsc-j": 3, pal: 1 }), null);
+  assert.deepEqual(drawn("mega-drive", { pal: 1 }), { kind: "md-cart", region: "NTSC-U" });
+  assert.equal(drawn("mega-drive", { "ntsc-j": 1 }), null);
+  assert.deepEqual(drawn("nintendo-64", { "ntsc-j": 4 }), { kind: "n64-cart", region: "NTSC-U" });
+  assert.deepEqual(drawn("game-boy", {}), { kind: "gb-cart", region: "NTSC-U" });
+  assert.deepEqual(drawn("game-boy-advance", {}), { kind: "gba-cart", region: "NTSC-U" });
+  assert.deepEqual(drawn("playstation", { pal: 2 }), { kind: "ps1-case", region: "NTSC-U" });
+  assert.equal(lineup("playstation").imageKind, "case");
+  // The Saturn's only case is the Japanese and PAL one: its default, and a North American collection's placeholder.
+  assert.ok(lineup("sega-saturn").shell === "NTSC-J" && drawn("sega-saturn", {}).kind === "saturn-case");
+  assert.equal(drawn("sega-saturn", { "ntsc-uc": 2 }), null);
+  // Platforms without a shell: the neutral placeholder, and no game named in any slot.
+  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-2", "pc-engine", "__proto__"]) {
+    const other = lineup(platform, { pal: 1 });
+    assert.equal(other.media, null);
+    assert.equal(other.slots.length, FEATURED_COUNT);
+    assert.ok(other.slots.every((slot) => slot.game === null));
+  }
+  // A placeholder SNES display (none today) would name no games either: nothing for artwork to match.
+  assert.ok(featuredLineup("snes", {}, () => null).slots.every((slot) => slot.game === null));
 });

@@ -8,11 +8,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FeaturedShelfHero } from "@/components/shelf/featured-hero";
 import { ShelfBrowser } from "@/components/shelf/shelf-browser";
 import { Breadcrumbs, ShelfSkeleton } from "@/components/shelf/shelf-parts";
-import { EmptyShelf, SystemHeader } from "@/components/shelf/system-header";
+import { EmptyShelf } from "@/components/shelf/system-header";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { approvedFeaturedImageFor } from "@/features/media/registry";
 import type { ShelfSort } from "@/features/shelf/browse";
 import { getMyShelf, SHELF_LIMIT } from "@/features/shelf/collection";
+import { physicalMedia } from "@/features/shelf/copies";
 import { featuredLineup } from "@/features/shelf/featured";
 
 export const metadata: Metadata = {
@@ -48,14 +49,13 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
     { icon: Gamepad2, value: stats.games.toLocaleString("en"), label: "Games" },
     { icon: PackageCheck, value: `${completeShare}%`, label: "Complete or sealed" },
   ];
-  // The fixed featured lineup, where the platform has one: the same games for everyone, in the
-  // regional shell most of the collector's copies here are from (the platform's default without
-  // one); each game's approved photo, or null for its neutral shell.
-  const lineup = featuredLineup(system.slug, regions);
-  const featured = lineup?.titles.map((title) => ({
-    ...title,
-    image: approvedFeaturedImageFor({ game: title.game, platform: lineup.platform, region: title.region, kind: lineup.imageKind }),
-  }));
+  // The featured display: the platform's physical items, the same for everyone, in the regional
+  // form most of the collector's copies here are from (the platform's default without one), drawn
+  // as the shelves draw a copy; each slot's approved photo, or null for the plain shell.
+  const lineup = featuredLineup(system.slug, regions, physicalMedia);
+  const images = lineup.slots.map((slot) =>
+    slot.game ? approvedFeaturedImageFor({ game: slot.game, platform: lineup.platform, region: lineup.region, kind: lineup.imageKind }) : null,
+  );
 
   return (
     <>
@@ -66,11 +66,7 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
           { label: system.shortName },
         ]}
       />
-      {featured ? (
-        <FeaturedShelfHero shell={lineup!.shell} name={system.name} shortName={system.shortName} maker={system.maker} released={system.released} items={featured} stats={headerStats} />
-      ) : (
-        <SystemHeader name={system.name} maker={system.maker} released={system.released} console={system.console} accent={system.accent[0]} stats={headerStats} />
-      )}
+      <FeaturedShelfHero name={system.name} maker={system.maker} released={system.released} lineup={lineup} images={images} stats={headerStats} />
 
       {truncated ? (
         <p className="mt-4 flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">

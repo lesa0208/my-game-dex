@@ -57,7 +57,11 @@ const featuredOf = (html) => [...heroOf(html).matchAll(/data-featured-game="([a-
 /** The shells the lineup is drawn in. */
 const shellsOf = (html) => [...heroOf(html).matchAll(/data-media="([^"]+)"/g)].map((m) => m[1]);
 /** The lineup itself, without the collector's numbers beneath it. */
-const lineupOf = (html) => /<ul aria-labelledby="featured-lineup-label"[\s\S]*?<\/ul>/.exec(heroOf(html))?.[0] ?? "";
+const lineupOf = (html) => /<div aria-hidden="true" data-featured-display[\s\S]*?<\/ul>/.exec(heroOf(html))?.[0] ?? "";
+/** The display names no game and says nothing: no text at all, and hidden from assistive technology. */
+const silent = (html) => Boolean(lineupOf(html)) && plain(lineupOf(html)).trim() === "" && !/aria-label|<img[^>]+alt="[^"]/.test(lineupOf(html));
+/** The featured items' slots, and how many there are. */
+const slotsOf = (html) => (lineupOf(html).match(/data-featured-slot="/g) ?? []).length;
 const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
 const count = (sql) => Number(psql(sql));
 
@@ -185,10 +189,14 @@ async function regions() {
   await add(jp, release("Starfall Odyssey", "snes", "ntsc-j", "rom-cartridge"));
   await claim(jp, "Twin Harbor", "snes", "ntsc-j");
   await add(jp, release(WORLD, "snes", "ntsc-uc", "snes-game-pak-na"));
+  // And a Famicom-region NES copy: there's no accurate Famicom cartridge to show.
+  await claim(jp, "Starfall Odyssey", "nes", "ntsc-j");
   const jpShelf = await jp.browser.get("/collection/systems/snes");
   check("a mostly Japanese collection gets Super Famicom cartridges, the claim counting", heroOf(jpShelf.html).includes('data-featured-shell="NTSC-J"') && shellsOf(jpShelf.html).join() === Array(7).fill("snes-cart:NTSC-J").join(), shellsOf(jpShelf.html).join());
-  check("with the games as the Japanese cartridges title them", featuredOf(jpShelf.html).join() === SNES_FEATURED.join() && ["Super Donkey Kong", "Zelda no Densetsu: Kamigami no Triforce", "Chrono Trigger"].every((t) => plain(heroOf(jpShelf.html)).includes(t)));
+  check("its slots keep their games for future artwork, with no title shown", featuredOf(jpShelf.html).join() === SNES_FEATURED.join() && silent(jpShelf.html));
   check("and its own copies drawn just as before", mediaOf(jpShelf.html).sort().join() === ["snes-cart:NTSC-J", "snes-cart:NTSC-J", "snes-cart:NTSC-U"].join() && plain(heroOf(jpShelf.html)).includes("3 Copies"));
+  const famicom = await jp.browser.get("/collection/systems/nes");
+  check("a mostly Famicom NES collection gets the neutral placeholder, never the NES Game Pak", heroOf(famicom.html).includes('data-featured-shell="NTSC-J"') && shellsOf(famicom.html).join() === Array(7).fill("placeholder").join(), shellsOf(famicom.html).join());
 
   // A tie: one PAL and one North American copy; one of unknown region and a claim not sure of it don't count.
   const tie = await collector("sht");
@@ -267,13 +275,32 @@ async function small() {
   // American, one Japanese and one of unknown region: a PAL collection.
   check("most of the SNES copies are PAL, so the lineup is in PAL cartridges", hero.includes('data-featured-shell="PAL"') && shellsOf(snes.html).join() === Array(7).fill("snes-cart:PAL").join(), shellsOf(snes.html).join());
   check("its seven featured games, as their PAL releases, in their fixed order", featuredOf(snes.html).join() === SNES_FEATURED_PAL.join(), featuredOf(snes.html).join());
-  check("Super Metroid in the middle, the largest, in front", /data-featured-game="super-metroid" data-featured-depth="0" class="[^"]*lg:w-\[22%\][^"]*z-40/.test(hero));
+  check("Super Metroid's slot in the middle, the largest, in front", /data-featured-slot="3" data-featured-game="super-metroid" data-featured-depth="0" class="[^"]*lg:w-\[22%\][^"]*z-40/.test(hero));
   check("its neighbours tuck behind it, the outer games further back", ["-mr-[4.5%]", "-ml-[4.5%]", "-mr-[4%]", "-ml-[4%]", "-mr-[3.5%]", "-ml-[3.5%]"].every((c) => hero.includes(`lg:${c}`)));
   check("with its label left blank: no approved photo exists, so nothing is drawn on it", (hero.match(/data-label="blank"/g) ?? []).length === 7 && !hero.includes("data-featured-photo") && !/game-images\/|igdb|images\.igdb/i.test(hero));
-  check("its titles are text beneath, as the PAL cartridges print them", ["Secret of Mana", "Super Metroid", "Starwing", "The Legend of Zelda: A Link to the Past"].every((t) => plain(hero).includes(t)) && !plain(hero).includes("Chrono Trigger"));
+  check("it shows no titles and says nothing: decorative, and hidden from assistive technology", silent(snes.html) && !["Secret of Mana", "Super Metroid", "Starwing", "Featured"].some((t) => plain(hero).includes(t)));
   check("the numbers under it are the collector's", plain(hero).includes("8 Copies") && plain(hero).includes(`${count(`select count(distinct coalesce(r.game_id, c.claimed_game_id)) from public.collection_items c left join public.releases r on r.id = c.release_id left join public.platforms p on p.id = coalesce(r.platform_id, c.claimed_platform_id) where c.owner_id = '${user.id}' and p.slug = 'snes'`)} Games`), plain(hero).slice(-160));
   palLineup = lineupOf(snes.html);
-  check("a platform without a lineup keeps its system header", !heroOf((await user.browser.get("/collection/systems/playstation")).html));
+
+  section("The featured display on every platform");
+  // Each platform's display is drawn as the shelves draw a copy of it, in the collector's dominant
+  // region (none here but Game Boy, Mega Drive and PC Engine: ties are each platform's default);
+  // never counted, never titled.
+  const displays = [
+    ["playstation", "NTSC-U", "ps1-case:NTSC-U", 4],
+    ["sega-saturn", "NTSC-J", "saturn-case:NTSC-J", 2],
+    ["nes", "NTSC-U", "nes-cart:NTSC-U", 2],
+    ["mega-drive", "PAL", "md-cart:NTSC-U", 1],
+    ["game-boy", "NTSC-J", "gb-cart:NTSC-U", 1],
+    ["pc-engine", "NTSC-J", "placeholder", 1],
+  ];
+  for (const [platform, shell, media, copies] of displays) {
+    const page = await user.browser.get(`/collection/systems/${platform}`);
+    check(`${platform}: seven ${media === "placeholder" ? "neutral placeholders (no accurate shell yet)" : media} items, ${shell}`,
+      slotsOf(page.html) === 7 && heroOf(page.html).includes(`data-featured-shell="${shell}"`) && shellsOf(page.html).join() === Array(7).fill(media).join(), shellsOf(page.html).join());
+    check(`${platform}: no titles, labels blank, hidden from assistive technology`, silent(page.html) && (heroOf(page.html).match(/data-label="blank"/g) ?? []).length === 7 && !heroOf(page.html).includes("data-featured-game"));
+    check(`${platform}: the numbers are the collector's ${copies}, the featured items not among them`, plain(heroOf(page.html)).includes(`${copies} Copies`) && shelfIds(page.html).length === copies);
+  }
 
   const ps = await user.browser.get("/collection/systems/playstation");
   check("the PlayStation shelf draws every copy in a jewel case, the claim too", mediaOf(ps.html).filter((m) => m.startsWith("ps1-case")).length === 4);
@@ -303,6 +330,11 @@ async function small() {
   await shot(user, "10-systems-mobile", "/collection/systems", { width: 390, height: 844 });
   await shot(user, "11-snes-shelf-mobile", "/collection/systems/snes", { width: 390, height: 844 });
   await shot(user, "12-playstation-list-mobile", "/collection/systems/playstation", { width: 390, height: 844, before: (page) => page.getByRole("button", { name: "List" }).click() });
+  // The display on each platform, desktop and phone.
+  for (const platform of ["snes", "nes", "mega-drive", "playstation", "nintendo-64", "game-boy", "sega-saturn", "pc-engine"]) {
+    await shot(user, `hero-${platform}-desktop`, `/collection/systems/${platform}`, { full: false });
+    await shot(user, `hero-${platform}-phone`, `/collection/systems/${platform}`, { width: 390, height: 844, full: false });
+  }
   return { user, ids };
 }
 

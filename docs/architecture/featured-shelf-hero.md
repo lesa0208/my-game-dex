@@ -1,85 +1,108 @@
-# Featured shelf hero (M19 visual pilot)
+# Featured shelf hero
 
-**Status:** SNES visual pilot, built 2026-11-28; refined the same day (an overlapping display, and the shell chosen by the collector's dominant region), awaiting the product owner's visual review. No other platform has a lineup yet. Not pushed.
+**Status:** the SNES display was approved on 2026-11-28. It was extended to every system's shelf on 2026-11-29, with no visible titles, and is awaiting the product owner's visual review. Not pushed.
 
-A system's shelf page (`/collection/systems/[platform]`) opens with a fixed display of seven iconic physical games for that platform on a lit wooden shelf: the centre game largest and in front, each neighbour tucked partly behind the one nearer the centre, the outer games smaller and dimmer. The collector's own numbers sit beneath it. The row replaces the console illustration of the old system header on platforms that have a lineup. Platforms without one keep the old header until their lineup is reviewed.
+Every system's shelf page (`/collection/systems/[platform]`) opens with a decorative display of seven of the platform's physical items (cartridges or cases) on a lit wooden shelf:
+- the centre item is largest and in front;
+- each neighbour is tucked partly behind the one nearer the centre;
+- the outer items are smaller and dimmer.
+
+The collector's own numbers sit beneath it. The display replaced the console illustration of the old system header, which only the sample preview (`/collection/preview/[platform]`) still uses.
 
 ## Rules
 
-- **Decorative and the same for everyone.** The games are fixed in code (`src/features/shelf/featured.ts`) and never depend on what the collector owns. The one thing taken from the collection is which regional shell the display uses (below), so collectors with the same dominant region see exactly the same lineup. The app checks compare lineups across collectors byte for byte.
-- **The regional shell is the collector's dominant region** (`dominantShellRegion`). Their copies on the platform, as loaded for the shelf, are counted by region: an exact-release copy by its release's region, an unidentified or private copy by the region it claims. Copies of unknown region, or not sure, don't count, nor do regions without their own shell. The region with strictly the most copies wins (PAL, NTSC-U/C or NTSC-J); a tie for the most, or nothing counted, is the platform's default (SNES: NTSC-U/C).
-- **Only the numbers are the collector's.** Copies, games and the complete-or-sealed share come from the shelf's own query, as before. They never count the featured games.
-- **No private information.** Private games, titles, notes and every other copy detail stay on the shelves below. The lineup has no private marker and no collector titles.
-- **Real formats.** Each game stands in its platform's physical format, as the release of the shell's region, with the title that release prints (PAL: Starwing; Japan: Super Donkey Kong, Zelda no Densetsu: Kamigami no Triforce). A game the region never had is replaced rather than drawn on a cartridge that never existed: Chrono Trigger had no PAL release, so the PAL display has Secret of Mana. Japanese cartridges use the rounded shell PAL cartridges share (the Super Famicom shape).
-- **Authentic artwork or none.** A game is drawn from an approved, licensed photograph of that game's media, of exactly that region and kind, when the image registry has one (`featuredImageFor`). Otherwise it is the neutral shell with its label recess left blank, and its title is shown as text beneath. The hero never shows a generated label, an IGDB cover, another region's artwork, an image "for every region", or the reference mockup's artwork.
-- **Real interface.** The title, captions, statistics and controls are application elements. Nothing is a flattened screenshot.
+- **Decorative, and the same for everyone.** The display is not the collector's collection and names no games. It is the same for every collector, except for one thing: which regional form the items take (below). Collectors with the same dominant region see exactly the same display. The app checks compare displays across collectors byte for byte.
+- **No visible titles.** No game name, caption or label text appears under or on a featured item. Normal titles and metadata stay on the shelves and in the list below.
+- **Hidden from assistive technology.** The display is `aria-hidden`, with no text, list role or image alternative. Screen readers get the heading and the collector's statistics.
+- **Only the numbers are the collector's.** Copies, games and the complete-or-sealed share come from the shelf's own query, as before. They never count the featured items. The checks compare each platform's numbers with its copies.
+- **No private information.** Private games, titles, notes and every other copy detail stay on the shelves below.
+- **The regional form follows the collector's dominant region** (`dominantShellRegion`). Their copies on the platform, as loaded for the shelf, are counted by region:
+  - an exact-release copy counts by its release's region;
+  - an unidentified or private copy counts by the region it claims;
+  - copies of unknown region, or "not sure", don't count;
+  - regions other than PAL, NTSC-U/C and NTSC-J don't count.
+
+  The region with strictly the most copies wins. A tie for the most, or nothing counted, gives the platform's default: North American, except the Saturn, which uses Japanese.
+- **Drawn exactly as the shelves draw a copy.** The items' shell is what `physicalMedia` (`src/features/shelf/copies.ts`) gives a copy of that platform and region, so no regional difference is invented. Where the shelves have no accurate shell for the platform or region, the display uses the same neutral placeholder they do. That covers a Famicom cartridge, a Japanese Mega Drive cartridge, a North American Saturn case, and any platform without a shell.
+- **Authentic artwork or none.** A slot can name the game whose approved artwork it will show: a licensed photograph of that release's media, of exactly that region and kind, from the image registry (`featuredImageFor`). The photo takes the slot at the same size, so artwork drops in without changing the layout. Until then every item is the plain shell with its label recess blank. The display never shows a generated label, an IGDB cover, another region's artwork, or the reference mockup's artwork.
 
 ## How it is built
 
 | Part | File |
 | --- | --- |
-| The lineups (platform, item kind, default shell, titles per regional shell) and the dominant-region rule | `src/features/shelf/featured.ts` |
+| The display's data, the dominant-region rule, platform defaults and the SNES slots' games | `src/features/shelf/featured.ts` (`featuredLineup`, `dominantShellRegion`) |
 | The region counts (same copies as the statistics) | `regions` in `getMyShelf`, `src/features/shelf/collection.ts` |
+| Which shell a platform and region get | `physicalMedia` in `src/features/shelf/copies.ts`, passed to `featuredLineup` by the page |
 | The approved-photo lookup (exact game, platform, region and kind; approved entries only) | `featuredImageFor` in `src/features/media/game-images.ts`, `approvedFeaturedImageFor` in `registry.ts` |
-| The hero (lighting, board, overlapping display, statistics) | `src/components/shelf/featured-hero.tsx` |
-| The page (lineup when the platform has one, else `SystemHeader`) | `src/app/(app)/collection/systems/[platform]/page.tsx` |
+| The hero (lighting, board, overlapping display, statistics) | `src/components/shelf/featured-hero.tsx` (`FeaturedShelfHero`) |
+| The page | `src/app/(app)/collection/systems/[platform]/page.tsx` |
 
-**Composition:** each game's width, overlap, stacking order and brightness come from its distance from the centre (`SLOTS`). From 1024 px: widths 22%, 17%, 14% and 12% of the stage, each tucked 4.5%, 4% and 3.5% behind its inner neighbour, brightness 100%, 80%, 62% and 46%, each casting its shadow outward onto the game behind it. Five games from 640 px and three below that, with the same idea: the outermost leave first. Each caption keeps to its game's uncovered part. An approved photo takes the shell's place at the same size, so label art drops in without changing the layout.
+**Composition:** each item's width, overlap, stacking order and brightness come from its distance from the centre (`SLOTS`).
+- **From 1024 px:**
+  - widths are 22%, 17%, 14% and 12% of the stage;
+  - each item is tucked 4.5%, 4% and 3.5% behind its inner neighbour;
+  - brightness is 100%, 80%, 62% and 46%;
+  - each casts its shadow outward onto the item behind it.
+- **Smaller screens:** five items from 640 px and three below that; the outermost leave first.
+- **Proportions:** the stage narrows for tall items (NES and Game Boy cartridges, Saturn cases), so every platform's items stand at a similar height. The proportions of each shell are its own.
 
-**Adding a platform:** add a `FeaturedLineup` to `LINEUPS`, using a shell that exists in `media-shells.ts`. Then review it visually. The component has no platform-specific code.
+**A platform's slots name games** only once a reviewed list exists. Only the SNES has one. Other platforms' slots are plain shells until their lists are reviewed, along with the artwork for them.
+
+## Platforms
+
+| Platform | Display | Regional form |
+| --- | --- | --- |
+| SNES | SNES cartridges | North American angular shell (NTSC-U/C). PAL and Japanese collections get the rounded shell PAL and Super Famicom cartridges share. |
+| NES | NES Game Pak | North American and PAL. A Famicom-majority collection gets the neutral placeholder: there is no Famicom cartridge model. |
+| Nintendo 64 | N64 cartridge | One shell in every region |
+| Game Boy | Game Boy Game Pak | One shell in every region |
+| Game Boy Advance | GBA Game Pak | One shell in every region |
+| Mega Drive / Genesis | Genesis and PAL cartridge | A Japanese-majority collection gets the neutral placeholder: the Japanese cartridge differs. |
+| PlayStation | Jewel case | One case in every region |
+| Sega Saturn | Japanese and PAL jewel case (the default) | A North American-majority collection gets the neutral placeholder: its case was taller. |
+| Every other platform | Neutral placeholder | — |
+
+The following platforms need an accurate physical-media model, made from accurate references, before their display can show their real media:
+- Game Boy Color: its black and clear cartridges;
+- Nintendo DS and 3DS: game cards and cases;
+- PlayStation 2: the DVD keep case;
+- GameCube, Wii and Switch: their cases;
+- the Famicom;
+- the Japanese Mega Drive cartridge;
+- the North American Saturn case;
+- PC Engine HuCards;
+- every other platform without a frame in `src/features/shelf/copies.ts`.
 
 ## Assets in use
 
-| Asset | What it is | Source | Platform and region | Permission |
-| --- | --- | --- | --- | --- |
-| `src/assets/collection/media/snes-ntsc-u.webp` | The neutral North American SNES cartridge shell. Its label recess is left blank. | Derived by `scripts/derive-collection-art.mjs` from the owner's reference set (`design-references/`, kept outside Git) | SNES, NTSC-U/C | The owner's own reference art, already approved for the shelves in M16. It is an illustration, not a photograph. |
-| `src/assets/collection/media/snes-pal.webp` | The neutral rounded SNES cartridge shell (PAL, and Super Famicom). Its label recess is left blank. | As above | SNES, PAL and NTSC-J | As above |
-| Wood, light and glow | CSS only (`wood-top`, `wood-front`, gradients) | Written for the app | All | No third-party content |
+All are existing shelf assets. None were created for the display.
 
-**No game artwork is used.** The approved-image registry (`src/assets/game-images/registry.json`) is empty, and D15, the cover-art decision, still needs legal review. The reference image supplied with the brief is used only for layout and atmosphere, and none of its artwork is in the app.
+| Asset | What it is | Source | Permission |
+| --- | --- | --- | --- |
+| `src/assets/collection/media/*.webp` (snes-ntsc-u, snes-pal, nes, n64, game-boy, gba, mega-drive, playstation, saturn) | Neutral shells and cases, with their label recesses left blank | Derived by `scripts/derive-collection-art.mjs` from the owner's reference set (`design-references/`, kept outside Git) | The owner's own reference art, approved for the shelves in M16. These are illustrations, not photographs. |
+| The neutral placeholder | A plain rounded slab, drawn in CSS by `GameMedia` | Written for the app | No third-party content |
+| Wood, light and glow | CSS only (`wood-top`, `wood-front`, gradients) | Written for the app | No third-party content |
 
-## Assets still needed for the SNES pilot
+**No game artwork is used.** The approved-image registry (`src/assets/game-images/registry.json`) is empty, and D15, the cover-art decision, still needs legal review. The reference image supplied with the brief was used only for layout and atmosphere.
 
-For each game and regional shell, one of the following:
+## Artwork still needed (SNES slots)
+
+Each SNES slot needs its own artwork for each region, in one of these forms:
 - a photograph of that region's cartridge, front view with the label visible;
 - or a scan of that release's label, laid over the shell's recess.
 
-Each photograph or scan needs its own rights basis, recorded with `npm run media:add`, which requires source, licence, licence detail and approver. A photograph of a label still reproduces the publisher's label artwork. So even an owner's own photograph needs the D15 legal answer before it can be shown.
+Each photograph or scan needs its own rights basis, recorded with `npm run media:add`, which requires source, licence, licence detail and approver. A photograph of a label still reproduces the publisher's label artwork, so even an owner's own photograph needs the D15 legal answer before it can be shown. The photograph itself also needs a rights basis: the owner's own, a licensed one, or written permission from the photographer.
 
-| Game | Catalog slug | Release | Item needed | Label artwork rights (publisher of the release) | Status |
+The status is the same for every region: missing, with no permission.
+
+| Slot | Catalog slug | NTSC-U/C | PAL | NTSC-J | Label artwork rights |
 | --- | --- | --- | --- | --- | --- |
-| Chrono Trigger | `chrono-trigger` | SNES, NTSC-U/C | Cartridge photo or label scan | Square | Missing; no permission |
-| Donkey Kong Country | `donkey-kong-country` | SNES, NTSC-U/C | Cartridge photo or label scan | Nintendo | Missing; no permission |
-| The Legend of Zelda: A Link to the Past | `the-legend-of-zelda-a-link-to-the-past` | SNES, NTSC-U/C | Cartridge photo or label scan | Nintendo | Missing; no permission |
-| Super Metroid | `super-metroid` | SNES, NTSC-U/C | Cartridge photo or label scan | Nintendo | Missing; no permission |
-| Super Mario World | `super-mario-world` | SNES, NTSC-U/C | Cartridge photo or label scan | Nintendo | Missing; no permission |
-| Street Fighter II: The World Warrior | `street-fighter-ii-the-world-warrior` (proposed: not yet in the catalog) | SNES, NTSC-U/C | Cartridge photo or label scan | Capcom | Missing; no permission; the game needs adding to the catalog |
-| Star Fox | `star-fox` | SNES, NTSC-U/C | Cartridge photo or label scan | Nintendo | Missing; no permission |
+| 1 | `chrono-trigger` (PAL: `secret-of-mana`, slug still to be checked against the catalog) | Chrono Trigger | Secret of Mana (Chrono Trigger had no PAL release) | Chrono Trigger | Square |
+| 2 | `donkey-kong-country` | Donkey Kong Country | Donkey Kong Country | Super Donkey Kong | Nintendo |
+| 3 | `the-legend-of-zelda-a-link-to-the-past` | A Link to the Past | A Link to the Past | Kamigami no Triforce | Nintendo |
+| 4 (centre) | `super-metroid` | Super Metroid | Super Metroid | Super Metroid | Nintendo |
+| 5 | `super-mario-world` | Super Mario World | Super Mario World | Super Mario World | Nintendo |
+| 6 | `street-fighter-ii-the-world-warrior` (not yet in the catalog) | Street Fighter II | Street Fighter II | Street Fighter II | Capcom |
+| 7 | `star-fox` | Star Fox | Starwing | Star Fox | Nintendo |
 
-The PAL and Japanese displays need the same for their releases, with the same status (missing; no permission):
-- **PAL:** Secret of Mana (`secret-of-mana`, Square; its slug still to be checked against the catalog), Donkey Kong Country, The Legend of Zelda: A Link to the Past, Super Metroid, Super Mario World, Street Fighter II (Capcom), Starwing (`star-fox`).
-- **NTSC-J:** Chrono Trigger (Square), Super Donkey Kong, Zelda no Densetsu: Kamigami no Triforce, Super Metroid, Super Mario World, Street Fighter II (Capcom), Star Fox.
-
-The regional titles are as each region's cartridge prints them, romanised for Japan; an editor should confirm them before launch.
-
-The slugs were checked against the demo catalog's 703 real games on 2026-11-28, with a read-only query. The photograph itself also needs its own rights basis: the owner's photograph, a licensed one, or written permission from the photographer.
-
-## Platforms after the pilot
-
-The following platforms already have shells, so each needs only a reviewed lineup and its artwork:
-- NES (`nes-cart`);
-- Nintendo 64 (`n64-cart`);
-- Game Boy (`gb-cart`);
-- Game Boy Advance (`gba-cart`);
-- Mega Drive and Genesis (`md-cart`);
-- PlayStation (`ps1-case`);
-- Saturn (`saturn-case`).
-
-The following platforms need a correct shell first, made from accurate references:
-- the Famicom (its own shell; Famicom-region copies are placeholders today);
-- PlayStation 2 (DVD keep case);
-- Switch (its case);
-- GameCube;
-- every other platform without a frame in `src/features/shelf/copies.ts`.
-
-The regional shells also need confirming per lineup: Mega Drive versus Genesis, and NES versus Famicom.
+The slugs were checked against the demo catalog's 703 real games on 2026-11-28, with a read-only query.
