@@ -42,7 +42,7 @@ import { getMySubmissionForRelease, getPublishedGame, getSubmissionOptions } fro
 import { exclusionReasonLabel, withListedPieces } from "@/features/exclusion/form";
 import { getMyPreservedRelease } from "@/features/exclusion/queries";
 import type { CopyDetail } from "@/features/collection/types";
-import { getMyPrivateGameCopies } from "@/features/collection/private-games";
+import { getMyPrivateGameCopies, getMyPrivateGameWikidata } from "@/features/collection/private-games";
 import { UUID, uuidv7 } from "@/features/collection/uuid";
 import { componentLabel, regionLabel } from "@/features/catalog/format";
 
@@ -128,7 +128,7 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   // publish (a submitted new game). Only a published game can have copies without a
   // release (private.can_claim), so its identity can't be changed until it's moved.
   const awaiting = copy.status === "pending" || copy.status === "not_approved";
-  const [category, siblings, defaultCurrency, submissionId, options, history, publishedGame, privateCopies] = await Promise.all([
+  const [category, siblings, defaultCurrency, submissionId, options, history, publishedGame, privateCopies, privateWikidata] = await Promise.all([
     getMediaCategory(release?.format.code ?? null),
     release && copy.copies_of_release > 1 ? getMyReleaseCopies(release.id) : null,
     copy.price ? null : getMyDefaultCurrency(),
@@ -137,6 +137,8 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
     getMyCopyHistory(copy.id),
     awaiting && game?.slug ? getPublishedGame(game.slug) : null,
     privateGame && privateGame.copies > 1 ? getMyPrivateGameCopies(privateGame.id) : null,
+    // M19 Phase 2: the Wikidata item its owner chose for it, if any.
+    privateGame ? getMyPrivateGameWikidata(privateGame.id) : null,
   ]);
   const gameInCatalog = !awaiting || publishedGame?.id === game?.id;
   const medium = mediumLabel(category);
@@ -374,6 +376,7 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
               { label: "Region", value: privateClaim.region?.label ?? "Not sure", always: true },
               { label: "Edition", value: claimEdition(privateClaim) ?? "Not sure", always: true },
               { label: "Your copies", value: String(privateGame.copies) },
+              { label: "Wikidata item", value: privateWikidata ? `${privateWikidata} (kept to match it to the catalog later)` : null },
             ]}
           />
           {privateCopies && privateCopies.length > 1 ? (

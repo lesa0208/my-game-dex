@@ -186,6 +186,8 @@ insert into approved_function_grants values
   -- and an active account to add or edit.
   ('add_private_game(uuid,text,uuid,jsonb,jsonb)', 'authenticated'), ('add_private_game_copy(uuid,uuid,jsonb,jsonb)', 'authenticated'),
   ('update_private_game(uuid,text,uuid,integer)', 'authenticated'), ('set_my_private_copy_claim(uuid,jsonb)', 'authenticated'), ('remove_private_game(uuid)', 'authenticated'),
+  -- M19 Phase 2: the Wikidata item an owner chose for their private game.
+  ('link_private_game_wikidata(uuid,text)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

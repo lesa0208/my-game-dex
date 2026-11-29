@@ -180,6 +180,37 @@ Migration `20261228100000_m19_private_games.sql` (scratch only; rollback in `sup
 - **Shelves:** the platform's shell with a blank label (no title, no generated art), the title as ordinary text with a lock, and "Private" in the list view. My Collection has a "Private games" filter. Statistics count private copies as owned copies and games, never as catalog releases, and say so.
 - **Not in Phase 1:** matching (Phase 3: a private copy can't be moved to a release or catalog game yet), provider lookups, rechecks, scheduling.
 
+## Phase 2 as built (2026-11-29, awaiting review)
+
+Migration `20261229100000_m19_private_game_wikidata.sql` (scratch only; rollback in `supabase/rollbacks/`).
+
+- **Where:** "Search other sources" sits at the top of Add a Private Game (`/collection/private/new?search=wikidata&title=…&platform=…`). Explore's "Can't find your game?" line links to it, beside "Add a Private Game". The search is a plain GET form, so it works without JavaScript. The lookup runs only when the collector asks, and only for a title of two characters or more on a chosen platform.
+- **Lookup:** the existing `lookUpWikidataGame` (title search, the importer's parser, `titleMatch`, `rankCandidates`), through the server's one-at-a-time queue (`discoverWikidataGames` in `src/features/enrichment/server.ts`). Developer and publisher names come from `wikidataLabels`. Nothing is stored except the chosen id. Only the title and the platform are sent.
+- **Results:** at most five, likely ones first. Each shows its title, platform, year, developer and publisher, how its title matched, and its Wikidata id (linked). The pure rules are `discoveryResults` and `discoveryText` in `match.ts`.
+
+  | Outcome | What the collector sees |
+  | --- | --- |
+  | One possible match | "Use it if it's your game" |
+  | Several | "Choose your game" |
+  | Only partial matches | "Choose one only if it's your game" |
+  | No match | "Check the spelling" |
+  | Platform not mapped | "Can't search … games yet" |
+  | Outage or not configured | Says so |
+
+  Every outcome keeps the manual form.
+- **Choosing:** "Use this game" reloads the page with `?wikidata=<id>`. The item's title and the platform fill in the form, which says "Filled in from Wikidata (Q…)" and offers "Don't use Wikidata". Everything stays editable, as before.
+- **Saving:** adding the game records the id with `link_private_game_wikidata`, an owner-only function.
+  - It runs only for the private game this request created.
+  - A game the collector already had keeps its record, so nothing is added or relinked.
+  - It never replaces another id.
+  - The copy page lists it as "Wikidata item".
+- **Not in Phase 2:**
+  - the candidate queue (section 2), so no admin task;
+  - offering an existing catalog game with the same Wikidata id, which needs a collector-readable lookup of `external_references`;
+  - platforms beyond the existing `WIKIDATA_PLATFORM_ITEMS` (SNES, NES, Famicom Disk System, PlayStation);
+  - rechecks;
+  - IGDB.
+
 ## Decisions for the product owner (as proposed)
 
 1. **Public import mode:** A (one-click human approval, no rule change) or B (automatic publication of clean identities). B changes D-4, D2 and the M14a physical-existence evidence for identities only. **Recommendation:** build A first; decide B after measuring A's queue.

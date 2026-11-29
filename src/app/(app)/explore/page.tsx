@@ -69,10 +69,12 @@ function submitHref(query: string) {
 }
 
 /** M19: a game the catalog doesn't have, added to the collector's own collection, with what was searched for. */
-function privateGameHref(query: string, platform: string | null) {
+function privateGameHref(query: string, platform: string | null, lookUp = false) {
   const params = new URLSearchParams();
   if (query) params.set("title", query);
   if (platform) params.set("platform", platform);
+  // M19 Phase 2: "Search other sources" opens the same page with the Wikidata lookup asked for.
+  if (lookUp) params.set("search", "wikidata");
   const search = params.toString();
   return search ? `/collection/private/new?${search}` : "/collection/private/new";
 }
@@ -84,7 +86,11 @@ function MissingGame({ query, platform }: { query: string; platform: string | nu
       <Link href={privateGameHref(query, platform)} className="text-primary-text underline underline-offset-4">
         Add a Private Game
       </Link>
-      : only you see it, and it&apos;s on your shelf right away. Or{" "}
+      : only you see it, and it&apos;s on your shelf right away.{" "}
+      <Link href={privateGameHref(query, platform, true)} className="text-primary-text underline underline-offset-4">
+        Search other sources
+      </Link>{" "}
+      to fill it in for you. Or{" "}
       <Link href={submitHref(query)} className="text-primary-text underline underline-offset-4">
         suggest it for the catalog
       </Link>
@@ -306,7 +312,13 @@ async function ExploreResults({ params, platforms, intent }: { params: ExplorePa
                   <Link href={exploreHref({ query: params.query, platform: null, cursor: null })}>Search all systems</Link>
                 </Button>
               ) : null}
-              <Button asChild size="lg">
+              {params.query ? (
+                // M19 Phase 2: look it up in Wikidata to fill in a private game.
+                <Button asChild size="lg">
+                  <Link href={privateGameHref(params.query, params.platform, true)}>Search other sources</Link>
+                </Button>
+              ) : null}
+              <Button asChild size="lg" variant={params.query ? "secondary" : "default"}>
                 <Link href={privateGameHref(params.query, params.platform)}>Add a Private Game</Link>
               </Button>
               <Button asChild variant="secondary" size="lg">

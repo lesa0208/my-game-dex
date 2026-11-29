@@ -80,6 +80,31 @@ export async function addPrivateGame(input: {
   };
 }
 
+const WIKIDATA_ITEM = /^Q[1-9][0-9]{0,11}$/;
+
+/**
+ * M19 Phase 2: records the Wikidata item the owner chose for a private game they just added
+ * from "Search other sources", for matching it to a catalog game later. Never replaces another
+ * item (the database refuses that). True when it's recorded.
+ */
+export async function linkPrivateGameWikidata(privateGameId: string, wikidataId: string): Promise<boolean> {
+  if (!UUID.test(privateGameId) || !WIKIDATA_ITEM.test(wikidataId)) return false;
+  const supabase = await client();
+  if (!supabase || supabase === "signed_out") return false;
+  const { error } = await supabase.rpc("link_private_game_wikidata", { p_private_game: privateGameId, p_wikidata_id: wikidataId });
+  return !error;
+}
+
+/** M19 Phase 2: the Wikidata item recorded for one of the owner's private games, or null. */
+export async function getMyPrivateGameWikidata(privateGameId: string): Promise<string | null> {
+  if (!UUID.test(privateGameId)) return null;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("private_games").select("wikidata_id").eq("id", privateGameId).maybeSingle();
+  const id = error ? null : (data as { wikidata_id: string | null } | null)?.wikidata_id;
+  return id && WIKIDATA_ITEM.test(id) ? id : null;
+}
+
 /** Adds another copy of one of the owner's private games. A retry returns the same copy. */
 export async function addPrivateGameCopy(input: {
   itemId: string;

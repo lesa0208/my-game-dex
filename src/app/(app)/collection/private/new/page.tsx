@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { AddPrivateGameForm } from "@/components/collection/add-private-game-form";
+import { OtherSourcesOffer, OtherSourcesResults, OtherSourcesSearch, OtherSourcesSearching } from "@/components/collection/other-sources";
 import { PageLayout } from "@/components/layout/page-layout";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +12,7 @@ import { requireViewerWithHandle } from "@/features/account/queries";
 import { CURRENCIES } from "@/features/collection/currencies";
 import { latestAcquisitionDate } from "@/features/collection/details";
 import { getMyDefaultCurrency } from "@/features/collection/queries";
+import { DISCOVERY_MIN_TITLE, WIKIDATA_ID } from "@/features/enrichment/match";
 import { uuidv7 } from "@/features/collection/uuid";
 import { getSubmissionOptions } from "@/features/submissions/queries";
 
@@ -28,14 +30,24 @@ function first(value: string | string[] | undefined): string {
  * M19 Phase 1: "Add a Private Game". Offered where the catalog has no match (Explore's empty
  * search, My Collection). ?title= and ?platform= (a platform's slug) start the form with what
  * was searched for.
+ *
+ * M19 Phase 2: "Search other sources" above the form. ?search=wikidata looks the title and
+ * platform up in Wikidata (only then, and only those two) and lists the likely items;
+ * ?wikidata=<id> is the one the collector chose: its title fills in the form, and its id is
+ * recorded with the game when it's added.
  */
 async function AddPrivateGame({ searchParams }: { searchParams: PageProps<"/collection/private/new">["searchParams"] }) {
   const search = await searchParams;
   const title = first(search.title).slice(0, 200);
   const platformSlug = first(search.platform);
+  const wikidataId = WIKIDATA_ID.test(first(search.wikidata)) ? first(search.wikidata) : null;
+  const lookUp = first(search.search) === "wikidata" && !wikidataId;
   const query = new URLSearchParams();
   if (title) query.set("title", title);
   if (PLATFORM_SLUG.test(platformSlug)) query.set("platform", platformSlug);
+  const formQuery = new URLSearchParams(query);
+  if (lookUp) query.set("search", "wikidata");
+  if (wikidataId) query.set("wikidata", wikidataId);
   const viewer = await requireViewerWithHandle(`/collection/private/new${query.size ? `?${query}` : ""}`);
 
   if (!viewer.isActive) {
@@ -54,18 +66,41 @@ async function AddPrivateGame({ searchParams }: { searchParams: PageProps<"/coll
       </EmptyState>
     );
   }
-  const platform = options.platforms.find((p) => p.slug === platformSlug)?.id ?? "";
+  const chosen = options.platforms.find((p) => p.slug === platformSlug) ?? null;
+  const platform = chosen?.id ?? "";
+  const canLookUp = lookUp && chosen !== null && title.trim().length >= DISCOVERY_MIN_TITLE;
   return (
-    <AddPrivateGameForm
-      initialItemId={uuidv7()}
-      initialTitle={title}
-      initialPlatform={platform}
-      platforms={options.platforms.map((p) => ({ id: p.id, name: p.name }))}
-      regions={options.regions.filter((r) => r.code !== "unknown")}
-      defaultCurrency={currency}
-      currencies={CURRENCIES}
-      maxDate={latestAcquisitionDate()}
-    />
+    <>
+      {wikidataId ? null : lookUp ? (
+        <OtherSourcesSearch title={title} platform={chosen?.slug ?? ""} platforms={options.platforms.map((p) => ({ slug: p.slug, name: p.name }))} searched={canLookUp} />
+      ) : (
+        <OtherSourcesOffer title={title} platform={chosen?.slug ?? ""} />
+      )}
+      {canLookUp ? (
+        // Keyed by what was asked, so a new search shows "Searching…" again.
+        <Suspense key={`${title}|${chosen.slug}`} fallback={<OtherSourcesSearching />}>
+          <OtherSourcesResults title={title} platform={chosen.slug} platformName={chosen.name} />
+        </Suspense>
+      ) : null}
+      <section aria-labelledby="add-yourself-heading" className="flex flex-col gap-3">
+        <h2 id="add-yourself-heading" className="text-base font-semibold">
+          {wikidataId ? "Check and add your game" : "Add it yourself"}
+        </h2>
+        <AddPrivateGameForm
+          // A new choice starts a new form, filled in with it.
+          key={`${title}|${platform}|${wikidataId ?? ""}`}
+          initialItemId={uuidv7()}
+          initialTitle={title}
+          initialPlatform={platform}
+          platforms={options.platforms.map((p) => ({ id: p.id, name: p.name }))}
+          regions={options.regions.filter((r) => r.code !== "unknown")}
+          defaultCurrency={currency}
+          currencies={CURRENCIES}
+          maxDate={latestAcquisitionDate()}
+          wikidata={wikidataId ? { id: wikidataId, clearHref: `/collection/private/new${formQuery.size ? `?${formQuery}` : ""}` } : null}
+        />
+      </section>
+    </>
   );
 }
 

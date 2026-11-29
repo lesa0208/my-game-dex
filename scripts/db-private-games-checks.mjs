@@ -190,6 +190,25 @@ try {
   const ownerSearch = await rpc(owner.headers, "search_catalog", { p_query: "Joe & Mac", p_limit: 20 });
   check("not even for its owner", ownerSearch.status === 200 && !ownerSearch.text.toLowerCase().includes("joe"));
 
+  section("The Wikidata item an owner chose (M19 Phase 2)");
+  const wikidataOf = () => psql(`select coalesce(wikidata_id, 'none') from public.private_games where id = '${privateGame}';`);
+  check("a private game starts with no Wikidata item", wikidataOf() === "none");
+  check("another collector can't set one", error(await rpc(other.headers, "link_private_game_wikidata", { p_private_game: privateGame, p_wikidata_id: "Q4677160" }), "private game unavailable") && wikidataOf() === "none");
+  check("nor can anyone signed out", (await rpc(anon, "link_private_game_wikidata", { p_private_game: privateGame, p_wikidata_id: "Q4677160" })).status >= 400 && wikidataOf() === "none");
+  for (const bad of ["4677160", "Q0123", "P31", "Q4677160 ", "q4677160", ""]) {
+    check(`an id that isn't a Wikidata item is refused: "${bad}"`, error(await rpc(owner.headers, "link_private_game_wikidata", { p_private_game: privateGame, p_wikidata_id: bad }), "invalid wikidata id"));
+  }
+  const linked = await rpc(owner.headers, "link_private_game_wikidata", { p_private_game: privateGame, p_wikidata_id: "Q4677160" });
+  check("the owner records the item they chose", linked.body?.changed === true && wikidataOf() === "Q4677160", linked.text);
+  check("recording it again changes nothing", (await rpc(owner.headers, "link_private_game_wikidata", { p_private_game: privateGame, p_wikidata_id: "Q4677160" })).body?.changed === false);
+  check("it never replaces another item", error(await rpc(owner.headers, "link_private_game_wikidata", { p_private_game: privateGame, p_wikidata_id: "Q1368099" }), "already linked") && wikidataOf() === "Q4677160");
+  const directLink = await request("PATCH", `/rest/v1/private_games?id=eq.${privateGame}`, owner.headers, { wikidata_id: "Q1" });
+  check("a client can't write it directly", (directLink.status === 401 || directLink.status === 403) && wikidataOf() === "Q4677160", `${directLink.status}`);
+  check("the owner reads it", (await table(owner.headers, `private_games?id=eq.${privateGame}&select=wikidata_id`)).body?.[0]?.wikidata_id === "Q4677160");
+  check("nobody else does", (await table(other.headers, `private_games?id=eq.${privateGame}&select=wikidata_id`)).body?.length === 0);
+  check("it creates nothing in the catalog: no game, release, request or task", count("public.games where title ilike '%joe%mac%'") === 0 && count("public.catalog_change_requests") === requestsBefore && count(`public.notifications where recipient_id = '${owner.id}'`) === 0);
+  check("the database refuses an invalid id even without the function", (await session(`update public.private_games set wikidata_id = 'Q-1' where id = '${privateGame}';`)).code !== 0 && wikidataOf() === "Q4677160");
+
   section("Concurrent requests");
   {
     const id = uuidv7();

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Lock, Plus } from "lucide-react";
+import { CircleAlert, Globe, Lock, Plus } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useActionState, useId, useState } from "react";
 
@@ -30,7 +30,13 @@ export function AddPrivateGameForm({
   defaultCurrency,
   currencies,
   maxDate,
+  wikidata = null,
 }: {
+  /**
+   * M19 Phase 2: the Wikidata item chosen in "Search other sources", whose title filled in the
+   * form; recorded with the game when it's added. `clearHref` drops it, keeping the title.
+   */
+  wikidata?: { id: string; clearHref: string } | null;
   initialItemId: string;
   initialTitle: string;
   /** A platform's id to start with (from the search that found nothing), or "". */
@@ -61,9 +67,30 @@ export function AddPrivateGameForm({
         setAnswered({ title, platform });
         startTransition(() => action(data));
       }}
-      className="flex flex-col gap-5"
+      id="add-private-game"
+      aria-label="Add a Private Game"
+      className="flex scroll-mt-20 flex-col gap-5"
     >
       <input type="hidden" name="item_id" value={state.itemId} />
+      {wikidata ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between" data-wikidata-prefill={wikidata.id}>
+          <input type="hidden" name="wikidata_id" value={wikidata.id} />
+          <p className="flex gap-2">
+            <Globe aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span>
+              <span className="font-medium">Filled in from Wikidata</span> (
+              <a href={`https://www.wikidata.org/wiki/${wikidata.id}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                {wikidata.id}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              ). Change anything you like. Only the item&apos;s id is kept with your game, to match it to the catalog later.
+            </span>
+          </p>
+          <Link href={wikidata.clearHref} className="inline-flex min-h-10 shrink-0 items-center rounded-lg text-primary-text underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring">
+            Don&apos;t use Wikidata
+          </Link>
+        </div>
+      ) : null}
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-semibold">The game</legend>

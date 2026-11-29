@@ -7,7 +7,7 @@ import { signInHref } from "@/features/auth/redirect";
 
 import { latestAcquisitionDate, readCopyDetails } from "./details";
 import { collectionHref, copyHref, readCollectionParams } from "./list-params";
-import { addPrivateGame, addPrivateGameCopy, type PrivateCopyClaim, removePrivateGame, setPrivateCopyClaim, updatePrivateGame } from "./private-games";
+import { addPrivateGame, addPrivateGameCopy, linkPrivateGameWikidata, type PrivateCopyClaim, removePrivateGame, setPrivateCopyClaim, updatePrivateGame } from "./private-games";
 import { UUID, uuidv7 } from "./uuid";
 
 /**
@@ -76,8 +76,13 @@ export async function addPrivateGameFromForm(state: AddPrivateGameState, formDat
     return { ...state, status: "error", message: outcome.message, itemId: outcome.renewId ? uuidv7() : itemId, existingId: null };
   }
   if (outcome.data.existing || !outcome.data.itemId) {
+    // The owner already has it: nothing is added, and its record (any Wikidata item too) stays as it is.
     return { status: "existing", message: null, itemId, existingId: outcome.data.privateGameId };
   }
+  // M19 Phase 2: the Wikidata item chosen in "Search other sources", recorded on the game this
+  // request created (or its retry). Optional: if it can't be recorded, the game is still added.
+  const wikidataId = field(formData, "wikidata_id");
+  if (wikidataId) await linkPrivateGameWikidata(outcome.data.privateGameId, wikidataId);
   refresh();
   redirect(`/collection/${outcome.data.itemId}?notice=private_added`);
 }
