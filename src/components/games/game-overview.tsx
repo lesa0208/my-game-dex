@@ -1,7 +1,9 @@
 import { ArrowUpRight, BookOpen, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { CREDIT_SOURCE_DOT } from "@/components/games/credit-source";
 import { ConsoleArt } from "@/components/shelf/console-art";
+import { CREDIT_FIELDS, type CreditField, type GameCredits, type WikidataFacts } from "@/features/catalog/credits";
 import { aliasKindLabel, formatCatalogDate, gameKindLabel, languageName, regionLabel, releaseCountLabel } from "@/features/catalog/format";
 import type { ProviderMetadata } from "@/features/catalog/provider-metadata";
 import type { ReleasePicker } from "@/features/catalog/types";
@@ -15,6 +17,8 @@ type Row = { label: string; value: ReactNode };
 // no sidebar. The full description; the game's platforms in the catalog, each with its verified
 // releases; then the details, side by side and never mixed: what the My Game Dex catalog records,
 // and what IGDB says about the game. IGDB's facts are game-level: they verify no physical release.
+// Catalog data completion: where IGDB has no developers, publishers or genres (or no record at
+// all), the names Wikidata's stored record gives for that field, in their own panel, credited.
 // Only what is recorded is shown; an empty field is left out, never filled in.
 
 /**
@@ -76,7 +80,23 @@ function plural(count: number, one: string, many: string) {
   return count === 1 ? one : many;
 }
 
-export function OverviewTab({ game, overview, summary, provider = null }: { game: ReleasePicker["game"]; overview: Overview; summary: string | null; provider?: ProviderMetadata | null }) {
+const CREDIT_LABELS: Record<CreditField, [string, string]> = { developers: ["Developer", "Developers"], publishers: ["Publisher", "Publishers"], genres: ["Genre", "Genres"] };
+
+export function OverviewTab({
+  game,
+  overview,
+  summary,
+  provider = null,
+  wikidata = null,
+  credits = null,
+}: {
+  game: ReleasePicker["game"];
+  overview: Overview;
+  summary: string | null;
+  provider?: ProviderMetadata | null;
+  wikidata?: WikidataFacts | null;
+  credits?: GameCredits | null;
+}) {
   const verifiedOn = (slug: string) => overview.groups.find((g) => g.platform.slug === slug)?.releases.length ?? 0;
   const anyVerified = overview.platforms.some((p) => verifiedOn(p.slug) > 0);
   const fromIgdb = !summary && provider?.summary ? provider.summary : null;
@@ -143,6 +163,17 @@ export function OverviewTab({ game, overview, summary, provider = null }: { game
         igdbDate ? { label: "First release", value: formatCatalogDate({ value: igdbDate, precision: "day" }) } : null,
       ].filter((row) => row !== null)
     : [];
+
+  // Wikidata's names, only for the fields IGDB has nothing for.
+  const wikidataRows: Row[] = wikidata
+    ? CREDIT_FIELDS.flatMap((field) => {
+        const credit = credits?.[field];
+        if (credit?.source !== "wikidata") return [];
+        const [one, many] = CREDIT_LABELS[field];
+        return [{ label: plural(credit.items.length, one, many), value: <ListValue items={credit.items} noun={field} /> }];
+      })
+    : [];
+  const showWikidata = Boolean(wikidata && wikidataRows.length);
 
   return (
     <div className="flex flex-col gap-8 lg:gap-10">
@@ -213,7 +244,7 @@ export function OverviewTab({ game, overview, summary, provider = null }: { game
         <h2 id="game-information" className="text-xl font-semibold text-white">
           Game Information
         </h2>
-        <div className={cn("mt-3 grid items-start gap-4", provider ? "xl:grid-cols-2" : "max-w-3xl")}>
+        <div className={cn("mt-3 grid items-start gap-4", provider || showWikidata ? "xl:grid-cols-2" : "max-w-3xl")}>
           <SourcePanel
             id="catalog-facts"
             title="My Game Dex catalog"
@@ -226,7 +257,7 @@ export function OverviewTab({ game, overview, summary, provider = null }: { game
             <SourcePanel
               id="igdb-facts"
               title="From IGDB"
-              marker={<span aria-hidden="true" className="size-1.5 rounded-full bg-primary-text" />}
+              marker={<span aria-hidden="true" className={cn("size-1.5 rounded-full", CREDIT_SOURCE_DOT.igdb)} />}
               rows={igdbRows}
               empty="No further details recorded."
               data={{ "data-provider-facts": provider.provider }}
@@ -240,6 +271,30 @@ export function OverviewTab({ game, overview, summary, provider = null }: { game
                       <ArrowUpRight aria-hidden="true" className="size-3" />
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
+                  </p>
+                </div>
+              }
+            />
+          ) : null}
+          {showWikidata && wikidata ? (
+            <SourcePanel
+              id="wikidata-facts"
+              title="From Wikidata"
+              marker={<span aria-hidden="true" className={cn("size-1.5 rounded-full", CREDIT_SOURCE_DOT.wikidata)} />}
+              rows={wikidataRows}
+              empty="No further details recorded."
+              data={{ "data-wikidata-facts": wikidata.wikidataId }}
+              footer={
+                <div className="flex flex-col gap-1.5 border-t border-white/[0.06] pt-3 text-xs text-muted-foreground">
+                  <p>About the game as a whole: these details don&apos;t verify any physical release, region or edition.</p>
+                  <p data-wikidata-credit="">
+                    Game data from{" "}
+                    <a href={wikidata.url} className="inline-flex items-center gap-0.5 font-medium text-primary-text underline-offset-2 hover:underline" rel="noopener noreferrer" target="_blank">
+                      Wikidata
+                      <ArrowUpRight aria-hidden="true" className="size-3" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>{" "}
+                    (CC0)
                   </p>
                 </div>
               }

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 
 import { ConsoleArt } from "@/components/shelf/console-art";
 import { shellFor } from "@/components/shelf/media-shells";
+import { CREDIT_SOURCE_DOT, CREDIT_SOURCE_NAME } from "@/components/games/credit-source";
+import type { Credit, CreditSource } from "@/features/catalog/credits";
 import { gameKindLabel, releaseCountLabel } from "@/features/catalog/format";
 import { coverSize, igdbImageUrl, type ProviderImage } from "@/features/catalog/provider-images";
 import type { ReleasePicker } from "@/features/catalog/types";
@@ -216,8 +218,9 @@ function PlatformSwitcher({ slug, platforms, current }: { slug: string; platform
 export type HeroDescription = { text: string; source: "catalog" | "igdb"; url: string | null };
 
 /**
- * The game's identity: platform, title, a meta line (the catalog's first-release year, IGDB's
- * developers and first genre, each marked as IGDB's) and the actions (streamed on their own).
+ * The game's identity: platform, title, a meta line (the catalog's first-release year, then the
+ * developers and first genre, each marked with its source: IGDB's, else Wikidata's) and the
+ * actions (streamed on their own).
  * On a phone this comes first, then the artwork, then Your copies, then GameHeroInfo.
  */
 export function GameIdentity({
@@ -231,17 +234,18 @@ export function GameIdentity({
   game: ReleasePicker["game"];
   overview: Overview;
   platform: Platform | null;
-  developers: string[];
-  genre: string | null;
+  developers: Credit | null;
+  genre: Credit | null;
   actions: ReactNode;
 }) {
   const year = game.firstRelease?.value.slice(0, 4) ?? null;
-  const meta = [
-    year ? { key: "year", text: year, igdb: false } : null,
-    game.kind !== "game" ? { key: "kind", text: gameKindLabel(game.kind) ?? game.kind, igdb: false } : null,
-    developers.length ? { key: "developer", text: developers.slice(0, 2).join(", "), igdb: true } : null,
-    genre ? { key: "genre", text: genre, igdb: true } : null,
+  const meta: { key: string; text: string; source: CreditSource | null }[] = [
+    year ? { key: "year", text: year, source: null } : null,
+    game.kind !== "game" ? { key: "kind", text: gameKindLabel(game.kind) ?? game.kind, source: null } : null,
+    developers?.items.length ? { key: "developer", text: developers.items.slice(0, 2).join(", "), source: developers.source } : null,
+    genre?.items[0] ? { key: "genre", text: genre.items[0], source: genre.source } : null,
   ].filter((m) => m !== null);
+  const sources = [...new Set(meta.flatMap((m) => (m.source ? [m.source] : [])))];
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
@@ -251,20 +255,22 @@ export function GameIdentity({
           {game.title}
         </h1>
         {meta.length ? (
-          // No separators to strand at a line's start: items are spaced; IGDB's carry its dot, and
-          // the key to the dot stays on the last item's line.
+          // No separators to strand at a line's start: items are spaced; a source's items carry its
+          // dot, and the key to the dots stays on the last item's line.
           <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-foreground/85" data-hero-meta="">
             {meta.map((m, i) => (
               <span key={m.key} className="inline-flex items-center gap-1.5">
-                {m.igdb ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary-text" /> : null}
+                {m.source ? <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CREDIT_SOURCE_DOT[m.source])} /> : null}
                 {m.text}
-                {m.igdb ? <span className="sr-only"> (from IGDB)</span> : null}
-                {i === meta.length - 1 && meta.some((x) => x.igdb) ? (
-                  <span aria-hidden="true" className="ml-2 inline-flex items-center gap-1 rounded-full border border-white/10 px-1.5 py-px text-[11px] text-muted-foreground">
-                    <span className="size-1.5 rounded-full bg-primary-text" />
-                    IGDB
-                  </span>
-                ) : null}
+                {m.source ? <span className="sr-only"> (from {CREDIT_SOURCE_NAME[m.source]})</span> : null}
+                {i === meta.length - 1
+                  ? sources.map((source) => (
+                      <span key={source} aria-hidden="true" className="ml-2 inline-flex items-center gap-1 rounded-full border border-white/10 px-1.5 py-px text-[11px] text-muted-foreground" data-hero-source={source}>
+                        <span className={cn("size-1.5 rounded-full", CREDIT_SOURCE_DOT[source])} />
+                        {CREDIT_SOURCE_NAME[source]}
+                      </span>
+                    ))
+                  : null}
               </span>
             ))}
           </p>
