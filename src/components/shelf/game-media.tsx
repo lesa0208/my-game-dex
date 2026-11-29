@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import { labelArt, type LabelMotif, type MediaKind, type Region } from "@/features/shelf/browse";
+import { labelArt, type LabelMotif, type MediaKind, type Region, type ShelfLabel } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
 import { frameAspect, shellFor } from "./media-shells";
@@ -150,6 +150,24 @@ function BlankLabel({ radius, style, tone = "dark" }: { radius: string; style: R
   );
 }
 
+/**
+ * The release's own approved label (the label pilot), printed in the shell's recess: the scan
+ * fills the recess exactly (its proportions were checked against the recess, so object-fit
+ * cover crops at most a sliver and never stretches it), clipped to the recess's corners. Over
+ * it, the faint sheen of a nearly matte paper sticker and the recess's shadowed edge, so it
+ * reads as stuck into the plastic rather than floating on it. The shell's own highlight stays
+ * underneath, as with every label.
+ */
+function ApprovedLabel({ label, radius, sizes, style }: { label: ShelfLabel; radius: string; sizes: string; style: React.CSSProperties }) {
+  return (
+    <div data-label-image={label.id} className="absolute overflow-hidden" style={{ ...style, borderRadius: radius }}>
+      <Image src={label.src} alt="" width={label.width} height={label.height} sizes={sizes} unoptimized={label.src.startsWith("data:")} draggable={false} className="absolute inset-0 size-full object-cover" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(118deg,rgb(255_255_255/0.1)_0%,rgb(255_255_255/0.03)_32%,transparent_50%,transparent_80%,rgb(0_0_0/0.1)_100%)]" />
+      <div className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.35),inset_0_1px_2px_rgb(0_0_0/0.35)]" />
+    </div>
+  );
+}
+
 /** The placeholder's shape when its system has no shelf frame: a little wider than tall. */
 const PLACEHOLDER_ASPECT = 1.3;
 
@@ -174,6 +192,7 @@ export function GameMedia({
   priority = false,
   interactive = false,
   blank = false,
+  label = null,
   className,
 }: {
   media: { kind: MediaKind; region: Region } | null;
@@ -185,10 +204,13 @@ export function GameMedia({
   priority?: boolean;
   interactive?: boolean;
   blank?: boolean;
+  /** The label pilot: the release's approved label, printed in the shell's recess. Never on a blank or placeholder item. */
+  label?: ShelfLabel | null;
   className?: string;
 }) {
+  const printed = media && !blank ? label : null;
   const object = media ? (
-    <ShellObject media={media} seed={seed} title={title} systemLabel={systemLabel} sizes={sizes} priority={priority} interactive={interactive} blank={blank} />
+    <ShellObject media={media} seed={seed} title={title} systemLabel={systemLabel} sizes={sizes} priority={priority} interactive={interactive} blank={blank} label={printed} />
   ) : (
     <div
       className={cn(
@@ -211,8 +233,9 @@ export function GameMedia({
       aria-hidden="true"
       // Which shell was drawn ("snes-cart:PAL", or "placeholder"), for the app checks.
       data-media={media ? `${media.kind}:${media.region}` : "placeholder"}
-      // M19: "blank" when the label recess is left blank (a private game's copy), else "generated".
-      data-label={blank || (media !== null && !shellFor(media.kind, media.region).generatedLabel) ? "blank" : "generated"}
+      // M19: "blank" when the label recess is left blank (a private game's copy), "approved" when
+      // the release's approved label is printed in it (the label pilot), else "generated".
+      data-label={printed ? "approved" : blank || (media !== null && !shellFor(media.kind, media.region).generatedLabel) ? "blank" : "generated"}
       className={cn("relative w-full select-none", frame && "flex items-end", className)}
       style={frame ? { aspectRatio: frameAspect(frame) } : undefined}
     >
@@ -232,6 +255,7 @@ function ShellObject({
   priority,
   interactive,
   blank,
+  label: printed,
 }: {
   media: { kind: MediaKind; region: Region };
   seed: string;
@@ -241,9 +265,11 @@ function ShellObject({
   priority: boolean;
   interactive: boolean;
   blank: boolean;
+  label: ShelfLabel | null;
 }) {
   const shell = shellFor(media.kind, media.region);
   const { label } = shell;
+  const recess = { left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` };
   return (
     <div className={cn("relative w-full media-shadow", interactive && "group-hover:media-glow group-focus-visible:media-glow")}>
       <Image src={shell.image} alt="" sizes={sizes} priority={priority} draggable={false} className="block h-auto w-full" />
@@ -253,7 +279,9 @@ function ShellObject({
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(118deg,rgb(255_255_255/0.13)_0%,rgb(255_255_255/0.035)_30%,transparent_48%,transparent_78%,rgb(0_0_0/0.12)_100%)]"
         style={{ maskImage: `url(${shell.image.src})`, maskSize: "100% 100%", WebkitMaskImage: `url(${shell.image.src})`, WebkitMaskSize: "100% 100%" }}
       />
-      {blank || !shell.generatedLabel ? (
+      {printed ? (
+        <ApprovedLabel label={printed} radius={shell.radius} sizes={sizes} style={recess} />
+      ) : blank || !shell.generatedLabel ? (
         <BlankLabel radius={shell.radius} tone={shell.blankTone} style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` }} />
       ) : (
         <MediaLabel

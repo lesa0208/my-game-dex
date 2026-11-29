@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { featuredImageFor, imageCaption, imageFor, imageProblems, releaseImageFor } from "./game-images.ts";
+import { featuredImageFor, imageCaption, imageFor, imageProblems, labelFitsRecess, labelImageFor, releaseImageFor } from "./game-images.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const base = {
@@ -83,13 +83,15 @@ test("a featured game shows only an approved photo of its exact region and kind"
 });
 
 test("every featured lineup is about seven games, each one release in its platform's real format", async () => {
-  const source = readFileSync(join(root, "src", "features", "shelf", "featured.ts"), "utf8");
-  const snes = source.slice(source.indexOf("const SNES: FeaturedLineup"), source.indexOf("};", source.indexOf("const SNES: FeaturedLineup")));
-  const titles = [...snes.matchAll(/\{ title: "([^"]+)", game: "([a-z0-9-]+)", region: "([a-z-]+)", media: (\w+) \}/g)];
-  assert.equal(titles.length, 7);
-  assert.equal(titles[3][1], "Super Metroid", "Super Metroid stands in the middle");
-  assert.ok(titles.every((t) => t[3] === "ntsc-uc" && t[4] === "SNES_NTSC_U"), "one region, and the shell drawn is that region's");
-  assert.equal(new Set(titles.map((t) => t[2])).size, 7, "no game twice");
+  // e03ba4c: the lineup is built by featuredLineup (src/features/shelf/featured.ts), not a literal.
+  const { featuredLineup } = await import("../shelf/featured.ts");
+  const snesCart = (platform, format, region) => (platform === "snes" ? { kind: "snes-cart", region: region === "ntsc-uc" ? "NTSC-U" : region === "pal" ? "PAL" : "NTSC-J" } : null);
+  const lineup = featuredLineup("snes", {}, snesCart);
+  const games = lineup.slots.map((s) => s.game);
+  assert.equal(games.length, 7);
+  assert.equal(games[3], "super-metroid", "Super Metroid stands in the middle");
+  assert.ok(lineup.region === "ntsc-uc" && lineup.media?.kind === "snes-cart" && lineup.media.region === "NTSC-U", "one region, and the shell drawn is that region's");
+  assert.equal(new Set(games).size, 7, "no game twice");
 });
 
 test("the caption never claims to be the collector's copy", () => {
@@ -157,4 +159,51 @@ test("Physical Releases 2.0: a release card shows only a photo of exactly that r
   assert.equal(q(release, { game: "another-game" }), null);
   // An image that fails its checks (no licence) is never shown.
   assert.equal(releaseImageFor([image("bad", { release, license: "unknown" })], { game: "chrono-trigger", platform: "snes", release }), null);
+});
+
+test("the label pilot: a label goes only on exactly its release's cartridge, in its own region", () => {
+  const na = "0190a0a0-0000-7000-8000-00000000000a";
+  const pal = "0190a0a0-0000-7000-8000-00000000000b";
+  const variant = "0190a0a0-0000-7000-8000-00000000000c";
+  const label = (id, extra = {}) => image(id, { kind: "label", release: na, region: "ntsc-uc", width: 860, height: 400, ...extra });
+  const images = [label("na-label"), image("na-cart", { release: na }), image("any", { region: null })];
+  const q = (extra = {}) => labelImageFor(images, { game: "chrono-trigger", platform: "snes", region: "ntsc-uc", release: na, ...extra })?.id ?? null;
+  assert.equal(q(), "na-label");
+  // Never on another release, edition or variant of the same game, nor in another region.
+  assert.equal(q({ release: pal, region: "pal" }), null);
+  assert.equal(q({ release: variant }), null);
+  assert.equal(q({ region: "pal" }), null);
+  // Never across games or platforms, even with the release's id.
+  assert.equal(q({ game: "another-game" }), null);
+  assert.equal(q({ platform: "playstation" }), null);
+  // A photo of the cartridge, or an example for every region, is never used as its label.
+  assert.equal(labelImageFor([image("na-cart", { release: na })], { game: "chrono-trigger", platform: "snes", region: "ntsc-uc", release: na }), null);
+  // Without approval (no approver, no licence), nothing: the shell keeps its usual label.
+  for (const missing of [{ approvedBy: "" }, { license: "unknown" }, { licenseDetail: " " }]) {
+    assert.equal(labelImageFor([label("unapproved", missing)], { game: "chrono-trigger", platform: "snes", region: "ntsc-uc", release: na }), null);
+  }
+  // A label must name its release and region: it's never an example for every release.
+  assert.ok(imageProblems(label("no-release", { release: null })).includes("label release"));
+  assert.ok(imageProblems(label("no-region", { region: null })).includes("label release"));
+  assert.deepEqual(imageProblems(label("ok")), []);
+});
+
+test("the label pilot: a label scan is never shown as a photo on the game's page or a release card", () => {
+  const na = "0190a0a0-0000-7000-8000-00000000000a";
+  const label = image("na-label", { kind: "label", release: na, region: "ntsc-uc" });
+  assert.equal(imageFor([label], { game: "chrono-trigger", platform: "snes", region: "ntsc-uc", release: na }), null);
+  assert.equal(releaseImageFor([label], { game: "chrono-trigger", platform: "snes", release: na }), null);
+  assert.equal(featuredImageFor([label], { game: "chrono-trigger", platform: "snes", region: "ntsc-uc", kind: "cartridge" }), null);
+});
+
+test("the label pilot: a label must fit its recess: never stretched, never visibly cropped", () => {
+  // The North American SNES recess (manifest.json): 54.15% of 600 px by 41.2% of 368 px.
+  const recess = (54.15 * 600) / (41.2 * 368);
+  assert.ok(labelFitsRecess({ width: 643, height: 300 }, recess));
+  assert.ok(labelFitsRecess({ width: 2143, height: 1000 }, recess));
+  // A cover-shaped image, a square one or a much wider one doesn't fit.
+  assert.equal(labelFitsRecess({ width: 300, height: 420 }, recess), false);
+  assert.equal(labelFitsRecess({ width: 500, height: 500 }, recess), false);
+  assert.equal(labelFitsRecess({ width: 1000, height: 300 }, recess), false);
+  assert.equal(labelFitsRecess({ width: 0, height: 300 }, recess), false);
 });

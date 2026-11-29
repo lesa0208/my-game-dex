@@ -253,6 +253,7 @@ function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
                   sizes="(min-width: 1280px) 130px, (min-width: 768px) 16vw, 31vw"
                   interactive
                   blank={item.privateGame}
+                  label={item.label}
                 />
               </span>
               <ShelfCaption title={item.title} favorite={favorites && item.favorite} privateGame={item.privateGame} />
@@ -275,7 +276,7 @@ function ListView({ items, systemLabel, favorites }: ViewProps) {
         return (
           <li key={item.key} className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03] sm:gap-4 sm:px-4">
             <div className="w-12 shrink-0 sm:w-14">
-              <GameMedia media={item.media} seed={item.labelSeed} title={item.title} systemLabel={systemLabel} sizes="56px" blank={item.privateGame} />
+              <GameMedia media={item.media} seed={item.labelSeed} title={item.title} systemLabel={systemLabel} sizes="56px" blank={item.privateGame} label={item.label} />
             </div>
             <div className="min-w-0 flex-1">
               <Link

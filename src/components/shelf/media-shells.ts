@@ -92,6 +92,13 @@ export function shellFor(kind: MediaKind, region: Region): Shell {
   return shell(KEYS[kind][0]);
 }
 
+/** Width over height of a shell's label recess, in pixels: what a release label must fit. */
+export function recessAspect(kind: MediaKind, region: Region) {
+  const key = kind === "snes-cart" ? (region === "NTSC-U" ? "snes-ntsc-u" : "snes-pal") : KEYS[kind][0];
+  const { width, height, label } = manifest.media[key];
+  return (label.width * width) / (label.height * height);
+}
+
 /** Disc media in a jewel case, as opposed to a cartridge. */
 export function isDiscCase(kind: MediaKind) {
   return kind === "ps1-case" || kind === "saturn-case";

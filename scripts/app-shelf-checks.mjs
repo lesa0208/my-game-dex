@@ -20,8 +20,9 @@
  * keys, tokens or cookies.
  */
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { api, appErrorLines, Browser, check, createUser, decode, deleteUsers, formWith, isRedirect, location, psql, publishableKey, readSession, results, root, section, signInAs, startApp, stopApp } from "./app-harness.mjs";
@@ -321,6 +322,8 @@ async function small() {
   const gamecube = await user.browser.get("/collection/systems/gamecube");
   check("a platform with no copies yet is an empty shelf", gamecube.response.status === 200 && plain(gamecube.html).includes("This shelf is waiting for its first game"));
 
+  await labelPilot(user, ids, snes.html);
+
   await shot(user, "02-systems-small", "/collection/systems");
   await shot(user, "03-snes-shelf-small", "/collection/systems/snes");
   await shot(user, "04-snes-list-small", "/collection/systems/snes", { before: (page) => page.getByRole("button", { name: "List" }).click() });
@@ -344,6 +347,146 @@ async function small() {
     await shot(user, `hero-${platform}-phone`, `/collection/systems/${platform}`, { width: 390, height: 844, full: false });
   }
   return { user, ids };
+}
+
+// ---------------------------------------------------------------------------
+// The label pilot (scratch only): a TEST LABEL fixture for exactly the North American release of
+// the synthetic SNES game, and an unapproved one for its PAL release. See labelFixtureFile.
+
+/** The media drawn for one copy on the shelf: the first data-media and data-label after its link. */
+function copyMedia(html, id) {
+  const shelf = html.replace(heroOf(html), "");
+  const at = shelf.indexOf(`href="/collection/${id}"`);
+  if (at < 0) return null;
+  const tail = shelf.slice(at);
+  const [, media, label] = /<div[^>]*data-media="([^"]+)"[^>]*data-label="([^"]+)"/.exec(tail) ?? [];
+  const end = tail.indexOf("</a>");
+  const image = /data-label-image="([^"]+)"/.exec(tail.slice(0, end))?.[1] ?? null;
+  return { media, label, image };
+}
+
+async function labelPilot(user, ids, snesHtml) {
+  section("The label pilot: a release's own label on its cartridge");
+  if (!scratch) {
+    check("the label pilot runs on scratch only (its TEST LABEL fixture is installed there)", true);
+    return;
+  }
+  const na = copyMedia(snesHtml, ids.na);
+  check("the North American copy's cartridge carries exactly its release's label", na?.media === "snes-cart:NTSC-U" && na.label === "approved" && na.image === LABEL_FIXTURE_ID, JSON.stringify(na));
+  const pal = copyMedia(snesHtml, ids.pal);
+  check("its PAL release's label isn't approved, so that copy keeps the shell's usual label", pal?.media === "snes-cart:PAL" && pal.label === "generated" && pal.image === null, JSON.stringify(pal));
+  const others = [...ids.copies, ids.jp, ids.meadow, ids.snesClaim].map((id) => copyMedia(snesHtml, id));
+  check("no other release, game, region or unidentified copy gets a label", others.every((m) => m && m.label !== "approved" && m.image === null), JSON.stringify(others));
+  const images = [...snesHtml.replace(heroOf(snesHtml), "").matchAll(/data-label-image="([^"]+)"/g)].map((m) => m[1]);
+  check("the label is drawn once on the shelf, for that copy only", images.length === 1 && images[0] === LABEL_FIXTURE_ID, images.join());
+  check("the featured display carries no label", !heroOf(snesHtml).includes("data-label-image") && !heroOf(snesHtml).includes('data-label="approved"'));
+  const labelHtml = snesHtml.slice(snesHtml.indexOf("<div data-label-image"), snesHtml.indexOf("<div data-label-image") + 1500);
+  check("the label is decorative: an image without alternative text, inside media hidden from assistive technology", /<img[^>]+alt=""/.test(labelHtml) && /aria-hidden="true" data-media="snes-cart:NTSC-U" data-label="approved"/.test(snesHtml));
+  check("no label text leaks into the page's text", !plain(snesHtml).includes("TEST LABEL"));
+  for (const page of ["/collection/systems/playstation", "/collection/systems/pc-engine"]) {
+    const html = (await user.browser.get(page)).html;
+    check(`${page}: no label on another platform`, !html.includes("data-label-image"));
+  }
+
+  // In a real browser: the label exactly fills the North American shell's recess, unstretched.
+  const recess = JSON.parse(readFileSync(join(root, "src", "assets", "collection", "manifest.json"), "utf8")).media["snes-ntsc-u"];
+  for (const [name, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]]) {
+    await withPage(user, "/collection/systems/snes", { width, height, scale: name === "desktop" ? 3 : 2 }, async (page) => {
+      const media = page.locator(`main [data-label="approved"]`).first();
+      await media.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => [...document.querySelectorAll("[data-label-image] img")].every((img) => img.complete && img.naturalWidth > 0));
+      const g = await media.evaluate((el) => {
+        const shell = el.querySelector("img");
+        const label = el.querySelector("[data-label-image]");
+        const art = label.querySelector("img");
+        const s = shell.getBoundingClientRect();
+        const l = label.getBoundingClientRect();
+        const a = art.getBoundingClientRect();
+        return {
+          left: ((l.left - s.left) / s.width) * 100,
+          top: ((l.top - s.top) / s.height) * 100,
+          width: (l.width / s.width) * 100,
+          height: (l.height / s.height) * 100,
+          shellAspect: s.width / s.height,
+          shellNatural: shell.naturalWidth / shell.naturalHeight,
+          fit: getComputedStyle(art).objectFit,
+          fills: Math.abs(a.width - l.width) < 0.5 && Math.abs(a.height - l.height) < 0.5,
+          artAspect: art.naturalWidth / art.naturalHeight,
+          clipped: getComputedStyle(label).overflow === "hidden",
+          px: [Math.round(l.width), Math.round(l.height)],
+        };
+      });
+      const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+      check(`${name}: the label sits exactly in the North American shell's recess`, near(g.left, recess.label.left, 0.6) && near(g.top, recess.label.top, 0.8) && near(g.width, recess.label.width, 0.6) && near(g.height, recess.label.height, 0.8), JSON.stringify(g));
+      check(`${name}: the cartridge keeps its own proportions`, near(g.shellAspect, g.shellNatural, g.shellNatural * 0.01), `${g.shellAspect} vs ${g.shellNatural}`);
+      check(`${name}: the label fills the recess without stretching, clipped to its corners`, g.fit === "cover" && g.fills && g.clipped && near(g.artAspect, g.px[0] / g.px[1], (g.px[0] / g.px[1]) * 0.07), JSON.stringify(g));
+      check(`${name}: the copy's link keeps its title as its accessible name`, (await page.getByRole("link", { name: new RegExp(WORLD) }).count()) >= 1);
+      if (screenshots) await media.screenshot({ path: join(screenshots, `label-closeup-${name}.png`) });
+    });
+  }
+}
+
+/** A real browser page as the owner, for checks that need layout. Always available, unlike screenshots. */
+async function withPage(owner, path, { width, height, scale = 1 }, fn) {
+  if (!playwright) {
+    const { chromium } = createRequire(join(root, "package.json"))("playwright-core");
+    playwright = await chromium.launch({ channel: "msedge", headless: true });
+  }
+  if (screenshots) mkdirSync(screenshots, { recursive: true });
+  const context = await playwright.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
+  await context.addCookies([...owner.browser.cookies].map(([cookieName, value]) => ({ name: cookieName, value, url: origin })));
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+  try {
+    await page.goto(origin + path, { waitUntil: "networkidle" });
+    await fn(page);
+    check(`${path} at ${width}px: no console errors`, errors.length === 0, errors.join(" | ").slice(0, 300));
+  } finally {
+    await context.close();
+  }
+}
+
+const LABEL_FIXTURE_ID = "test-label-fixture-shelf-world-na";
+
+/**
+ * Writes the label pilot's fixture file outside the repo and returns its path, for the app to
+ * read with MGD_LABEL_FIXTURES (src/features/media/registry.ts; scratch only). Its one approved
+ * entry is a TEST LABEL card, drawn here, for exactly the synthetic game's North American
+ * release, with the North American SNES recess's proportions (643 × 300); its PAL release's
+ * entry has no approver, so it must never be drawn. Nothing here is real artwork.
+ */
+function labelFixtureFile() {
+  const slug = psql(`select slug from public.games where title = '${WORLD}' and merged_into_id is null limit 1;`);
+  const naRelease = release(WORLD, "snes", "ntsc-uc", "snes-game-pak-na");
+  const palRelease = release(WORLD, "snes", "pal", "snes-cartridge-jp-pal");
+  const entry = (id, releaseId, region, extra = {}) => ({
+    id, game: slug, platform: "snes", region, release: releaseId, kind: "label",
+    file: `game-images/${slug}/${id}.webp`, width: 643, height: 300,
+    alt: "TEST LABEL fixture, not real artwork",
+    source: { name: "Shelf checks test fixture (scratch only)", url: null },
+    license: "licensed", licenseDetail: "TEST FIXTURE: drawn by the shelf checks, not a real label, never shipped",
+    attribution: null, approvedBy: "app-shelf-checks (test fixture)", approvedOn: "2026-11-29", ...extra,
+  });
+  const card = (subtitle) => [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="643" height="300" viewBox="0 0 643 300">',
+    '<defs><pattern id="h" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="28" fill="#111"/><rect x="14" width="14" height="28" fill="#f5c400"/></pattern></defs>',
+    '<rect width="643" height="300" fill="#f3efe4"/>',
+    '<rect width="643" height="34" fill="url(#h)"/><rect y="266" width="643" height="34" fill="url(#h)"/>',
+    '<rect x="3" y="3" width="637" height="294" fill="none" stroke="#c2185b" stroke-width="3" stroke-dasharray="10 6"/>',
+    '<path d="M321.5 118v64M289.5 150h64" stroke="#c2185b" stroke-width="2"/>',
+    '<text x="321.5" y="118" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="74" fill="#c2185b">TEST LABEL</text>',
+    `<text x="321.5" y="218" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="24" fill="#222">${subtitle}</text>`,
+    '<text x="321.5" y="250" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#555">Scratch fixture · not real artwork</text>',
+    "</svg>",
+  ].join("");
+  const path = join(tmpdir(), `mgd-label-fixture-${randomBytes(6).toString("hex")}.json`);
+  writeFileSync(path, JSON.stringify({
+    images: [entry(LABEL_FIXTURE_ID, naRelease, "ntsc-uc"), entry("test-label-fixture-shelf-world-pal", palRelease, "pal", { approvedBy: "" })],
+    art: { [LABEL_FIXTURE_ID]: card(`NTSC-U/C · release ${naRelease.slice(0, 8)}`), "test-label-fixture-shelf-world-pal": card(`PAL · release ${palRelease.slice(0, 8)}`) },
+  }));
+  return path;
 }
 
 async function large() {
@@ -384,12 +527,16 @@ async function privacy(owner, others) {
 
 const LEFTOVER_TABLES = scratch ? ["public.collection_items", "public.games", "public.releases"] : ["public.collection_items", "public.games"];
 const startingFootprint = footprint(psql, LEFTOVER_TABLES);
+let labelFixture = null;
 
 try {
   installFixture();
   if (scratch) {
     installFixture("shelf-regression-fixture.sql");
     check("scratch: the synthetic stand-ins for the test stack's own releases are installed", count(`select count(*) from public.releases r join public.games g on g.id = r.game_id where g.title in ('${WORLD}', '${BANDIT}') and r.status = 'published'`) === 3);
+    // The label pilot's TEST LABEL fixture, read by the app only on scratch (registry.ts).
+    labelFixture = labelFixtureFile();
+    process.env.MGD_LABEL_FIXTURES = labelFixture;
   }
   origin = await startApp(3270);
   await signedOut();
@@ -403,6 +550,7 @@ try {
 } finally {
   await playwright?.close();
   stopApp();
+  if (labelFixture) rmSync(labelFixture, { force: true });
   const ids = await deleteUsers();
   psql("delete from private.handle_holds where kind = 'released' and handle like 'sh\\_%';");
   if (ids.length) {

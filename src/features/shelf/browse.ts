@@ -48,6 +48,21 @@ export type ShelfItem = {
    * plain shell with a blank label (no title, no generated art), and marked private.
    */
   privateGame?: boolean;
+  /**
+   * The label pilot, a collector's copy only: the approved label of exactly its release, drawn
+   * in the shell's label recess. Absent or null: the shell's usual label.
+   */
+  label?: ShelfLabel | null;
+};
+
+/** An approved release label (labelImageFor in src/features/media/game-images.ts), as the client draws it. */
+export type ShelfLabel = {
+  /** Its registry id, for the app checks. */
+  id: string;
+  /** Where the scan is served: under /public, or inline for a scratch-only test fixture. */
+  src: string;
+  width: number;
+  height: number;
 };
 
 export type ShelfSort = "title" | "year" | "acquired" | "added" | "condition";

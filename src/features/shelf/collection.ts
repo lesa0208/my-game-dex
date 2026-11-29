@@ -5,6 +5,8 @@ import { claimLine, completenessLabel, conditionLabel, copyStatusLabel, releaseL
 import { getCopyNumbers, getMyCollectionSummary } from "@/features/collection/queries";
 import type { CollectionEntry, CollectionPage } from "@/features/collection/types";
 import { getMyPreservedTitles } from "@/features/exclusion/queries";
+import { approvedLabelFor } from "@/features/media/registry";
+import { recessAspect } from "@/components/shelf/media-shells";
 
 import type { ConsoleKind, MediaKind, ShelfItem } from "./browse";
 import { consoleFor, copyItem, type CopyLabels, copyPlatform, regionOf, shelfFrame } from "./copies";
@@ -183,7 +185,27 @@ async function toItems(entries: CollectionEntry[]): Promise<ShelfItem[]> {
   const numbers = new Map(numberMaps.flatMap((map) => [...map]));
   const titles = new Map(preserved.flatMap((map) => [...map]));
 
-  return entries.map((entry) => copyItem(entry, { labels: LABELS, preservedTitle: titles.get(entry.id)?.title ?? null, copyNumber: numbers.get(entry.id) ?? null }));
+  return entries.map((entry) => {
+    const item = copyItem(entry, { labels: LABELS, preservedTitle: titles.get(entry.id)?.title ?? null, copyNumber: numbers.get(entry.id) ?? null });
+    return { ...item, label: releaseLabel(entry, item) };
+  });
+}
+
+/** The label pilot covers the SNES cartridge only. */
+const LABEL_KINDS: ReadonlySet<MediaKind> = new Set(["snes-cart"]);
+
+/**
+ * The label pilot: the approved label of exactly this copy's release, in its own region, drawn
+ * on its cartridge, or null. Only a copy that names its release and whose region is known can
+ * have one; an unidentified or private copy never does, and nothing is inferred from the game.
+ */
+function releaseLabel(entry: CollectionEntry, item: ShelfItem) {
+  const region = regionOf(entry);
+  if (!item.media || !LABEL_KINDS.has(item.media.kind) || item.privateGame || entry.identity !== "release" || !entry.release || !entry.game?.slug || !region) return null;
+  return approvedLabelFor(
+    { game: entry.game.slug, platform: entry.release.platform.slug, region: region.code, release: entry.release.id },
+    recessAspect(item.media.kind, item.media.region),
+  );
 }
 
 export type RecentGame = {

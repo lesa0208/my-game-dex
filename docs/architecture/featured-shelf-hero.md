@@ -108,6 +108,20 @@ The status is the same for every region: missing, with no permission.
 
 The slugs were checked against the demo catalog's 703 real games on 2026-11-28, with a read-only query.
 
+## Release labels on the shelves (pilot, 2026-11-29)
+
+A copy's cartridge can carry its release's own label, printed in the shell's label recess as a separate layer over the shell. The pilot covers the SNES cartridge only.
+
+- **What is drawn:** a `label` entry in the image registry, which is a flat, front-on scan of one release's label, cropped to its printed edges. It is added with `npm run media:add -- --kind=label --release=<uuid> --region=<code> …` and needs a release and a region.
+- **Which copy gets it:** `labelImageFor` in `src/features/media/game-images.ts`. The copy must name exactly that release: the same game, platform and region. An unidentified or private copy never gets one, and neither does another release, edition or variant of the same game. A PAL label never goes on a North American shell.
+- **How it fits:** the scan must match the recess's proportions within 6% (`labelFitsRecess`). For the North American shell that is 2.14:1, for example 643 × 300. A scan that doesn't fit is refused, never stretched.
+  - It fills the recess with `object-fit: cover`, clipped to the recess's corners.
+  - It gets a faint sheen and a shadowed edge (`ApprovedLabel` in `game-media.tsx`). The shell's geometry, plastic and highlight are unchanged.
+- **Without one:** the copy is drawn exactly as before. That is the generated label, or the blank one for a private game's copy.
+- **Where it shows:** a scan is never shown as a photograph on Game Details, Physical Releases or the featured display; those lookups skip `label` entries. The featured display is unchanged.
+- **Today:** the registry has no label, so production shows none. The shelf checks prove the layer on the scratch stack only, with a TEST LABEL fixture. The fixture is drawn by `scripts/app-shelf-checks.mjs` and read by `registry.ts` only with `MGD_STACK=scratch` and `MGD_LABEL_FIXTURES`. It is never served from `/public`.
+- **Before the first real label:** one approved label scan with a rights basis is needed. D15 needs its legal answer, because a scan reproduces the publisher's label art.
+
 ## The HuCard on the shelves
 
 A PC Engine copy is drawn as the HuCard only when its release's media format is recorded as `hucard`. An unidentified copy, with no format, keeps the neutral placeholder. CD releases belong to the separate PC Engine CD-ROM² platform (`cd-rom`) and are never drawn as HuCards.

@@ -16,7 +16,12 @@
 export const LICENSES = ["licensed", "user_contributed", "public_domain"] as const;
 export type License = (typeof LICENSES)[number];
 
-export const KINDS = ["cartridge", "case", "box", "disc", "card"] as const;
+/**
+ * What the image shows. "label" (the M19 label pilot) is a flat, front-on scan of one release's
+ * cartridge label, laid over the shell's label recess rather than shown as a photograph. It
+ * always names its release and region.
+ */
+export const KINDS = ["cartridge", "case", "box", "disc", "card", "label"] as const;
 export type ImageKind = (typeof KINDS)[number];
 
 export type GameImage = {
@@ -61,6 +66,8 @@ export function imageProblems(entry: GameImage): string[] {
   if (entry.region !== null && !/^[a-z]+(-[a-z]+)*$/.test(entry.region ?? "")) problems.push("region");
   if (entry.release !== null && !UUID.test(entry.release ?? "")) problems.push("release");
   if (!KINDS.includes(entry.kind)) problems.push("kind");
+  // A label is one release's, in one region: never an example for every release of a game.
+  if (entry.kind === "label" && (entry.release === null || entry.region === null)) problems.push("label release");
   if (!FILE.test(entry.file ?? "")) problems.push("file");
   if (!(entry.width > 0 && entry.height > 0)) problems.push("size");
   if (!text(entry.alt)) problems.push("alt");
@@ -83,7 +90,8 @@ export type ImageQuery = { game: string; platform: string | null; region: string
  * known.
  */
 export function imageFor(images: readonly GameImage[], query: ImageQuery): GameImage | null {
-  const mine = images.filter((i) => i.game === query.game && imageProblems(i).length === 0);
+  // A label scan is never shown as a photo: it's drawn on its release's cartridge (labelImageFor).
+  const mine = images.filter((i) => i.game === query.game && i.kind !== "label" && imageProblems(i).length === 0);
   if (!mine.length) return null;
   if (query.release) {
     const exact = mine.find((i) => i.release === query.release);
@@ -107,7 +115,7 @@ export function imageFor(images: readonly GameImage[], query: ImageQuery): GameI
  * never an example of the platform or region: a release card only shows the release itself.
  */
 export function releaseImageFor(images: readonly GameImage[], query: { game: string; platform: string; release: string }): GameImage | null {
-  return images.find((i) => i.game === query.game && i.platform === query.platform && i.release === query.release && imageProblems(i).length === 0) ?? null;
+  return images.find((i) => i.game === query.game && i.platform === query.platform && i.release === query.release && i.kind !== "label" && imageProblems(i).length === 0) ?? null;
 }
 
 /**
@@ -120,6 +128,39 @@ export function featuredImageFor(images: readonly GameImage[], query: { game: st
   return (
     images.find((i) => i.game === query.game && i.platform === query.platform && i.region === query.region && i.kind === query.kind && imageProblems(i).length === 0) ?? null
   );
+}
+
+/**
+ * The approved label of exactly this release, for its copy's cartridge, or null. Stricter than
+ * any other lookup: a label is never an example for the platform or region, and never another
+ * release's, edition's or variant's, even of the same game, since their printed labels differ.
+ * It must also be of the copy's own region: a PAL label never goes on a North American shell.
+ */
+export function labelImageFor(images: readonly GameImage[], query: { game: string; platform: string; region: string; release: string }): GameImage | null {
+  return (
+    images.find(
+      (i) =>
+        i.kind === "label" &&
+        i.release !== null &&
+        i.release === query.release &&
+        i.game === query.game &&
+        i.platform === query.platform &&
+        i.region === query.region &&
+        imageProblems(i).length === 0,
+    ) ?? null
+  );
+}
+
+/** How far a label's proportions may differ from its recess's before it's refused rather than cropped. */
+export const LABEL_FIT_TOLERANCE = 0.06;
+
+/**
+ * Whether a label scan fits a shell's recess (width over height) closely enough to fill it
+ * with almost no cropping. A label that doesn't fit is never stretched: it isn't drawn at all.
+ */
+export function labelFitsRecess(image: Pick<GameImage, "width" | "height">, recessAspect: number): boolean {
+  if (!(image.width > 0 && image.height > 0 && recessAspect > 0)) return false;
+  return Math.abs(image.width / image.height / recessAspect - 1) <= LABEL_FIT_TOLERANCE;
 }
 
 /** What the caption says it shows: the release itself, or an example. */
