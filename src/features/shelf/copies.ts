@@ -48,6 +48,7 @@ const FRAMES: Record<string, MediaKind> = {
   "game-boy": "gb-cart",
   "game-boy-advance": "gba-cart",
   "mega-drive": "md-cart",
+  "pc-engine": "hucard",
   playstation: "ps1-case",
   "sega-saturn": "saturn-case",
 };
@@ -96,6 +97,11 @@ export function physicalMedia(platform: string, format: string | null, region: s
     case "mega-drive":
       // The art is the Genesis and PAL shell; Japanese cartridges have a different one.
       return generic && (region === NORTH_AMERICA || region === PAL) ? { kind: "md-cart", region: "NTSC-U" } : null;
+    case "pc-engine":
+      // Only a copy recorded as a HuCard (TurboChip in North America: the same card) is drawn as
+      // one; without a recorded format it stays the placeholder. CD releases are the separate
+      // PC Engine CD-ROM² platform.
+      return format === "hucard" ? { kind: "hucard", region: "NTSC-J" } : null;
     case "playstation":
       return format === null || format === "cd-rom" ? { kind: "ps1-case", region: "NTSC-U" } : null;
     case "sega-saturn":

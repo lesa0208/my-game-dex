@@ -15,6 +15,8 @@ import { join } from "node:path";
 
 import sharp from "sharp";
 
+import { drawHucard } from "./lib/hucard-shell.mjs";
+
 const source = process.argv[2];
 if (!source) {
   console.error("Usage: node scripts/derive-collection-art.mjs <path to design-references>");
@@ -388,5 +390,7 @@ for (const spec of CASES) {
   const [name, entry] = await deriveCase(spec);
   manifest[name] = entry;
 }
+// The HuCard is drawn, not derived from a reference (scripts/lib/hucard-shell.mjs).
+manifest.hucard = await drawHucard(join(OUT, "media", "hucard.webp"), PAD);
 writeFileSync(join(OUT, "manifest.json"), `${JSON.stringify({ media: manifest }, null, 2)}\n`);
 console.log("manifest.json written");

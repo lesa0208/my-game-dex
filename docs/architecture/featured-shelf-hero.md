@@ -1,6 +1,6 @@
 # Featured shelf hero
 
-**Status:** the SNES display was approved on 2026-11-28. It was extended to every system's shelf on 2026-11-29, with no visible titles, and is awaiting the product owner's visual review. Not pushed.
+**Status:** the SNES display was approved on 2026-11-28. It was extended to every system's shelf on 2026-11-29, with no visible titles, and the PC Engine got its HuCard model the same day. Both await the product owner's visual review. Not pushed.
 
 Every system's shelf page (`/collection/systems/[platform]`) opens with a decorative display of seven of the platform's physical items (cartridges or cases) on a lit wooden shelf:
 - the centre item is largest and in front;
@@ -60,6 +60,7 @@ The collector's own numbers sit beneath it. The display replaced the console ill
 | Mega Drive / Genesis | Genesis and PAL cartridge | A Japanese-majority collection gets the neutral placeholder: the Japanese cartridge differs. |
 | PlayStation | Jewel case | One case in every region |
 | Sega Saturn | Japanese and PAL jewel case (the default) | A North American-majority collection gets the neutral placeholder: its case was taller. |
+| PC Engine | HuCard (added 2026-11-29), its own medium: the display names the format, since copies need it recorded | One card in every region (the North American TurboChip is the same card) |
 | Every other platform | Neutral placeholder | — |
 
 The following platforms need an accurate physical-media model, made from accurate references, before their display can show their real media:
@@ -70,7 +71,6 @@ The following platforms need an accurate physical-media model, made from accurat
 - the Famicom;
 - the Japanese Mega Drive cartridge;
 - the North American Saturn case;
-- PC Engine HuCards;
 - every other platform without a frame in `src/features/shelf/copies.ts`.
 
 ## Assets in use
@@ -80,6 +80,7 @@ All are existing shelf assets. None were created for the display.
 | Asset | What it is | Source | Permission |
 | --- | --- | --- | --- |
 | `src/assets/collection/media/*.webp` (snes-ntsc-u, snes-pal, nes, n64, game-boy, gba, mega-drive, playstation, saturn) | Neutral shells and cases, with their label recesses left blank | Derived by `scripts/derive-collection-art.mjs` from the owner's reference set (`design-references/`, kept outside Git) | The owner's own reference art, approved for the shelves in M16. These are illustrations, not photographs. |
+| `src/assets/collection/media/hucard.webp` | The neutral PC Engine HuCard: light grey card, dark contact window with gold fingers, blank label area, bottom grip | Drawn as exact geometry by `scripts/lib/hucard-shell.mjs` (`node scripts/draw-hucard-shell.mjs`), proportions measured from the owner's photograph of a real HuCard (kept outside Git; none of its artwork is used) | No third-party content |
 | The neutral placeholder | A plain rounded slab, drawn in CSS by `GameMedia` | Written for the app | No third-party content |
 | Wood, light and glow | CSS only (`wood-top`, `wood-front`, gradients) | Written for the app | No third-party content |
 
@@ -106,3 +107,9 @@ The status is the same for every region: missing, with no permission.
 | 7 | `star-fox` | Star Fox | Starwing | Star Fox | Nintendo |
 
 The slugs were checked against the demo catalog's 703 real games on 2026-11-28, with a read-only query.
+
+## The HuCard on the shelves
+
+A PC Engine copy is drawn as the HuCard only when its release's media format is recorded as `hucard`. An unidentified copy, with no format, keeps the neutral placeholder. CD releases belong to the separate PC Engine CD-ROM² platform (`cd-rom`) and are never drawn as HuCards.
+
+The HuCard's label area is always left blank: no generated placeholder label is drawn on it (`generatedLabel: false` in `media-shells.ts`), until the release's approved artwork exists. Other platforms' copies keep the generated placeholder labels from M16. Game Details and Home's recently added shelf use the same shells, so a HuCard release shows the HuCard there too. The SuperGrafx also uses HuCards but keeps the placeholder until its own display is reviewed.

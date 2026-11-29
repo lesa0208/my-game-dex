@@ -138,8 +138,16 @@ function MediaLabel({ title, systemLabel, seed, isCase, radius, style }: { title
 }
 
 /** The label recess left blank, as on a release card without approved artwork (release-card.tsx). */
-function BlankLabel({ radius, style }: { radius: string; style: React.CSSProperties }) {
-  return <div className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]" style={{ ...style, borderRadius: radius }} />;
+function BlankLabel({ radius, style, tone = "dark" }: { radius: string; style: React.CSSProperties; tone?: "dark" | "light" }) {
+  return (
+    <div
+      className={cn(
+        "absolute",
+        tone === "light" ? "bg-[linear-gradient(160deg,#dedbd4,#cfcbc3)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)]" : "bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]",
+      )}
+      style={{ ...style, borderRadius: radius }}
+    />
+  );
 }
 
 /** The placeholder's shape when its system has no shelf frame: a little wider than tall. */
@@ -204,7 +212,7 @@ export function GameMedia({
       // Which shell was drawn ("snes-cart:PAL", or "placeholder"), for the app checks.
       data-media={media ? `${media.kind}:${media.region}` : "placeholder"}
       // M19: "blank" when the label recess is left blank (a private game's copy), else "generated".
-      data-label={blank ? "blank" : "generated"}
+      data-label={blank || (media !== null && !shellFor(media.kind, media.region).generatedLabel) ? "blank" : "generated"}
       className={cn("relative w-full select-none", frame && "flex items-end", className)}
       style={frame ? { aspectRatio: frameAspect(frame) } : undefined}
     >
@@ -245,8 +253,8 @@ function ShellObject({
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(118deg,rgb(255_255_255/0.13)_0%,rgb(255_255_255/0.035)_30%,transparent_48%,transparent_78%,rgb(0_0_0/0.12)_100%)]"
         style={{ maskImage: `url(${shell.image.src})`, maskSize: "100% 100%", WebkitMaskImage: `url(${shell.image.src})`, WebkitMaskSize: "100% 100%" }}
       />
-      {blank ? (
-        <BlankLabel radius={shell.radius} style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` }} />
+      {blank || !shell.generatedLabel ? (
+        <BlankLabel radius={shell.radius} tone={shell.blankTone} style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` }} />
       ) : (
         <MediaLabel
           title={title}

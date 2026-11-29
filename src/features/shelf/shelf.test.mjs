@@ -319,11 +319,13 @@ test("the hero is the first release whose shell is decided, or none", () => {
   const undecided = gameOverview({ platforms: [platformCount("snes", 1)], regions: [], releases: [pickerRelease("s1", "snes", "unknown", "rom-cartridge")] });
   assert.equal(undecided.hero, null);
   const later = gameOverview({
-    platforms: [platformCount("pc-engine", 1), platformCount("snes", 1)],
+    platforms: [platformCount("nintendo-ds", 1), platformCount("snes", 1)],
     regions: [],
-    releases: [pickerRelease("h1", "pc-engine", "ntsc-j", "hucard"), pickerRelease("s1", "snes", "pal", "rom-cartridge")],
+    releases: [pickerRelease("d1", "nintendo-ds", "ntsc-j", "nintendo-ds-game-card"), pickerRelease("s1", "snes", "pal", "rom-cartridge")],
   });
   assert.equal(later.hero.release.id, "s1");
+  // A HuCard release is decided: the PC Engine's HuCard shell.
+  assert.deepEqual(releaseMedia(pickerRelease("h1", "pc-engine", "ntsc-j", "hucard")), { kind: "hucard", region: "NTSC-J" });
   assert.deepEqual(releaseMedia(pickerRelease("x", "playstation", "unknown", "cd-rom")), { kind: "ps1-case", region: "NTSC-U" });
 });
 
@@ -400,8 +402,17 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // The Saturn's only case is the Japanese and PAL one: its default, and a North American collection's placeholder.
   assert.ok(lineup("sega-saturn").shell === "NTSC-J" && drawn("sega-saturn", {}).kind === "saturn-case");
   assert.equal(drawn("sega-saturn", { "ntsc-uc": 2 }), null);
+  // The PC Engine's display is its own medium, the HuCard, in every region (TurboChips are the same card).
+  for (const counts of [{}, { "ntsc-uc": 3 }, { "ntsc-j": 1 }]) assert.deepEqual(drawn("pc-engine", counts), { kind: "hucard", region: "NTSC-J" });
+  assert.equal(lineup("pc-engine").imageKind, "cartridge");
+  // Its copies are HuCards only when recorded as one: no format, or CD, is never guessed a HuCard.
+  assert.equal(physicalMedia("pc-engine", null, "ntsc-j"), null);
+  assert.equal(physicalMedia("pc-engine", "cd-rom", "ntsc-j"), null);
+  assert.equal(physicalMedia("pc-engine-cd", "cd-rom", "ntsc-j"), null);
+  assert.equal(physicalMedia("supergrafx", "hucard", "ntsc-j"), null);
+  assert.equal(shelfFrame("pc-engine"), "hucard");
   // Platforms without a shell: the neutral placeholder, and no game named in any slot.
-  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-2", "pc-engine", "__proto__"]) {
+  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-2", "pc-engine-cd", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);

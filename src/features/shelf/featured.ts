@@ -57,6 +57,12 @@ export const FEATURED_COUNT = 7;
 const DEFAULT_SHELL: Readonly<Record<string, Region>> = { "sega-saturn": "NTSC-J" };
 
 /**
+ * The format the display shows where a platform's shelves need one recorded to decide the
+ * shell: the PC Engine's own medium is the HuCard (its CD releases are a separate platform).
+ */
+const DISPLAY_FORMAT: Readonly<Record<string, string>> = { "pc-engine": "hucard" };
+
+/**
  * The games the SNES display will show once their artwork is approved, as each region's
  * releases. Chrono Trigger had no PAL release, so the PAL display has Secret of Mana in its
  * place rather than a cartridge that never existed. Other platforms' slots name no game yet:
@@ -95,8 +101,8 @@ export function dominantShellRegion(counts: Readonly<Record<string, number>>): R
 export function featuredLineup(platform: string, regionCounts: Readonly<Record<string, number>>, mediaFor: MediaFor): FeaturedLineup {
   const shell = dominantShellRegion(regionCounts) ?? (Object.hasOwn(DEFAULT_SHELL, platform) ? DEFAULT_SHELL[platform]! : "NTSC-U");
   const region = SHELL_REGION_CODE[shell];
-  // The shell the shelves give a copy of this platform and region with no particular format.
-  const media = mediaFor(platform, null, region);
+  // The shell the shelves give a copy of this platform and region (in the platform's own format, where it must be named).
+  const media = mediaFor(platform, Object.hasOwn(DISPLAY_FORMAT, platform) ? DISPLAY_FORMAT[platform]! : null, region);
   const games = (Object.hasOwn(GAMES, platform) ? GAMES[platform]![shell] : undefined) ?? [];
   return {
     platform,

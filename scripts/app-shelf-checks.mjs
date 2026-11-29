@@ -243,6 +243,8 @@ async function small() {
   ids.famicom = await claim(user, "Starfall Odyssey", "nes", "ntsc-j");
   ids.nes = await claim(user, "Starfall Odyssey", "nes", "pal");
   ids.pce = await add(user, release("Twin Harbor", "pc-engine", "ntsc-j", "hucard"));
+  // A PC Engine copy whose format isn't recorded: never guessed a HuCard.
+  ids.pceClaim = await claim(user, "Twin Harbor", "pc-engine", "ntsc-j");
 
   const systems = await user.browser.get("/collection/systems");
   const text = plain(systems.html);
@@ -292,7 +294,7 @@ async function small() {
     ["nes", "NTSC-U", "nes-cart:NTSC-U", 2],
     ["mega-drive", "PAL", "md-cart:NTSC-U", 1],
     ["game-boy", "NTSC-J", "gb-cart:NTSC-U", 1],
-    ["pc-engine", "NTSC-J", "placeholder", 1],
+    ["pc-engine", "NTSC-J", "hucard:NTSC-J", 2],
   ];
   for (const [platform, shell, media, copies] of displays) {
     const page = await user.browser.get(`/collection/systems/${platform}`);
@@ -309,7 +311,13 @@ async function small() {
   const nes = await user.browser.get("/collection/systems/nes");
   check("a Famicom-region NES copy is a placeholder; a PAL one, the NES Game Pak", mediaOf(nes.html).includes("placeholder") && mediaOf(nes.html).includes("nes-cart:NTSC-U"));
   const pce = await user.browser.get("/collection/systems/pc-engine");
-  check("a system without art shows its copies as placeholders", pce.response.status === 200 && shelfIds(pce.html).length === 1 && mediaOf(pce.html).every((m) => m === "placeholder"));
+  check("a HuCard copy is drawn as the HuCard; one without a recorded format, the placeholder", pce.response.status === 200 && shelfIds(pce.html).length === 2 && mediaOf(pce.html).sort().join() === "hucard:NTSC-J,placeholder", mediaOf(pce.html).join());
+  // The HuCard copy's own media: the first data-media after its link on the shelf.
+  const pceShelf = pce.html.replace(heroOf(pce.html), "");
+  const hucardAt = pceShelf.indexOf(`href="/collection/${ids.pce}"`);
+  const hucardMedia = /<div[^>]*data-media="([^"]+)"[^>]*data-label="([^"]+)"/.exec(pceShelf.slice(hucardAt))?.slice(1) ?? [];
+  check("with its label area left blank: no generated label on a HuCard", hucardAt >= 0 && hucardMedia.join() === "hucard:NTSC-J,blank", hucardMedia.join());
+  check("other platforms' copies keep their labels as before", ps.html.replace(heroOf(ps.html), "").includes('data-label="generated"'));
   const gamecube = await user.browser.get("/collection/systems/gamecube");
   check("a platform with no copies yet is an empty shelf", gamecube.response.status === 200 && plain(gamecube.html).includes("This shelf is waiting for its first game"));
 

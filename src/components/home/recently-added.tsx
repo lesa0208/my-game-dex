@@ -21,6 +21,7 @@ const HEIGHT: Record<MediaKind, number> = {
   "nes-cart": 0.94,
   "ps1-case": 0.91,
   "snes-cart": 0.75,
+  hucard: 0.75,
   "n64-cart": 0.71,
   "md-cart": 0.68,
   "gb-cart": 0.66,

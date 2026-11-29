@@ -89,6 +89,16 @@
         "width": 69.12,
         "height": 90.1
       }
+    },
+    "hucard": {
+      "width": 394,
+      "height": 600,
+      "label": {
+        "left": 7.53,
+        "top": 41.24,
+        "width": 84.25,
+        "height": 47.08
+      }
     }
   }
 }
