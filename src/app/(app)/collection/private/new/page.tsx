@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { CURRENCIES } from "@/features/collection/currencies";
 import { latestAcquisitionDate } from "@/features/collection/details";
+import { catalogGamesForWikidata } from "@/features/collection/private-games";
 import { getMyDefaultCurrency } from "@/features/collection/queries";
 import { DISCOVERY_MIN_TITLE, WIKIDATA_ID } from "@/features/enrichment/match";
 import { uuidv7 } from "@/features/collection/uuid";
@@ -69,6 +70,8 @@ async function AddPrivateGame({ searchParams }: { searchParams: PageProps<"/coll
   const chosen = options.platforms.find((p) => p.slug === platformSlug) ?? null;
   const platform = chosen?.id ?? "";
   const canLookUp = lookUp && chosen !== null && title.trim().length >= DISCOVERY_MIN_TITLE;
+  // M19 Phase 3: the chosen item is already a catalog game on this platform: offer it first.
+  const inCatalog = wikidataId && chosen ? ((await catalogGamesForWikidata([wikidataId], chosen.id)).find((m) => m.onPlatform) ?? null) : null;
   return (
     <>
       {wikidataId ? null : lookUp ? (
@@ -79,8 +82,21 @@ async function AddPrivateGame({ searchParams }: { searchParams: PageProps<"/coll
       {canLookUp ? (
         // Keyed by what was asked, so a new search shows "Searching…" again.
         <Suspense key={`${title}|${chosen.slug}`} fallback={<OtherSourcesSearching />}>
-          <OtherSourcesResults title={title} platform={chosen.slug} platformName={chosen.name} />
+          <OtherSourcesResults title={title} platform={chosen.slug} platformId={chosen.id} platformName={chosen.name} />
         </Suspense>
+      ) : null}
+      {inCatalog && chosen ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm" data-in-catalog={inCatalog.slug}>
+          <span>
+            <span className="font-medium">“{inCatalog.title}” is already in the catalog.</span> Add your copy there instead of a private game.
+          </span>
+          <Link
+            href={`/games/${inCatalog.slug}?${new URLSearchParams({ platform: chosen.slug })}`}
+            className="inline-flex min-h-10 items-center text-primary-text underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            Open it in the catalog
+          </Link>
+        </p>
       ) : null}
       <section aria-labelledby="add-yourself-heading" className="flex flex-col gap-3">
         <h2 id="add-yourself-heading" className="text-base font-semibold">

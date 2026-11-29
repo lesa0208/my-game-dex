@@ -8,7 +8,7 @@ import { Suspense } from "react";
 
 import { EditCopyForm } from "@/components/collection/edit-copy-form";
 import { IdentityForm } from "@/components/collection/identity-form";
-import { AddAnotherPrivateCopyForm, PrivateCopyClaimForm, PrivateGameForm, RemovePrivateGameForm } from "@/components/collection/private-game-forms";
+import { AddAnotherPrivateCopyForm, type CatalogCandidate, LinkToCatalogForm, PrivateCopyClaimForm, PrivateGameForm, RemovePrivateGameForm } from "@/components/collection/private-game-forms";
 import { MoveCopySection } from "@/components/collection/move-copy-section";
 import { RemoveCopyForm } from "@/components/collection/remove-copy-form";
 import { RemovePieceRecordForm } from "@/components/collection/remove-piece-record-form";
@@ -42,13 +42,33 @@ import { getMySubmissionForRelease, getPublishedGame, getSubmissionOptions } fro
 import { exclusionReasonLabel, withListedPieces } from "@/features/exclusion/form";
 import { getMyPreservedRelease } from "@/features/exclusion/queries";
 import type { CopyDetail } from "@/features/collection/types";
-import { getMyPrivateGameCopies, getMyPrivateGameWikidata } from "@/features/collection/private-games";
+import { catalogGamesForWikidata, getMyPrivateGameCopies, getMyPrivateGameWikidata } from "@/features/collection/private-games";
+import { searchCatalog } from "@/features/catalog/queries";
 import { UUID, uuidv7 } from "@/features/collection/uuid";
 import { componentLabel, regionLabel } from "@/features/catalog/format";
 
 export const metadata: Metadata = {
   title: "Copy details",
 };
+
+/**
+ * M19 Phase 3: the catalog games a private game may be, for its owner to choose from and confirm.
+ * First the published game that carries its Wikidata item, if it's published on the platform; then
+ * up to four games the catalog search finds by its title on that platform (never chosen for them).
+ */
+async function catalogCandidates(title: string, platformSlug: string, platformId: string | null, wikidataId: string | null): Promise<CatalogCandidate[]> {
+  const [matches, search] = await Promise.all([
+    wikidataId && platformId ? catalogGamesForWikidata([wikidataId], platformId) : Promise.resolve([]),
+    searchCatalog(title, platformSlug, null).catch(() => null),
+  ]);
+  const out: CatalogCandidate[] = matches.filter((m) => m.onPlatform).map((m) => ({ gameId: m.gameId, slug: m.slug, title: m.title, via: "wikidata" as const }));
+  const byTitle = search?.ok ? search.data.items.filter((i) => i.kind === "game" && i.platforms.some((p) => p.slug === platformSlug)) : [];
+  for (const item of byTitle) {
+    if (out.length >= 5) break;
+    if (!out.some((c) => c.gameId === item.game.id)) out.push({ gameId: item.game.id, slug: item.game.slug, title: item.game.title, via: "title" });
+  }
+  return out;
+}
 
 function Section({ id, title, icon, children }: { id: string; title: string; icon?: ReactNode; children: ReactNode }) {
   return (
@@ -96,6 +116,8 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
     private_added: "Added to your collection as a private game. Only you can see it.",
     private_copy_added: "Another copy of this private game was added. Fill in what you know about it.",
     private_game: "Saved. Every copy of this game shows the change.",
+    // M19 Phase 3
+    private_linked: "Linked to the catalog game. Your copies kept everything you recorded. Choose the exact release when you know it.",
   };
   const identityNotice = typeof search.notice === "string" && Object.hasOwn(NOTICES, search.notice) ? NOTICES[search.notice] : null;
   const viewer = await requireViewerWithHandle(UUID.test(itemId) ? copyHref(itemId, back) : "/collection");
@@ -141,6 +163,10 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
     privateGame ? getMyPrivateGameWikidata(privateGame.id) : null,
   ]);
   const gameInCatalog = !awaiting || publishedGame?.id === game?.id;
+  // M19 Phase 3: the catalog games this private game may be.
+  const privatePlatformId = privateClaim ? (options?.platforms.find((p) => p.slug === privateClaim.platform.slug)?.id ?? null) : null;
+  const candidates = privateGame && privateClaim && viewer.isActive ? await catalogCandidates(privateGame.title, privateClaim.platform.slug, privatePlatformId, privateWikidata) : [];
+  const wikidataMatch = candidates.some((c) => c.via === "wikidata");
   const medium = mediumLabel(category);
   // The number and the total both come from get_my_release_copies, one read, so they
   // agree. A copy older than the newest 100 isn't in it and gets no number.
@@ -440,6 +466,27 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
                 values={{ region: privateClaim.region?.code ?? null, editionKind: privateClaim.edition_kind, editionName: privateClaim.edition_name }}
                 back={backFields}
               />
+            </div>
+          </details>
+          <details id="link-catalog" open={wikidataMatch} className={wikidataMatch ? "rounded-lg border border-primary/40 bg-card" : "rounded-lg border bg-card"} data-catalog-match={wikidataMatch ? "wikidata" : candidates.length ? "title" : "none"}>
+            <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
+              {wikidataMatch ? "Match found in the catalog" : "Link it to a catalog game"}
+            </summary>
+            <div className="border-t p-4">
+              {candidates.length ? (
+                <LinkToCatalogForm
+                  itemId={copy.id}
+                  privateGameId={privateGame.id}
+                  title={privateGame.title}
+                  platformName={privateClaim.platform.name}
+                  wikidataId={privateWikidata}
+                  copies={privateGame.copies}
+                  candidates={candidates}
+                  back={backFields}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">No catalog game matches it yet. Your private game stays as it is, and you can link it when the catalog has it.</p>
+              )}
             </div>
           </details>
           <AddAnotherPrivateCopyForm itemId={uuidv7()} fromItem={copy.id} privateGameId={privateGame.id} back={backFields} />

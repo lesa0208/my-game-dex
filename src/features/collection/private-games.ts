@@ -105,6 +105,53 @@ export async function getMyPrivateGameWikidata(privateGameId: string): Promise<s
   return id && WIKIDATA_ITEM.test(id) ? id : null;
 }
 
+/** M19 Phase 3: a published catalog game that carries a Wikidata item. */
+export type CatalogWikidataMatch = { wikidataId: string; gameId: string; slug: string; title: string; onPlatform: boolean };
+
+/**
+ * M19 Phase 3: the published catalog games that carry these Wikidata items (the catalog's own
+ * external references, read through catalog_games_for_wikidata), and whether each is published
+ * on the platform. Never a title guess. Empty when none, or when it can't be read.
+ */
+export async function catalogGamesForWikidata(ids: string[], platformId: string | null): Promise<CatalogWikidataMatch[]> {
+  const wanted = [...new Set(ids.filter((id) => WIKIDATA_ITEM.test(id)))].slice(0, 10);
+  if (!wanted.length || (platformId !== null && !UUID.test(platformId))) return [];
+  const supabase = await client();
+  if (!supabase || supabase === "signed_out") return [];
+  const { data, error } = await supabase.rpc("catalog_games_for_wikidata", { p_ids: wanted, p_platform: platformId });
+  if (error || !Array.isArray(data)) return [];
+  return (data as { wikidata_id: string; game_id: string; slug: string; title: string; on_platform: boolean }[])
+    .filter((r) => WIKIDATA_ITEM.test(r.wikidata_id) && UUID.test(r.game_id) && typeof r.slug === "string" && typeof r.title === "string")
+    .map((r) => ({ wikidataId: r.wikidata_id, gameId: r.game_id, slug: r.slug, title: r.title, onPlatform: r.on_platform === true }));
+}
+
+/**
+ * M19 Phase 3: links one of the owner's private games to a published catalog game, after they
+ * confirmed it and exactly how many copies move (`confirmCopies`). Each copy becomes an
+ * unidentified copy of the catalog game, keeping everything recorded on it; the private game
+ * is removed. All or nothing, in one database transaction.
+ */
+export async function linkPrivateGameToCatalog(privateGameId: string, gameId: string, confirmCopies: number): Promise<PrivateGameOutcome<{ itemIds: string[] }>> {
+  if (!UUID.test(privateGameId) || !UUID.test(gameId) || !(Number.isInteger(confirmCopies) && confirmCopies >= 1 && confirmCopies <= 100_000)) return failed(null);
+  const supabase = await client();
+  if (!supabase) return failed(null);
+  if (supabase === "signed_out") return signedOut;
+  const { data, error } = await supabase.rpc("link_private_game_to_catalog", { p_private_game: privateGameId, p_game: gameId, p_confirm_copies: confirmCopies });
+  if (error) return failed(error.message);
+  const ids = (data as { item_ids?: unknown } | null)?.item_ids;
+  return { ok: true, data: { itemIds: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [] } };
+}
+
+/** M19 Phase 3: the catalog game one of the owner's copies names, or null (a release copy, a private copy, or not theirs). */
+export async function getMyCopyClaimedGame(itemId: string): Promise<string | null> {
+  if (!UUID.test(itemId)) return null;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("collection_items").select("claimed_game_id, private_game_id").eq("id", itemId).maybeSingle();
+  const row = error ? null : (data as { claimed_game_id: string | null; private_game_id: string | null } | null);
+  return row && row.private_game_id === null ? row.claimed_game_id : null;
+}
+
 /** Adds another copy of one of the owner's private games. A retry returns the same copy. */
 export async function addPrivateGameCopy(input: {
   itemId: string;

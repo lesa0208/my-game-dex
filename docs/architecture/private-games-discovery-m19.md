@@ -211,6 +211,32 @@ Migration `20261229100000_m19_private_game_wikidata.sql` (scratch only; rollback
   - rechecks;
   - IGDB.
 
+## Phase 3 as built (2026-11-29, awaiting review)
+
+Migration `20261230100000_m19_private_game_catalog_link.sql` (scratch only; rollback in `supabase/rollbacks/`). It adds two functions and no table or policy change.
+
+**Why a migration:** the catalog's Wikidata ids are staff-only, and no client function may give a private game's copies a catalog game.
+
+- **Match:** `catalog_games_for_wikidata` returns the published games that carry the given Wikidata items, read from the catalog's own `external_references`. For each it says whether the game is published on the platform. It never names an unpublished game and needs a signed-in caller.
+- **On the private game's copy page:** a "Link it to a catalog game" panel.
+  - **Wikidata match:** a game published on the platform that carries the private game's Wikidata item. The panel opens as "Match found in the catalog" with that game chosen for the collector to confirm.
+  - **Title results:** up to four games the existing catalog search finds by the title on that platform, marked "Found by its title only". None of them is ever chosen for the collector.
+  - **No candidate:** "No catalog game matches it yet". The private game stays as it is.
+- **Before confirming,** the panel shows the private game's title and platform, the catalog game, the Wikidata id, and what happens:
+  - the copies move as copies whose exact release isn't identified;
+  - their details and history stay;
+  - they stay private;
+  - the private game's own entry is removed.
+
+  The collector ticks a confirmation, which sends the number of copies they were shown.
+- **Link:** `link_private_game_to_catalog`, owner-only, runs in one transaction.
+  - It checks that the game is published and that the confirmed count is exactly the number of copies.
+  - It turns each copy into an unidentified copy of the catalog game. Only `claimed_game_id` and `private_game_id` change; the copy's id and every other column and private detail stay.
+  - Each copy's history records the owner as the source. The emptied private game is then removed.
+  - No release, edition or variant is chosen. A repeat finds no private game and changes nothing, and the app opens the linked copy as for the first request.
+- **Discovery:** a Wikidata result that a catalog game on that platform already carries says "Already in the catalog as …". Its button is "Open it in the catalog" instead of "Use this game". A pre-filled form for such an item says the same. The manual form stays in both cases.
+- **Not in Phase 3:** the candidate queue (Phase 5), rechecks (Phase 4), publication, new platform mappings, and choosing a release for the linked copies.
+
 ## Decisions for the product owner (as proposed)
 
 1. **Public import mode:** A (one-click human approval, no rule change) or B (automatic publication of clean identities). B changes D-4, D2 and the M14a physical-existence evidence for identities only. **Recommendation:** build A first; decide B after measuring A's queue.

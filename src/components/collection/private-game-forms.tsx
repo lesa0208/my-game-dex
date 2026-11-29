@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { CircleAlert, Link2, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useActionState, useId, useState } from "react";
 
 import { Field, selectClassName } from "@/components/collection/copy-fields";
@@ -11,6 +11,7 @@ import {
   addAnotherPrivateCopy,
   changePrivateCopyClaim,
   changePrivateGame,
+  linkPrivateGameFromForm,
   type PrivateGameFormState,
   removePrivateGameFromForm,
 } from "@/features/collection/private-game-actions";
@@ -243,5 +244,113 @@ export function RemovePrivateGameForm({ privateGameId, title, copies, back }: { 
         <Problem state={state} />
       </form>
     </details>
+  );
+}
+
+/** M19 Phase 3: a catalog game the private game may be. */
+export type CatalogCandidate = {
+  gameId: string;
+  slug: string;
+  title: string;
+  /** "wikidata": the catalog game carries the private game's Wikidata item. "title": found by its title only. */
+  via: "wikidata" | "title";
+};
+
+/**
+ * M19 Phase 3: link the private game to a published catalog game. Shows what it is, what it
+ * would become and what happens to its copies, and links only once the owner chooses a game
+ * and ticks the confirmation (sending the number of copies they were shown: the database moves
+ * them only if that's still exactly how many there are). A match by Wikidata item is chosen
+ * for them to confirm; a match by title alone never is.
+ */
+export function LinkToCatalogForm({
+  itemId,
+  privateGameId,
+  title,
+  platformName,
+  wikidataId,
+  copies,
+  candidates,
+  back,
+}: {
+  itemId: string;
+  privateGameId: string;
+  title: string;
+  platformName: string;
+  wikidataId: string | null;
+  copies: number;
+  candidates: CatalogCandidate[];
+  back: [string, string][];
+}) {
+  const [state, action, pending] = useActionState(linkPrivateGameFromForm, IDLE);
+  const id = useId();
+  const byWikidata = candidates.filter((c) => c.via === "wikidata");
+  const [chosen, setChosen] = useState<string>(byWikidata.length === 1 ? byWikidata[0].gameId : "");
+  const game = candidates.find((c) => c.gameId === chosen) ?? null;
+  const copyWord = copies === 1 ? "copy" : "copies";
+  return (
+    <form action={action} onSubmit={(event) => pending && event.preventDefault()} className="flex flex-col gap-4" data-link-catalog="">
+      <input type="hidden" name="item_id" value={itemId} />
+      <input type="hidden" name="private_game_id" value={privateGameId} />
+      <input type="hidden" name="confirm_copies" value={copies} />
+      <Back back={back} />
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-semibold">Which catalog game is it?</legend>
+        {candidates.map((c) => (
+          <label
+            key={c.gameId}
+            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm has-[:checked]:border-primary/60 has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring"
+            data-catalog-candidate={c.gameId}
+            data-via={c.via}
+          >
+            <input type="radio" name="game_id" required value={c.gameId} checked={chosen === c.gameId} onChange={() => setChosen(c.gameId)} className="mt-1 size-4 accent-primary" />
+            <span className="min-w-0">
+              <span className="block font-medium break-words">{c.title}</span>
+              <span className="block text-muted-foreground">
+                {c.via === "wikidata" ? `Match found: the catalog game for Wikidata ${wikidataId}, on ${platformName}.` : `Found by its title only, on ${platformName}. Choose it only if it's your game.`}{" "}
+                <a href={`/games/${c.slug}`} target="_blank" rel="noopener noreferrer" className="text-primary-text underline underline-offset-4">
+                  See it in the catalog<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <div className="rounded-lg border bg-card px-3 py-2.5 text-sm" data-link-summary="">
+        <p className="font-medium">What happens</p>
+        <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+          <dt className="text-muted-foreground">Your private game</dt>
+          <dd className="break-words">
+            {title} · {platformName}
+            {wikidataId ? ` · Wikidata ${wikidataId}` : ""}
+          </dd>
+          <dt className="text-muted-foreground">Becomes</dt>
+          <dd className="break-words">{game ? `${game.title} · ${platformName}, from the catalog` : "The catalog game you choose"}</dd>
+        </dl>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+          <li>
+            Your {copies} {copyWord} move{copies === 1 ? "s" : ""} to it as {copies === 1 ? "a copy" : "copies"} whose exact release isn&apos;t identified yet. You can choose the release later.
+          </li>
+          <li>Region, edition, condition, completeness, notes, purchase details and history stay exactly as they are. Nothing is added or removed.</li>
+          <li>They stay private: only you can see them. Your private game&apos;s own entry is removed.</li>
+        </ul>
+      </div>
+
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+        <input id={`${id}-confirm`} type="checkbox" name="confirm" value="yes" required className="mt-0.5 size-4 accent-primary" />
+        <span>
+          This is my game. Move my {copies} {copyWord} to {game ? `“${game.title}”` : "the catalog game I chose"}.
+        </span>
+      </label>
+      <Problem state={state} />
+      <div>
+        <Button type="submit" size="lg" className="h-10" aria-disabled={pending || undefined}>
+          <Link2 aria-hidden="true" />
+          {pending ? "Linking…" : "Link to the catalog game"}
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -58,8 +58,12 @@ const ENTITIES = {
   Q990000801: copyOf("Q990000801", TITLES.twin),
   Q990000802: copyOf("Q990000802", TITLES.twin),
   Q990000901: copyOf("Q990000901", TITLES.plain),
+  // M19 Phase 3: an item the catalog already has (the fixture's Quiet Meadow carries it).
+  Q990001101: copyOf("Q990001101", "Zqv Meadow Star"),
 };
-const SEARCH = { [TITLES.one]: ["Q990000701"], [TITLES.twin]: ["Q990000801", "Q990000802"], [TITLES.none]: [], [TITLES.plain]: ["Q990000901"] };
+const SEARCH = { [TITLES.one]: ["Q990000701"], [TITLES.twin]: ["Q990000801", "Q990000802"], [TITLES.none]: [], [TITLES.plain]: ["Q990000901"], "Zqv Meadow Star": ["Q990001101"] };
+/** Wikidata ids this suite gives catalog games (M19 Phase 3), removed at the end. */
+const REFERENCES = ["Q990000701", "Q990001101"];
 const LABELS = { Q170420: "Nintendo EAD", Q8093: "Nintendo" };
 const seen = []; // every request's query string
 
@@ -250,6 +254,102 @@ try {
   await desk.locator("main form#add-private-game").getByRole("button", { name: "Add a Private Game" }).click();
   check("adding it again says they already have it", await eventually(async () => (await desk.locator("main [data-private-game-exists]").count()) === 1));
   check("nothing is added and its record isn't relinked", wikidataOf(alex.id, TITLES.plain) === "none" && psql(`select count(*) from public.collection_items c join public.private_games g on g.id = c.private_game_id where g.owner_id = '${alex.id}' and g.title = '${TITLES.plain}';`) === "1");
+
+  // -------------------------------------------------------------------------
+  // M19 Phase 3: linking a private game to the catalog game it is.
+  section("Phase 3: the catalog now has the game a private game names");
+  const published = (title) => psql(`select id || ' ' || slug from public.games where title = '${title}' and status = 'published' and merged_into_id is null order by id limit 1;`).split(" ");
+  const [starfall] = published("Starfall Odyssey");
+  // As an import would: the catalog's Starfall Odyssey carries the Wikidata item alex chose for Zqv Comet Harbor.
+  psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', 'Q990000701', '${starfall}');`);
+  const cometGame = psql(`select id from public.private_games where owner_id = '${alex.id}' and title = '${TITLES.one}';`);
+  const firstComet = psql(`select id from public.collection_items where private_game_id = '${cometGame}' order by id limit 1;`);
+  await desk.goto(`${origin}/collection/${firstComet}`, { waitUntil: "networkidle" });
+  await desk.locator("main").getByRole("button", { name: "Add another copy of this game" }).click();
+  await desk.waitForURL((u) => /^\/collection\/[0-9a-f-]{36}$/.test(u.pathname) && !u.pathname.endsWith(firstComet), { timeout: 15000 });
+  const cometIds = psql(`select string_agg(quote_literal(id::text), ',' order by id) from public.collection_items where private_game_id = '${cometGame}';`);
+  const cometRows = () => psql(`select string_agg((to_jsonb(c) - 'updated_at' - 'claimed_game_id' - 'private_game_id')::text, '|' order by id) from public.collection_items c where id in (${cometIds});`);
+  const cometPrivate = () => psql(`select string_agg((to_jsonb(p) - 'updated_at')::text, '|' order by item_id) from public.collection_item_private p where item_id in (${cometIds});`);
+  const alexCopies = () => psql(`select count(*) from public.collection_items where owner_id = '${alex.id}';`);
+  const shelfCopies = async (page) => {
+    await page.goto(`${origin}/collection/systems/snes`, { waitUntil: "networkidle" });
+    return /(\d+)\s*Copies/.exec(await mainText(page))?.[1] ?? "?";
+  };
+  const linkBefore = { rows: cometRows(), private: cometPrivate(), copies: alexCopies(), shelf: await shelfCopies(desk) };
+  check("before: the private game has two copies, one with the notes entered when it was added", cometIds.split(",").length === 2 && linkBefore.private.includes(NOTE), cometIds);
+
+  await desk.goto(`${origin}/collection/${firstComet}`, { waitUntil: "networkidle" });
+  const linkBox = desk.locator("main details#link-catalog");
+  check("its page offers the match, already open", (await linkBox.getAttribute("data-catalog-match")) === "wikidata" && (await linkBox.evaluate((d) => d.open)));
+  const wikidataChoice = linkBox.locator(`[data-catalog-candidate="${starfall}"]`);
+  check("the catalog game carrying its Wikidata item is chosen for the collector to confirm", (await wikidataChoice.getAttribute("data-via")) === "wikidata" && (await wikidataChoice.locator('input[type="radio"]').isChecked()));
+  const summary = (await linkBox.locator("[data-link-summary]").innerText()).replace(/\s+/g, " ");
+  check("before confirming it shows the private game, its platform, the catalog game and the Wikidata id", [TITLES.one, "Super Nintendo Entertainment System", "Starfall Odyssey", "Q990000701"].every((t) => summary.includes(t)), summary);
+  check("and what happens to the copies", summary.includes("Your 2 copies move to it") && summary.includes("stay exactly as they are") && summary.includes("only you can see them"), summary);
+  check("linking needs the confirmation ticked", await linkBox.locator('input[name="confirm"]').evaluate((i) => i.required && !i.checked));
+  await audit(desk, "match and confirmation");
+  await shot(desk, "8-match-desktop");
+  // The same page on a phone, left open: its form is sent again after the link.
+  const stale = await signedInPage(origin, alex, PHONE);
+  await stale.goto(`${origin}/collection/${firstComet}`, { waitUntil: "networkidle" });
+  await audit(stale, "match and confirmation");
+  await shot(stale, "9-match-phone");
+
+  await linkBox.locator('input[name="confirm"]').check();
+  await linkBox.getByRole("button", { name: "Link to the catalog game" }).click();
+  await desk.waitForURL((u) => u.searchParams.get("notice") === "private_linked", { timeout: 15000 });
+  check("confirming opens the same copy, now the catalog game's", desk.url().includes(`/collection/${firstComet}`) && (await eventually(async () => (await mainText(desk)).includes("Linked to the catalog game"))) && (await desk.locator("main h1").innerText()).includes("Starfall Odyssey"));
+  await shot(desk, "10-linked-desktop");
+  check("after: both copies are copies of the catalog game, with no release chosen", psql(`select string_agg(coalesce(claimed_game_id::text, 'none') || ':' || coalesce(release_id::text, 'none') || ':' || coalesce(private_game_id::text, 'none'), ',') from public.collection_items where id in (${cometIds});`) === `${starfall}:none:none,${starfall}:none:none`);
+  check("after: region, edition, condition, completeness and every other copy detail are unchanged", cometRows() === linkBefore.rows);
+  check("after: notes, purchase and storage are unchanged", cometPrivate() === linkBefore.private);
+  const shelfAfter = await shelfCopies(desk);
+  check("after: the collection has the same number of copies, on the shelf too", alexCopies() === linkBefore.copies && shelfAfter === linkBefore.shelf, `${linkBefore.shelf} -> ${shelfAfter}`);
+  check("after: the private game is gone, and nothing reached the catalog's records", psql(`select count(*) from public.private_games where id = '${cometGame}';`) === "0" && psql("select count(*) from public.games;") === gamesBefore && psql("select count(*) from public.catalog_change_requests;") === requestsBefore);
+
+  await stale.locator('main details#link-catalog input[name="confirm"]').check();
+  await stale.locator("main details#link-catalog").getByRole("button", { name: "Link to the catalog game" }).click();
+  await stale.waitForURL((u) => u.searchParams.get("notice") === "private_linked", { timeout: 15000 });
+  check("confirming again from a page left open says it's linked, and adds nothing", alexCopies() === linkBefore.copies && cometRows() === linkBefore.rows);
+  await stale.context().close();
+
+  section("Phase 3: a match by title only is never chosen");
+  const addByHand = async (title) => {
+    await desk.goto(`${origin}/collection/private/new?${new URLSearchParams({ title, platform: "snes" })}`, { waitUntil: "networkidle" });
+    await desk.locator("main form#add-private-game").getByRole("button", { name: "Add a Private Game" }).click();
+    await desk.waitForURL((u) => /^\/collection\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 15000 });
+  };
+  await addByHand("Twin Harbor");
+  const titleBox = desk.locator("main details#link-catalog");
+  check("a private game without a Wikidata match isn't offered one up front", (await titleBox.getAttribute("data-catalog-match")) === "title" && !(await titleBox.evaluate((d) => d.open)));
+  await titleBox.locator("summary").click();
+  // The fixture has two games called Twin Harbor: one on the SNES, one on the PC Engine.
+  const harbors = psql("select string_agg(g.id::text, ',' order by g.id) from public.games g where g.title = 'Twin Harbor' and g.status = 'published';").split(",");
+  const snesHarbor = psql("select g.id from public.games g join public.releases r on r.game_id = g.id join public.platforms p on p.id = r.platform_id where g.title = 'Twin Harbor' and p.slug = 'snes' limit 1;");
+  check("the catalog game with its title on its platform is listed, as found by title only", (await titleBox.locator(`[data-catalog-candidate="${snesHarbor}"][data-via="title"]`).count()) === 1 && (await titleBox.innerText()).includes("Found by its title only"));
+  check("the game of the same title on another platform isn't", harbors.length === 2 && (await titleBox.locator(`[data-catalog-candidate="${harbors.find((id) => id !== snesHarbor)}"]`).count()) === 0);
+  check("and neither is chosen for the collector", (await titleBox.locator('input[type="radio"]:checked').count()) === 0);
+  await shot(desk, "11-title-only-desktop");
+  check("looking changes nothing: it stays a private game", psql(`select count(*) from public.private_games where owner_id = '${alex.id}' and title = 'Twin Harbor';`) === "1");
+
+  section("Phase 3: no match");
+  await addByHand(TITLES.none);
+  const noneBox = desk.locator("main details#link-catalog");
+  check("with no catalog game for it, it says so and stays as it is", (await noneBox.getAttribute("data-catalog-match")) === "none" && (await noneBox.evaluate((d) => { d.open = true; return d.innerText; })).includes("No catalog game matches it yet"));
+
+  section("Phase 3: Wikidata discovery offers a catalog game it already has");
+  const [meadow, meadowSlug] = published("Quiet Meadow");
+  psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', 'Q990001101', '${meadow}');`);
+  await lookUp(desk, origin, "Zqv Meadow Star");
+  const meadowCard = desk.locator('main [data-discovery-result="Q990001101"]');
+  check("the result says it's already in the catalog", (await meadowCard.getAttribute("data-in-catalog")) === meadowSlug && (await meadowCard.innerText()).includes("Already in the catalog"));
+  check("and opens the catalog game instead of making a private one", (await meadowCard.getByRole("link", { name: /^Open it in the catalog/ }).getAttribute("href")) === `/games/${meadowSlug}?platform=snes` && (await meadowCard.getByRole("link", { name: /^Use this game/ }).count()) === 0);
+  check("the manual form is still there", (await desk.locator("main").getByRole("button", { name: "Add a Private Game" }).count()) === 1);
+  await audit(desk, "catalog game in the results");
+  await shot(desk, "12-discovery-in-catalog-desktop");
+  await desk.goto(`${origin}/collection/private/new?${new URLSearchParams({ title: "Zqv Meadow Star", platform: "snes", wikidata: "Q990001101" })}`, { waitUntil: "networkidle" });
+  check("a chosen item the catalog has is offered there too", (await desk.locator(`main [data-in-catalog="${meadowSlug}"]`).count()) === 1);
+
   await desk.context().close();
 
   section("On a phone");
@@ -277,6 +377,7 @@ try {
   wikidata.close();
   const deleted = await deleteUsers();
   psql("delete from private.handle_holds where kind = 'released' and handle like 'pda\\_%';");
+  psql(`delete from private.external_references where provider_code = 'wikidata' and external_id in (${REFERENCES.map((q) => `'${q}'`).join(",")});`);
   if (deleted.length) {
     psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${deleted.map((id) => `'${id}'`).join(",")}) or target_profile_id in (${deleted.map((id) => `'${id}'`).join(",")}); commit;`);
   }

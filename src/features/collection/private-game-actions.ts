@@ -5,9 +5,19 @@ import { redirect } from "next/navigation";
 
 import { signInHref } from "@/features/auth/redirect";
 
-import { latestAcquisitionDate, readCopyDetails } from "./details";
+import { claimErrorMessage, latestAcquisitionDate, readCopyDetails } from "./details";
 import { collectionHref, copyHref, readCollectionParams } from "./list-params";
-import { addPrivateGame, addPrivateGameCopy, linkPrivateGameWikidata, type PrivateCopyClaim, removePrivateGame, setPrivateCopyClaim, updatePrivateGame } from "./private-games";
+import {
+  addPrivateGame,
+  addPrivateGameCopy,
+  getMyCopyClaimedGame,
+  linkPrivateGameToCatalog,
+  linkPrivateGameWikidata,
+  type PrivateCopyClaim,
+  removePrivateGame,
+  setPrivateCopyClaim,
+  updatePrivateGame,
+} from "./private-games";
 import { UUID, uuidv7 } from "./uuid";
 
 /**
@@ -115,6 +125,34 @@ export async function changePrivateGame(_state: PrivateGameFormState, formData: 
   }
   refresh();
   redirect(withNotice(copyHref(itemId, back), outcome.data.changed ? "private_game" : "identity_same"));
+}
+
+/**
+ * M19 Phase 3: links the private game to the catalog game the owner chose and confirmed, with
+ * the number of copies they were shown. Opens the same copy, now a copy of the catalog game.
+ * A repeat of a link that already happened (a double click, a retry) opens it the same way.
+ */
+export async function linkPrivateGameFromForm(_state: PrivateGameFormState, formData: FormData): Promise<PrivateGameFormState> {
+  const itemId = field(formData, "item_id");
+  const back = backOf(formData);
+  if (!UUID.test(itemId)) return { status: "error", message: "This copy isn't in your collection any more." };
+  const gameId = field(formData, "game_id");
+  if (!UUID.test(gameId)) return { status: "error", message: "Choose the catalog game it is." };
+  if (field(formData, "confirm") !== "yes") return { status: "error", message: "Confirm that this is your game and that its copies should move." };
+  const confirm = field(formData, "confirm_copies");
+  const outcome = await linkPrivateGameToCatalog(field(formData, "private_game_id"), gameId, /^[1-9]\d{0,5}$/.test(confirm) ? Number(confirm) : 0);
+  if (!outcome.ok) {
+    if (outcome.reason === "signed_out") redirect(signInHref(copyHref(itemId, back)));
+    // Already linked to this game by an earlier request: the same answer as that one's.
+    if (outcome.message === claimErrorMessage("private game unavailable").text && (await getMyCopyClaimedGame(itemId)) === gameId) {
+      refresh();
+      redirect(withNotice(copyHref(itemId, back), "private_linked"));
+    }
+    refresh();
+    return { status: "error", message: outcome.message };
+  }
+  refresh();
+  redirect(withNotice(copyHref(itemId, back), "private_linked"));
 }
 
 /** Sets one private copy's region and edition. */

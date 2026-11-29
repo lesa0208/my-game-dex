@@ -5,6 +5,7 @@ import { selectClassName } from "@/components/collection/copy-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DISCOVERY_MIN_TITLE, type DiscoveryResult, discoveryText } from "@/features/enrichment/match";
+import { catalogGamesForWikidata } from "@/features/collection/private-games";
 import { discoverWikidataGames } from "@/features/enrichment/server";
 import { cn } from "@/lib/utils";
 
@@ -90,8 +91,11 @@ export function OtherSourcesSearch({ title, platform, platforms, searched }: { t
 }
 
 /** The results of a lookup the collector asked for. Rendered in its own Suspense boundary. */
-export async function OtherSourcesResults({ title, platform, platformName }: { title: string; platform: string; platformName: string }) {
+export async function OtherSourcesResults({ title, platform, platformId, platformName }: { title: string; platform: string; platformId: string; platformName: string }) {
   const outcome = await discoverWikidataGames(title, platform);
+  // M19 Phase 3: an item the catalog already has, published on this platform, is offered as that
+  // catalog game instead of a new private game (the catalog's own Wikidata ids, never a title guess).
+  const inCatalog = new Map((await catalogGamesForWikidata(outcome.results.map((r) => r.id), platformId)).filter((m) => m.onPlatform).map((m) => [m.wikidataId, m]));
   const text = discoveryText(outcome, title.trim(), platformName);
   return (
     <section aria-labelledby="other-sources-results" className="flex flex-col gap-3" data-discovery-status={outcome.status}>
@@ -103,8 +107,10 @@ export async function OtherSourcesResults({ title, platform, platformName }: { t
       </p>
       {outcome.results.length ? (
         <ol aria-labelledby="other-sources-results" className="flex flex-col gap-2">
-          {outcome.results.map((result) => (
-            <li key={result.id} data-discovery-result={result.id} className={cn("rounded-xl border p-3", result.likely ? "border-primary/40 bg-primary/5" : "bg-card/40")}>
+          {outcome.results.map((result) => {
+            const catalog = inCatalog.get(result.id) ?? null;
+            return (
+            <li key={result.id} data-discovery-result={result.id} data-in-catalog={catalog?.slug} className={cn("rounded-xl border p-3", result.likely ? "border-primary/40 bg-primary/5" : "bg-card/40")}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <h3 className="font-medium break-words">{result.title}</h3>
@@ -125,15 +131,29 @@ export async function OtherSourcesResults({ title, platform, platformName }: { t
                       <span className="sr-only">(opens in a new tab)</span>
                     </a>
                   </p>
+                  {catalog ? (
+                    <p className="mt-1.5 text-sm">
+                      <span className="font-medium">Already in the catalog</span> as “{catalog.title}”. Add your copy there instead of a private game.
+                    </p>
+                  ) : null}
                 </div>
-                <Button asChild size="lg" variant={result.likely ? "default" : "outline"} className="h-10 shrink-0">
-                  <Link href={chooseHref(result, platform)} aria-label={`Use this game: ${result.title}${result.year ? ` (${result.year})` : ""}`}>
-                    Use this game
-                  </Link>
-                </Button>
+                {catalog ? (
+                  <Button asChild size="lg" className="h-10 shrink-0">
+                    <Link href={`/games/${catalog.slug}?${new URLSearchParams({ platform })}`} aria-label={`Open it in the catalog: ${catalog.title}`}>
+                      Open it in the catalog
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button asChild size="lg" variant={result.likely ? "default" : "outline"} className="h-10 shrink-0">
+                    <Link href={chooseHref(result, platform)} aria-label={`Use this game: ${result.title}${result.year ? ` (${result.year})` : ""}`}>
+                      Use this game
+                    </Link>
+                  </Button>
+                )}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ol>
       ) : null}
     </section>

@@ -209,6 +209,67 @@ try {
   check("it creates nothing in the catalog: no game, release, request or task", count("public.games where title ilike '%joe%mac%'") === 0 && count("public.catalog_change_requests") === requestsBefore && count(`public.notifications where recipient_id = '${owner.id}'`) === 0);
   check("the database refuses an invalid id even without the function", (await session(`update public.private_games set wikidata_id = 'Q-1' where id = '${privateGame}';`)).code !== 0 && wikidataOf() === "Q4677160");
 
+  section("Linking a private game to a catalog game (M19 Phase 3)");
+  // The fixture's published Starfall Odyssey carries a Wikidata item, as an imported game does.
+  const STARFALL_Q = "Q990001001";
+  psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', '${STARFALL_Q}', '${game}');`);
+  const draftGame = psql("select id from public.games where status <> 'published' and merged_into_id is null order by id limit 1;");
+  const linkAdd = uuidv7();
+  const toLink = (await rpc(owner.headers, "add_private_game", {
+    p_item_id: linkAdd, p_title: "Starfall Odyssey Private", p_platform: snes, p_claim: { region_code: "pal", edition_name: "Player's Choice" },
+    p_details: { completeness: "complete", overall_condition: "very_good", box_condition: "good", manual_condition: "good", notes: "Signed manual", purchase_price: "25.00", currency: "EUR", acquired_on: "2021-05-02", storage_location: "Shelf B" },
+  })).body?.private_game_id;
+  const linkAdd2 = uuidv7();
+  await rpc(owner.headers, "add_private_game_copy", { p_item_id: linkAdd2, p_private_game: toLink, p_claim: { region_code: "ntsc-uc" }, p_details: { completeness: "loose", notes: "Second copy" } });
+  await rpc(owner.headers, "link_private_game_wikidata", { p_private_game: toLink, p_wikidata_id: STARFALL_Q });
+  const linkIds = `'${linkAdd}', '${linkAdd2}'`;
+  // Everything recorded on the copies except the identity columns the link changes.
+  const copyRows = () => psql(`select string_agg((to_jsonb(c) - 'updated_at' - 'claimed_game_id' - 'private_game_id')::text, '|' order by id) from public.collection_items c where id in (${linkIds});`);
+  const privateRows = () => psql(`select string_agg((to_jsonb(p) - 'updated_at')::text, '|' order by item_id) from public.collection_item_private p where item_id in (${linkIds});`);
+  const ownerCopies = () => count(`public.collection_items where owner_id = '${owner.id}'`);
+  const copiesBefore = copyRows();
+  const privateBefore = privateRows();
+  const ownerCopiesBefore = ownerCopies();
+  check("the private game has two copies with their details", count(`public.collection_items where private_game_id = '${toLink}'`) === 2 && privateBefore.includes("Signed manual"));
+
+  const match = await rpc(owner.headers, "catalog_games_for_wikidata", { p_ids: [STARFALL_Q, "Q1", "not-an-id"], p_platform: snes });
+  check("its Wikidata item finds the published catalog game, on its platform", match.status === 200 && match.body?.length === 1 && match.body[0].game_id === game && match.body[0].on_platform === true, match.text);
+  check("on another platform it says it isn't published there", (await rpc(owner.headers, "catalog_games_for_wikidata", { p_ids: [STARFALL_Q], p_platform: n64 })).body?.[0]?.on_platform === false);
+  check("signed out, nobody can ask", (await rpc(anon, "catalog_games_for_wikidata", { p_ids: [STARFALL_Q] })).status >= 400);
+  check("it never names an unpublished game", (await (async () => {
+    psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', 'Q990001002', '${draftGame}');`);
+    const r = await rpc(owner.headers, "catalog_games_for_wikidata", { p_ids: ["Q990001002"], p_platform: snes });
+    psql("delete from private.external_references where external_id = 'Q990001002';");
+    return r.body?.length === 0;
+  })()));
+
+  check("another collector can't link it", error(await rpc(other.headers, "link_private_game_to_catalog", { p_private_game: toLink, p_game: game, p_confirm_copies: 2 }), "private game unavailable"));
+  check("nor anyone signed out", (await rpc(anon, "link_private_game_to_catalog", { p_private_game: toLink, p_game: game, p_confirm_copies: 2 })).status >= 400);
+  check("it needs the exact number of copies the owner was shown", error(await rpc(owner.headers, "link_private_game_to_catalog", { p_private_game: toLink, p_game: game, p_confirm_copies: 1 }), "confirm copies") && error(await rpc(owner.headers, "link_private_game_to_catalog", { p_private_game: toLink, p_game: game, p_confirm_copies: null }), "confirm copies"));
+  if (draftGame) check("never to a game that isn't published", error(await rpc(owner.headers, "link_private_game_to_catalog", { p_private_game: toLink, p_game: draftGame, p_confirm_copies: 2 }), "game unavailable"));
+  check("a client can't link a copy directly", (await request("PATCH", `/rest/v1/collection_items?id=eq.${linkAdd}`, owner.headers, { claimed_game_id: game, private_game_id: null })).status >= 400);
+  check("after every refusal, nothing changed", copyRows() === copiesBefore && privateRows() === privateBefore && count(`public.collection_items where private_game_id = '${toLink}'`) === 2);
+
+  const historyBefore = count(`private.collection_item_identity_events where item_id in (${linkIds})`);
+  const link = await rpc(owner.headers, "link_private_game_to_catalog", { p_private_game: toLink, p_game: game, p_confirm_copies: 2 });
+  check("the owner links it, confirming both copies", link.status === 200 && link.body?.item_ids?.length === 2 && link.body?.game_id === game, link.text);
+  check("both copies are now copies of the catalog game, with no release chosen", psql(`select string_agg(coalesce(claimed_game_id::text, 'none') || ':' || coalesce(release_id::text, 'none') || ':' || coalesce(private_game_id::text, 'none'), ',') from public.collection_items where id in (${linkIds});`) === `${game}:none:none,${game}:none:none`);
+  check("every other detail on the copies is exactly as it was (region, edition, condition, completeness, pieces, visibility)", copyRows() === copiesBefore);
+  check("and their private details (notes, purchase, storage)", privateRows() === privateBefore);
+  check("the owner has the same number of copies: none added, none removed", ownerCopies() === ownerCopiesBefore);
+  check("the emptied private game is removed", count(`public.private_games where id = '${toLink}'`) === 0);
+  check("each copy's history records the owner's change", count(`private.collection_item_identity_events where item_id in (${linkIds}) and source = 'owner'`) === historyBefore + 2);
+  check("the copies stay private", psql(`select string_agg(distinct visibility::text, ',') from public.collection_items where id in (${linkIds});`) === "private");
+  check("nothing was published or requested", count("public.catalog_change_requests") === requestsBefore && count(`public.notifications where recipient_id = '${owner.id}'`) === 0);
+  const again = await rpc(owner.headers, "link_private_game_to_catalog", { p_private_game: toLink, p_game: game, p_confirm_copies: 2 });
+  check("confirming again changes nothing and adds nothing", error(again, "private game unavailable") && ownerCopies() === ownerCopiesBefore && copyRows() === copiesBefore);
+  check("the owner reads them as copies of the catalog game", (await rpc(owner.headers, "get_my_collection_item", { p_item: linkAdd })).body?.identity === "claim");
+  check("another collector still reads nothing of them", (await rpc(other.headers, "get_my_collection_item", { p_item: linkAdd })).body === null);
+  psql(`delete from private.external_references where external_id = '${STARFALL_Q}';`);
+  // The rest of the checks expect only the owner's earlier copies.
+  await rpc(owner.headers, "remove_collection_item", { p_item: linkAdd });
+  await rpc(owner.headers, "remove_collection_item", { p_item: linkAdd2 });
+
   section("Concurrent requests");
   {
     const id = uuidv7();
