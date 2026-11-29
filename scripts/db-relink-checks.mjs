@@ -15,6 +15,8 @@ import { readFileSync } from "node:fs";
 
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { claimsFor, elevate } from "./lib/mfa-session.mjs";
+import { relinkRpc, relinkSql } from "./lib/identity-calls.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
 import { footprint } from "./lib/footprint.mjs";
 
@@ -155,6 +157,7 @@ delete from public.catalog_change_requests where id in (select id from sub_reque
 commit;`);
   let fixtureRemoved = true;
   try {
+    psql(syntheticEvidenceCleanupSql);
     removeFixture();
   } catch {
     fixtureRemoved = false;
@@ -202,19 +205,20 @@ try {
   const [pieceKind, pieceLabel] = piece.split(":");
   const copy = await add(owner, us, { completeness: "complete", box_condition: "good", purchase_price: "30", currency: "EUR", notes: "Mine", storage_location: "Shelf B", components: pieceLabel ? [{ kind: pieceKind, label: pieceLabel, condition: "good" }] : [] });
   const before = state(copy);
-  check("a visitor can't relink", isDenied(await rpc(anon, "relink_my_copy", { p_item: copy, p_release: eu })));
-  check("service_role can't", isDenied(await rpc(service, "relink_my_copy", { p_item: copy, p_release: eu })));
-  check("another collector can't move someone's copy", error(await rpc(other.headers, "relink_my_copy", { p_item: copy, p_release: eu }), "item unavailable") && onRelease(copy) === us);
+  // 4B-1c: relinking is move_my_copy now (relink_my_copy is no longer callable by clients).
+  check("a visitor can't relink", isDenied(await rpc(anon, ...relinkRpc(psql, copy, eu))));
+  check("service_role can't", isDenied(await rpc(service, ...relinkRpc(psql, copy, eu))));
+  check("another collector can't move someone's copy", error(await rpc(other.headers, ...relinkRpc(psql, copy, eu)), "item unavailable") && onRelease(copy) === us);
   const direct = await request("PATCH", `/rest/v1/collection_items?id=eq.${copy}`, owner.headers, { release_id: eu }, "return=minimal");
   check("the owner can't change a copy's release directly", (direct.status === 401 || direct.status === 403) && onRelease(copy) === us, `status ${direct.status}`);
   const forged = await request("PATCH", `/rest/v1/collection_items?id=eq.${copy}`, owner.headers, { record_status: "active", owner_id: other.id }, "return=minimal");
   check("or any column relinking sets", (forged.status === 401 || forged.status === 403) && state(copy) === before, `status ${forged.status}`);
   const pending = submitted(await rpc(other.headers, "submit_release", { p_game: starfall, p_platform: "snes", p_media_format: "rom-cartridge", p_region: "pal", p_details: { product_code: "RLK-OTHER" }, p_components: [], p_physical: true }));
-  const hidden = await rpc(owner.headers, "relink_my_copy", { p_item: copy, p_release: pending.body?.release_id });
-  const missing = await rpc(owner.headers, "relink_my_copy", { p_item: copy, p_release: randomUUID() });
+  const hidden = await rpc(owner.headers, ...relinkRpc(psql, copy, pending.body?.release_id));
+  const missing = await rpc(owner.headers, ...relinkRpc(psql, copy, randomUUID()));
   check("someone else's pending submission reads like a release that doesn't exist", error(hidden, "release unavailable") && hidden.text === missing.text);
-  const moved = await rpc(owner.headers, "relink_my_copy", { p_item: copy, p_release: eu });
-  check("the owner moves their copy", moved.body?.moved === true && onRelease(copy) === eu, moved.text);
+  const moved = await rpc(owner.headers, ...relinkRpc(psql, copy, eu));
+  check("the owner moves their copy", moved.body?.changed === true && onRelease(copy) === eu, moved.text);
   check("keeping its conditions, private details and piece records", state(copy) === before);
 
   section("A copy against a change to its release, deterministically");
@@ -231,6 +235,8 @@ try {
     await b.run("rollback;");
     check("and is refused once the release is excluded", /release unavailable/.test(added.err) && psql(`select count(*) from public.collection_items where id = '${item1}';`) === "0", added.err);
     psql(`update public.releases set status = 'published' where id = '${jp}';`);
+    // 4B-1c: the status flip made a new revision; synthetic evidence is attested again.
+    psql(syntheticEvidenceSql(`r.id = '${jp}'`));
 
     // 2. A copy is added first; the status change waits, then sees the copy.
     const item2 = uuidv7();
@@ -246,16 +252,17 @@ try {
 
     // 3. The target changes first; relinking waits, then is refused.
     await a.run(`begin; update public.releases set status = 'excluded' where id = '${us}';`);
-    const relinking = b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(owner.id)}', true); set local role authenticated; select public.relink_my_copy('${copy}', '${us}');`);
+    const relinking = b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(owner.id)}', true); set local role authenticated; ${relinkSql(psql, copy, us)}`);
     check("relinking waits for a target whose status is changing", await waitingOnLock("relink_b"));
     await a.run("commit;");
     const relinked = await relinking;
     await b.run("rollback;");
     check("and is refused once it's excluded, leaving the copy where it was", /release unavailable/.test(relinked.err) && onRelease(copy) === eu, relinked.err);
     psql(`update public.releases set status = 'published' where id = '${us}';`);
+    psql(syntheticEvidenceSql(`r.id = '${us}'`));
 
     // 4. Relinking first; the status change waits for it.
-    const firstMove = await b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(owner.id)}', true); set local role authenticated; select public.relink_my_copy('${copy}', '${us}'); reset role;`);
+    const firstMove = await b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(owner.id)}', true); set local role authenticated; ${relinkSql(psql, copy, us)} reset role;`);
     check("a copy is being moved", !firstMove.err, firstMove.err);
     const changing2 = a.run(`begin; update public.releases set status = 'excluded' where id = '${us}';`);
     check("a status change of the target waits for the move", await waitingOnLock("relink_a"));
@@ -267,7 +274,7 @@ try {
 
     // 5. The copy's current release changes; relinking away waits, then succeeds.
     await a.run(`begin; update public.releases set status = 'excluded' where id = '${us}';`);
-    const away = b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(owner.id)}', true); set local role authenticated; select public.relink_my_copy('${copy}', '${eu}'); reset role;`);
+    const away = b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(owner.id)}', true); set local role authenticated; ${relinkSql(psql, copy, eu)} reset role;`);
     check("relinking away from a release being changed waits for it, release before copy", await waitingOnLock("relink_b"));
     await a.run("rollback;");
     const awayDone = await away;
@@ -288,10 +295,11 @@ try {
     createdUsers.delete(leaving.id);
 
     const leaving2 = await createUser();
-    const own2 = submitted(await rpc(leaving2.headers, "submit_release", { p_game: starfall, p_platform: "snes", p_media_format: "rom-cartridge", p_region: "ntsc-uc", p_details: { product_code: "RLK-LEAVE2" }, p_components: [], p_physical: true }));
+    // 4B-1c (A, B): a copy is no longer added onto one's own pending release; the race is the same
+    // with a copy of a published, evidence-backed release (the add holds the owner's profile).
     const item4 = uuidv7();
-    const addFirst = await b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(leaving2.id)}', true); set local role authenticated; select public.add_collection_item('${item4}', '${own2.body?.release_id}', '{}'); reset role;`);
-    check("an owner adds a copy of their own pending release", !addFirst.err, addFirst.err);
+    const addFirst = await b.run(`begin; select set_config('request.jwt.claims', '${claimsFor(leaving2.id)}', true); set local role authenticated; select public.add_collection_item('${item4}', '${eu}', '{}'); reset role;`);
+    check("an owner adds a copy", !addFirst.err, addFirst.err);
     const deleting = a.run(`begin; delete from auth.users where id = '${leaving2.id}';`);
     check("their account deletion waits for it", await waitingOnLock("relink_a"));
     await b.run("commit;");

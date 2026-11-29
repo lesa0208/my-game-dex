@@ -1,4 +1,4 @@
-import { ChartColumn, Copy, Gamepad2, Info, Layers, Library, PackageCheck, PlugZap } from "lucide-react";
+import { ChartColumn, Copy, Gamepad2, Info, Layers, Library, Lock, PackageCheck, PlugZap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -139,6 +139,18 @@ async function StatisticsView() {
         </p>
       ) : null}
 
+      {s.standing.private > 0 ? (
+        <p className="mt-4 flex gap-2 rounded-lg border px-3 py-2.5 text-sm text-muted-foreground" data-private-statistics="">
+          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            Includes {copies(s.standing.private)} of your private games. They count as yours here, but never as catalog games or releases.{" "}
+            <Link href="/collection?status=private" className="font-medium text-primary-text underline underline-offset-4">
+              See them in the list
+            </Link>
+          </span>
+        </p>
+      ) : null}
+
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card id="stats-completeness" title="Completeness" description={`What you've recorded for each copy, as a share of all ${copies(s.copies)}.`} className="lg:col-span-2">
           <SegmentedBar parts={completeness} total={s.copies} share={share} label="Completeness of all copies" />
@@ -225,7 +237,8 @@ async function StatisticsView() {
               <ol className="mt-2 divide-y divide-white/[0.06]">
                 {s.several.top.map((g) => {
                   const game = lookups.games.get(g.gameId);
-                  const title = game?.title ?? "A game no longer in the catalog";
+                  const privateTitle = lookups.privateGames.get(g.gameId);
+                  const title = game?.title ?? (privateTitle ? `${privateTitle} (private)` : "A game no longer in the catalog");
                   return (
                     <li key={g.gameId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5">
                       {game?.slug ? (

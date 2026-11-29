@@ -5,7 +5,99 @@
 -- Races between claims and exclusions are in db-ownership-claim-checks.mjs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(166);
+select plan(168);
+
+-- 4B-1c test support (scratch fixtures only). Publication now needs accepted physical evidence
+-- for the release's revision (20261226100000): publish_with_evidence and approve_with_evidence
+-- first give the release clearly synthetic accepted evidence, recorded and accepted by two
+-- dedicated test identities that never publish, then call the real functions as the caller.
+-- The gate itself is unchanged (its own cases are in 67). legacy_identity and legacy_relink
+-- route the revoked set_my_copy_identity and relink_my_copy to link_my_copy_to_release,
+-- move_my_copy (confirming another game) and set_my_copy_claim, with the copy's current
+-- identity as the expected one, and answer in the old shape.
+create function pg_temp.qualify_release(p_release uuid) returns void language plpgsql as $q4b$
+declare
+  v_role text := current_setting('role', true);
+  v_rec uuid := '00000000-0000-4000-8000-0000000e71d1';
+  v_acc uuid := '00000000-0000-4000-8000-0000000e71d2';
+begin
+  perform set_config('role', 'none', true);
+  if not exists (select 1 from auth.users where id = v_acc) then
+    insert into auth.users (id, aud, role, email, email_confirmed_at, instance_id)
+    values (v_rec, 'authenticated', 'authenticated', 'synthetic-evidence-recorder@example.test', now(), '00000000-0000-0000-0000-000000000000'),
+           (v_acc, 'authenticated', 'authenticated', 'synthetic-evidence-acceptor@example.test', now(), '00000000-0000-0000-0000-000000000000');
+  end if;
+  insert into private.release_physical_evidence (release_id, recorded_revision, kind, note, recorded_by, status, attested_revision, accepted_by, accepted_at, decided_by, decided_at)
+  select r.id, r.revision, 'item_photos', 'Synthetic test evidence, scratch only, never real evidence', v_rec, 'accepted', r.revision, v_acc, now(), v_acc, now()
+  from public.releases r
+  where r.id = p_release
+    and not exists (select 1 from private.release_physical_evidence e where e.release_id = r.id and e.status = 'accepted' and e.attested_revision = r.revision);
+  perform set_config('role', coalesce(nullif(v_role, ''), 'none'), true);
+end $q4b$;
+create function pg_temp.publish_with_evidence(p_release uuid, p_reason text, p_revision bigint) returns boolean language plpgsql as $q4b$
+begin
+  perform pg_temp.qualify_release(p_release);
+  return public.publish_release(p_release, p_reason, p_revision);
+end $q4b$;
+create function pg_temp.approve_with_evidence(p_request uuid, p_version integer, p_release_revision bigint, p_game_revision bigint, p_reason text, p_note text default null)
+returns jsonb language plpgsql as $q4b$
+declare v_role text := current_setting('role', true); v_release uuid;
+begin
+  perform set_config('role', 'none', true);
+  select s.release_id into v_release from public.catalog_change_requests s where s.id = p_request;
+  perform set_config('role', coalesce(nullif(v_role, ''), 'none'), true);
+  if v_release is not null then
+    perform pg_temp.qualify_release(v_release);
+  end if;
+  return public.approve_submission(p_request, p_version, p_release_revision, p_game_revision, p_reason, p_note);
+end $q4b$;
+create function pg_temp.legacy_identity(p_item uuid, p_identity jsonb) returns jsonb language plpgsql as $q4b$
+declare
+  v_item public.collection_items;
+  v_expected jsonb;
+  v_target uuid;
+  v_game uuid;
+  v_revision bigint;
+  v_result jsonb;
+begin
+  select * into v_item from public.collection_items c where c.id = p_item;
+  v_expected := case when v_item.id is null then '{}'::jsonb
+                     when v_item.release_id is not null then jsonb_build_object('release_id', v_item.release_id)
+                     else jsonb_build_object('game_id', v_item.claimed_game_id, 'platform_id', v_item.claimed_platform_id, 'region_code', v_item.claimed_region_code,
+                                             'edition_kind', v_item.claimed_edition_kind, 'edition_name', v_item.claimed_edition_name) end;
+  if p_identity ? 'release_id' and jsonb_typeof(p_identity) = 'object' and (select count(*) from jsonb_object_keys(p_identity)) = 1 then
+    begin
+      v_target := (p_identity ->> 'release_id')::uuid;
+    exception when others then
+      raise exception 'invalid identity' using errcode = '22023';
+    end;
+    select r.game_id, r.revision into v_game, v_revision from public.releases r where r.id = v_target;
+    if v_item.id is not null and v_item.release_id is null and v_game = v_item.claimed_game_id then
+      v_result := public.link_my_copy_to_release(p_item, v_target, coalesce(v_revision, 0), v_expected);
+    else
+      v_result := public.move_my_copy(p_item, v_target, v_expected, coalesce(v_revision, 0), true);
+    end if;
+  elsif p_identity ? 'release_id' then
+    raise exception 'invalid identity' using errcode = '22023';
+  else
+    v_result := public.set_my_copy_claim(p_item, p_identity, v_expected);
+  end if;
+  select * into v_item from public.collection_items c where c.id = p_item;
+  return jsonb_build_object('changed', (v_result ->> 'changed')::boolean, 'identity', case when v_item.release_id is null then 'claim' else 'release' end,
+    'release_id', v_item.release_id, 'record_status', v_item.record_status);
+end $q4b$;
+create function pg_temp.legacy_relink(p_item uuid, p_release uuid) returns jsonb language plpgsql as $q4b$
+declare v jsonb;
+begin
+  if p_release is null then
+    raise exception 'release unavailable' using errcode = 'P0001';
+  end if;
+  v := pg_temp.legacy_identity(p_item, jsonb_build_object('release_id', p_release));
+  return jsonb_build_object('moved', (v ->> 'changed')::boolean, 'release_id', p_release, 'record_status', v ->> 'record_status');
+end $q4b$;
+grant execute on function pg_temp.qualify_release(uuid), pg_temp.publish_with_evidence(uuid, text, bigint),
+  pg_temp.approve_with_evidence(uuid, integer, bigint, bigint, text, text), pg_temp.legacy_identity(uuid, jsonb), pg_temp.legacy_relink(uuid, uuid)
+  to authenticated, anon;
 
 -- Staff sessions are live aal2 sessions with a verified TOTP factor, as in 27.
 create function pg_temp.claims(p_user uuid, p_session uuid default null) returns jsonb language plpgsql as $mfa$
@@ -71,7 +163,7 @@ begin
   return pg_temp.as_user(p_actor, format('select public.add_collection_item(%L, %L, %L)::text', pg_temp.id(p_item), pg_temp.id(p_release), p_details));
 end $$;
 create function pg_temp.ident(p_actor text, p_item text, p_identity jsonb) returns jsonb language sql as $$
-  select pg_temp.j(pg_temp.as_user(p_actor, format('select public.set_my_copy_identity(%L, %L)::text', pg_temp.id(p_item), p_identity)))
+  select pg_temp.j(pg_temp.as_user(p_actor, format('select pg_temp.legacy_identity(%L, %L)::text', pg_temp.id(p_item), p_identity)))
 $$;
 create function pg_temp.to_release(p text) returns jsonb language sql stable as $$ select jsonb_build_object('release_id', pg_temp.id(p)) $$;
 create function pg_temp.to_claim(p_game text, p_platform text, p_region text default null, p_kind text default null, p_name text default null)
@@ -159,7 +251,7 @@ begin
     jsonb_build_object('edition_name', p_edition, 'edition_kind', p_kind, 'media_count', 1, 'packaging_code', 'cardboard-box', 'product_code', 'FLX-' || upper(p_name)), 'Ownership tests');
   perform pg_temp.fx_off();
   perform public.verify_release(r, 'Ownership tests', (select revision from public.releases where id = r));
-  perform public.publish_release(r, 'Ownership tests', (select revision from public.releases where id = r));
+  perform pg_temp.publish_with_evidence(r, 'Ownership tests', (select revision from public.releases where id = r));
   insert into ids values (p_name, r);
 end $$;
 grant execute on function pg_temp.release(text, text, text, text, text, text, text), pg_temp.game_of(text, text) to authenticated;
@@ -296,7 +388,7 @@ select is(pg_temp.history('c2', 'q1')::text, '[]', 'nor read its history');
 select is(pg_temp.as_user('e5', format('select count(*)::text from public.collection_items where id = %L', pg_temp.id('q1'))), '0', 'staff can''t see it either');
 select is(pg_temp.as_ended('c1', format('select public.add_unidentified_copy(%L, %L, %L)::text', pg_temp.new_id('qx'), pg_temp.id('g'), (select id from public.platforms where slug = 'snes'))),
           'error: account not active', 'an ended session can''t add a claim');
-select is(pg_temp.j(pg_temp.as_ended('c1', format('select public.set_my_copy_identity(%L, %L)::text', pg_temp.id('q4'), pg_temp.to_claim('g', 'snes', 'pal')))) ->> 'error',
+select is(pg_temp.j(pg_temp.as_ended('c1', format('select pg_temp.legacy_identity(%L, %L)::text', pg_temp.id('q4'), pg_temp.to_claim('g', 'snes', 'pal')))) ->> 'error',
           'error: account not active', 'nor change one');
 select is(pg_temp.as_ended('c1', format('select public.get_my_game_ownership(%L) ->> ''copies''', pg_temp.id('g'))), '0', 'nor read ownership');
 select is(pg_temp.as_ended('c1', format('select public.get_my_copy_history(%L)::text', pg_temp.id('q4'))), '[]', 'nor history');
@@ -330,8 +422,11 @@ select is(pg_temp.ident('c1', 'q4', '{"release_id": "00000000-0000-0000-0000-000
 select is(pg_temp.ident('c1', 'q4', '{"release_id": "x"}') ->> 'error', 'error: invalid identity', 'a malformed identity is refused');
 select is(pg_temp.ident('c1', 'q4', jsonb_build_object('release_id', pg_temp.id('us'), 'region_code', 'pal')) ->> 'error', 'error: invalid identity', 'and a release with claim fields');
 select is(pg_temp.ident('c1', 'q4', pg_temp.to_claim('g', 'snes', 'unknown')) ->> 'error', 'error: invalid region', 'and a claim with the unknown region');
-select is(pg_temp.as_user('c1', format('select public.relink_my_copy(%L, %L)::text', pg_temp.id('q3'), pg_temp.id('us-gh')))::jsonb - 'release_id',
-          '{"moved": true, "record_status": "active"}', 'relink_my_copy identifies a claim too');
+select is(pg_temp.as_user('c1', format('select pg_temp.legacy_relink(%L, %L)::text', pg_temp.id('q3'), pg_temp.id('us-gh'))), 'error: identity conflict',
+          'relink_my_copy doesn''t replace a recorded edition the release contradicts (4B-1b, L3)');
+select is(pg_temp.ident('c1', 'q3', pg_temp.to_claim('g', 'snes', null, 'reprint', 'Greatest Hits')) ->> 'changed', 'true', 'the owner corrects the claim first');
+select is(pg_temp.as_user('c1', format('select pg_temp.legacy_relink(%L, %L)::text', pg_temp.id('q3'), pg_temp.id('us-gh')))::jsonb - 'release_id',
+          '{"moved": true, "record_status": "active"}', 'then relink_my_copy identifies it');
 select is((select string_agg(e.source, ',' order by e.changed_at, e.id) from private.collection_item_identity_events e where e.item_id = pg_temp.id('q4')),
           'owner,owner,owner', 'each of the owner''s changes is in the history');
 select is(jsonb_array_length(pg_temp.history('c1', 'q4')), 3, 'which the owner reads');
@@ -357,7 +452,7 @@ select is(pg_temp.item('c1', 'q1') ->> 'release', null, 'with no release');
 select is(pg_temp.item('c1', 'q1') -> 'game' ->> 'title', 'Flx Crash Coast', 'and its game');
 select is(pg_temp.item('c1', 'i1') ->> 'identity', 'release', 'an identified copy says so');
 select is(pg_temp.item('c1', 'i1') ->> 'claim', null, 'and has no claim');
-select is(pg_temp.summary('c1') - 'platforms', '{"total": 12, "owned": 3, "pending": 0, "not_approved": 0, "invalid": 0, "unidentified": 9, "limit": 100000}'::jsonb,
+select is(pg_temp.summary('c1') - 'platforms', '{"total": 12, "owned": 3, "pending": 0, "not_approved": 0, "invalid": 0, "unidentified": 9, "private": 0, "limit": 100000}'::jsonb,
           'the summary keeps confirmed copies and unidentified ones apart');
 select is((select string_agg((e ->> 'slug') || ':' || (e ->> 'count'), ',' order by e ->> 'slug') from jsonb_array_elements(pg_temp.summary('c1') -> 'platforms') e), 'nes:1,snes:11',
           'and groups both by platform');

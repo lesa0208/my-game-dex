@@ -107,6 +107,15 @@ function ReleaseCard({ release, href, selected, varying }: { release: PickerRele
           </span>
         ) : null}
       </div>
+      {release.exactCopy ? null : (
+        // 4B-1c: said before it's chosen; its page offers adding the copy without a release instead.
+        <p
+          className="mt-1 text-xs text-amber-100"
+          data-picker-exact-copy="unavailable"
+        >
+          Not confirmed for exact-copy tracking yet
+        </p>
+      )}
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         {rows.map((row) => (
           <div key={row.key} className="contents">

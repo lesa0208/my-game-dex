@@ -28,7 +28,9 @@ insert into approved_relation_grants values ('game_aliases', 'anon'), ('game_ali
 insert into approved_relation_grants values
   ('collection_items', 'authenticated'), ('collection_item_private', 'authenticated'), ('collection_item_components', 'authenticated'),
   -- M12 W1: the owner reads their own wishlist rows (the export); writes go through functions.
-  ('wishlist_items', 'authenticated');
+  ('wishlist_items', 'authenticated'),
+  -- M19: the owner reads their own private games (statistics, the export); writes go through functions.
+  ('private_games', 'authenticated');
 create temp table approved_function_grants (fn text, grantee text);
 insert into approved_function_grants values
   ('claim_handle(text)', 'authenticated'),
@@ -163,12 +165,33 @@ insert into approved_function_grants values
   ('request_submission_changes(uuid,integer,text,text)', 'authenticated'), ('reject_submission(uuid,integer,text,text)', 'authenticated'),
   ('can_review_submissions()', 'authenticated'), ('get_submission_queue(text,uuid,integer)', 'authenticated'),
   ('get_submission_review(uuid)', 'authenticated'),
-  -- M7b-2a: an owner moves their own copy. SECURITY DEFINER, because clients can't change a copy's release.
-  ('relink_my_copy(uuid,uuid)', 'authenticated'),
+  -- M7b-2a's relink_my_copy and M12a's set_my_copy_identity are no longer granted (4B-1c, L2/L4).
   -- M12a: unidentified copies (an invoker add, like add_collection_item), the owner's
   -- identity changes and history, "Owned: Yes", and preserved claims.
-  ('add_unidentified_copy(uuid,uuid,uuid,text,text,text,jsonb)', 'authenticated'), ('set_my_copy_identity(uuid,jsonb)', 'authenticated'),
+  ('add_unidentified_copy(uuid,uuid,uuid,text,text,text,jsonb)', 'authenticated'),
   ('get_my_copy_history(uuid)', 'authenticated'), ('get_my_game_ownership(uuid)', 'authenticated'), ('get_my_owned_games(uuid[])', 'authenticated'), ('get_my_preserved_claim(uuid)', 'authenticated'),
+  -- M18b 4B-1: an owner links their own unidentified copy to its exact, published release, and
+  -- reads which of their copies could be it. Definers that check the caller themselves.
+  ('get_my_linkable_copies(uuid)', 'authenticated'), ('link_my_copy_to_release(uuid,uuid,bigint,jsonb)', 'authenticated'),
+  -- M18b 4B-1c: an explicit Move, a claim correction and what a Move would do, each checking the
+  -- copy (and release) as the owner reviewed them.
+  ('move_my_copy(uuid,uuid,jsonb,bigint,boolean)', 'authenticated'), ('set_my_copy_claim(uuid,jsonb,jsonb)', 'authenticated'), ('get_my_move_target(uuid,uuid)', 'authenticated'),
+  -- M18b 4B-1b: physical evidence for a release, recorded and decided by catalog editors (each
+  -- function checks the staff role, a recent TOTP check and that nobody accepts their own).
+  ('record_release_evidence(uuid,bigint,text,text,text,uuid,text)', 'authenticated'), ('accept_release_evidence(uuid,bigint,text)', 'authenticated'),
+  ('reject_release_evidence(uuid,text)', 'authenticated'), ('withdraw_release_evidence(uuid,text)', 'authenticated'),
+  -- M18b 4B-1d: the editorial evidence interface's staff reads (each checks the staff role).
+  ('get_release_evidence(uuid)', 'authenticated'), ('list_releases_needing_evidence(uuid,integer)', 'authenticated'),
+  -- M19: private games. Definers that check the caller themselves: signed in, a live session,
+  -- and an active account to add or edit.
+  ('add_private_game(uuid,text,uuid,jsonb,jsonb)', 'authenticated'), ('add_private_game_copy(uuid,uuid,jsonb,jsonb)', 'authenticated'),
+  ('update_private_game(uuid,text,uuid,integer)', 'authenticated'), ('set_my_private_copy_claim(uuid,jsonb)', 'authenticated'), ('remove_private_game(uuid)', 'authenticated'),
+  -- M19 Phase 2: the Wikidata item an owner chose for their private game.
+  ('link_private_game_wikidata(uuid,text)', 'authenticated'),
+  -- M19 Phase 3: catalog games for Wikidata items, and the owner's confirmed link.
+  ('catalog_games_for_wikidata(text[],uuid)', 'authenticated'), ('link_private_game_to_catalog(uuid,uuid,integer)', 'authenticated'),
+  -- M19 Phase 4: the owner's check of their private games for catalog matches.
+  ('check_my_private_game_matches(integer)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

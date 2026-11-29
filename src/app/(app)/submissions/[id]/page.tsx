@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
-import { AddCopyForm } from "@/components/collection/add-copy-form";
+import { AddClaimForm } from "@/components/collection/add-claim-form";
 import { PageLayout } from "@/components/layout/page-layout";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ResubmitSubmissionForm } from "@/components/submissions/resubmit-submission-form";
@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { componentLabel, editionKindLabel } from "@/features/catalog/format";
 import { CURRENCIES } from "@/features/collection/currencies";
-import { formatDay, latestAcquisitionDate, mediumLabel } from "@/features/collection/details";
+import { formatDay, latestAcquisitionDate } from "@/features/collection/details";
 import { getMyDefaultCurrency } from "@/features/collection/queries";
 import { UUID, uuidv7 } from "@/features/collection/uuid";
 import { formValues, submissionName } from "@/features/submissions/display";
@@ -40,6 +40,10 @@ const NOTICES: Record<string, string> = {
   // M12b: the copy added with the submission.
   submitted_copy: "Submitted, and your copy is in your collection, awaiting catalog approval. An editor will review it.",
   submitted_no_copy: "Submitted. Your copy couldn't be added to your collection: you can add it below.",
+  // 4B-1c (decision B): the copy is kept without a release, or waits for the game.
+  submitted_claim:
+    "Submitted, and your copy is in your collection without a specific release, with what you told us. Once this release is in the catalog, you can identify it as your copy's release.",
+  submitted_copy_later: "Submitted. You can add your copy once this game is in the catalog: an editor will review it.",
   withdrawn: "The submission was withdrawn.",
   resubmitted: "Sent for review. An editor will look at it again.",
 };
@@ -106,6 +110,7 @@ async function SubmissionView({ params, searchParams }: { params: PageProps<"/su
     ? "Not sure yet: the editors identify the cartridge shell"
     : details.format.name;
   const region = details.region.code === "unknown" ? "Unknown, not confirmed" : details.region.label;
+  const claimPlatform = options?.platforms.find((p) => p.slug === details.platform.slug) ?? null;
 
   return (
     <article aria-labelledby="submission-title" className="flex flex-col gap-4">
@@ -220,19 +225,34 @@ async function SubmissionView({ params, searchParams }: { params: PageProps<"/su
         />
       </Section>
 
-      {canCopy && submission.release_id ? (
+      {/* 4B-1c (decision B): never a copy on the pending release. For a release of a published
+          game, the copy is added without a release, as the collector's own record; a new game's
+          copy waits until the game is in the catalog. */}
+      {canCopy && submission.release_id && !submission.created_game && submission.game_id && claimPlatform ? (
         <Section id="submission-copy" title="Your copy">
-          <AddCopyForm
-            key={submission.release_id}
-            releaseId={submission.release_id}
+          <p className="mb-3 text-sm text-muted-foreground" data-submission-copy="unidentified">
+            Your copy is added without a specific release, with what you submitted. Once this release is in the catalog, you can identify it as your copy&apos;s release.
+          </p>
+          <AddClaimForm
+            key={submission.id}
+            gameId={submission.game_id}
+            platformId={claimPlatform.id}
+            region={details.region.code === "unknown" ? null : details.region.code}
+            edition={details.edition_kind || details.edition_name ? { kind: details.edition_kind ?? null, name: details.edition_name ?? null } : null}
             initialItemId={uuidv7()}
-            initialCount={submission.my_copies}
+            initialCount={null}
             defaultCurrency={currency}
             currencies={CURRENCIES}
             maxDate={latestAcquisitionDate()}
-            mediumLabel={mediumLabel(details.format.category)}
-            components={details.components}
+            platform={{ slug: details.platform.slug, name: details.platform.short_name }}
+            submitLabel="Add without a specific release"
           />
+        </Section>
+      ) : canCopy && submission.created_game ? (
+        <Section id="submission-copy" title="Your copy">
+          <p className="text-sm text-muted-foreground" data-submission-copy="later">
+            You can add your copy once this game is in the catalog.
+          </p>
         </Section>
       ) : null}
 

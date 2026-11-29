@@ -1,4 +1,4 @@
-import { ChartColumn, CircleCheck, FlaskConical, GitMerge, Heart, LayoutGrid, Library, Plus, PlugZap, SearchX, TimerReset, TriangleAlert } from "lucide-react";
+import { ChartColumn, CircleCheck, Link2, FlaskConical, GitMerge, Heart, LayoutGrid, Library, Lock, Plus, PlugZap, SearchX, TimerReset, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,6 +14,7 @@ import { requireViewerWithHandle } from "@/features/account/queries";
 import { completenessLabel } from "@/features/collection/details";
 import {
   collectionHref,
+  type CollectionNotice,
   type CollectionParams,
   DEFAULT_PARAMS,
   readCollectionParams,
@@ -25,6 +26,7 @@ import type { CollectionSummary } from "@/features/collection/types";
 import { getMyPreservedTitles } from "@/features/exclusion/queries";
 import { isShelfPreviewEnabled } from "@/features/shelf/queries";
 import { getMyRecentMergedCopies } from "@/features/merge/queries";
+import { checkMyPrivateGameMatches, getMyPrivateGameSuggestions, type PrivateGameSuggestion } from "@/features/collection/private-games";
 
 export const metadata: Metadata = {
   title: "My Collection",
@@ -134,11 +136,52 @@ async function CollectionResults({ params, summary }: { params: CollectionParams
   );
 }
 
-function Notice({ notice }: { notice: "removed" | "already_removed" }) {
+const NOTICES: Record<CollectionNotice, string> = {
+  removed: "The copy was removed from your collection.",
+  already_removed: "That copy had already been removed.",
+  private_removed: "The private game and its copies were removed from your collection.",
+};
+
+/**
+ * M19 Phase 4: private games that may now be in the catalog, found by the monthly check. Each
+ * opens its copy's page, where the owner confirms the link (Phase 3); nothing is linked here.
+ */
+function CatalogSuggestions({ suggestions }: { suggestions: PrivateGameSuggestion[] }) {
+  const shown = suggestions.slice(0, 5);
+  return (
+    <section aria-labelledby="catalog-suggestions-heading" className="mb-4 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2.5 text-sm" data-catalog-suggestions="">
+      <h2 id="catalog-suggestions-heading" className="flex items-center gap-2 font-medium">
+        <Link2 aria-hidden="true" className="size-4 shrink-0" />
+        {suggestions.length === 1 ? "A private game may now be in the catalog" : `${suggestions.length} private games may now be in the catalog`}
+      </h2>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {shown.map((s) => (
+          <li key={s.privateGameId} data-suggestion={s.privateGameId} data-kind={s.kind} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words">
+              <span className="font-medium">{s.title}</span>{" "}
+              {s.kind === "wikidata"
+                ? `· Match found: “${s.game!.title}”, the catalog game for its Wikidata item.`
+                : s.game
+                  ? `· Possible match by title only: “${s.game.title}”. Check it's your game.`
+                  : "· Several catalog games share its title. Check whether one is yours."}
+            </span>
+            <Link href={`/collection/${s.itemId}#link-catalog`} className="text-primary-text underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring">
+              Review and confirm<span className="sr-only">: {s.title}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {suggestions.length > shown.length ? <p className="mt-2 text-muted-foreground">And {suggestions.length - shown.length} more in your private games.</p> : null}
+      <p className="mt-2 text-muted-foreground">Nothing changes until you confirm. Your copies and everything you recorded stay as they are.</p>
+    </section>
+  );
+}
+
+function Notice({ notice }: { notice: CollectionNotice }) {
   return (
     <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2.5 text-sm font-medium">
       <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-primary-text" />
-      {notice === "removed" ? "The copy was removed from your collection." : "That copy had already been removed."}
+      {NOTICES[notice]}
     </p>
   );
 }
@@ -149,7 +192,10 @@ async function CollectionView({ searchParams }: { searchParams: PageProps<"/coll
   const notice = readNotice(search);
   await requireViewerWithHandle(collectionHref(params));
 
-  const [summary, merged] = await Promise.all([getMyCollectionSummary(), getMyRecentMergedCopies()]);
+  // M19 Phase 4: the monthly check of the owner's private games runs on their visit, before
+  // its suggestions are read (database only, bounded, idempotent; it never links anything).
+  await checkMyPrivateGameMatches();
+  const [summary, merged, suggestions] = await Promise.all([getMyCollectionSummary(), getMyRecentMergedCopies(), getMyPrivateGameSuggestions()]);
   if (!summary.ok) return <Unavailable />;
 
   if (summary.data.total === 0) {
@@ -160,12 +206,20 @@ async function CollectionView({ searchParams }: { searchParams: PageProps<"/coll
           icon={Library}
           title="Your collection is empty"
           action={
-            <Button asChild size="lg">
-              <Link href="/explore">Find a game to add</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild size="lg">
+                <Link href="/explore">Find a game to add</Link>
+              </Button>
+              <Button asChild variant="secondary" size="lg">
+                <Link href="/collection/private/new">
+                  <Lock aria-hidden="true" />
+                  Add a Private Game
+                </Link>
+              </Button>
+            </div>
           }
         >
-          Find a game in Explore, choose the release you own and add it. Each physical copy you add appears here.
+          Find a game in Explore, choose the release you own and add it. Each physical copy you add appears here. A game that isn&apos;t in the catalog can be added as a private game, which only you can see.
         </EmptyState>
       </>
     );
@@ -195,6 +249,7 @@ async function CollectionView({ searchParams }: { searchParams: PageProps<"/coll
           </span>
         </p>
       ) : null}
+      {suggestions.length ? <CatalogSuggestions suggestions={suggestions} /> : null}
       <CollectionSummaryView summary={summary.data} params={params} />
       <CollectionFilters params={params} summary={summary.data} />
       <Suspense key={collectionHref(params)} fallback={<CollectionListSkeleton />}>
@@ -236,6 +291,12 @@ export default function CollectionPage({ searchParams }: PageProps<"/collection"
               <Link href="/collection/wishlist">
                 <Heart aria-hidden="true" />
                 Wishlist
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="/collection/private/new">
+                <Lock aria-hidden="true" />
+                Add a Private Game
               </Link>
             </Button>
             <Button asChild variant="secondary" size="lg">

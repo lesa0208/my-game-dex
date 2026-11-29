@@ -3,6 +3,7 @@ import type { StaticImageData } from "next/image";
 import manifest from "@/assets/collection/manifest.json";
 import gameBoy from "@/assets/collection/media/game-boy.webp";
 import gba from "@/assets/collection/media/gba.webp";
+import hucard from "@/assets/collection/media/hucard.webp";
 import megaDrive from "@/assets/collection/media/mega-drive.webp";
 import n64 from "@/assets/collection/media/n64.webp";
 import nes from "@/assets/collection/media/nes.webp";
@@ -14,7 +15,7 @@ import type { MediaKind, Region } from "@/features/shelf/browse";
 
 // The physical shells, made by scripts/derive-collection-art.mjs: cartridges derived
 // from the owner's references, disc cases drawn as exact front-view geometry around
-// their references' printed spine bands. The script also writes each label recess (or
+// their references' printed spine bands, the PC Engine HuCard drawn as exact geometry. The script also writes each label recess (or
 // case cover) to manifest.json as percentages of the image. A game's own artwork is a
 // separate layer laid over that recess.
 
@@ -27,6 +28,13 @@ export type Shell = {
   radius: string;
   /** A disc case: the insert sits behind clear plastic, so it gets a stronger sheen. */
   isCase: boolean;
+  /**
+   * Whether a copy may be drawn with a generated placeholder label. The HuCard and the SNES
+   * cartridge may not: their label area stays blank until the release's approved artwork exists.
+   */
+  generatedLabel: boolean;
+  /** A blank label's tone: the dark recess of most shells, or the HuCard's light, unprinted label area. */
+  blankTone: "dark" | "light";
 };
 
 const IMAGES: Record<ShellKey, StaticImageData> = {
@@ -36,6 +44,7 @@ const IMAGES: Record<ShellKey, StaticImageData> = {
   n64,
   "game-boy": gameBoy,
   gba,
+  hucard,
   "mega-drive": megaDrive,
   playstation,
   saturn,
@@ -48,6 +57,7 @@ const RADIUS: Record<ShellKey, string> = {
   n64: "9% 9% 4% 4% / 6% 6% 3% 3%",
   "game-boy": "3%",
   gba: "3% / 5%",
+  hucard: "0.6%",
   "mega-drive": "2%",
   playstation: "0.5%",
   saturn: "0.5%",
@@ -55,8 +65,15 @@ const RADIUS: Record<ShellKey, string> = {
 
 const CASE_KEYS: ReadonlySet<ShellKey> = new Set(["playstation", "saturn"]);
 
+/**
+ * Shells never drawn with a generated label: the HuCard, and (after the label pilot) the SNES
+ * cartridge, whose label recess is blank unless the release's approved label is printed in it.
+ */
+const NO_GENERATED_LABEL: ReadonlySet<ShellKey> = new Set(["hucard", "snes-ntsc-u", "snes-pal"]);
+
 function shell(key: ShellKey): Shell {
-  return { image: IMAGES[key], label: manifest.media[key].label, radius: RADIUS[key], isCase: CASE_KEYS.has(key) };
+  const card = key === "hucard";
+  return { image: IMAGES[key], label: manifest.media[key].label, radius: RADIUS[key], isCase: CASE_KEYS.has(key), generatedLabel: !NO_GENERATED_LABEL.has(key), blankTone: card ? "light" : "dark" };
 }
 
 const KEYS: Record<MediaKind, readonly ShellKey[]> = {
@@ -66,6 +83,7 @@ const KEYS: Record<MediaKind, readonly ShellKey[]> = {
   "gb-cart": ["game-boy"],
   "gba-cart": ["gba"],
   "md-cart": ["mega-drive"],
+  hucard: ["hucard"],
   "ps1-case": ["playstation"],
   "saturn-case": ["saturn"],
 };
@@ -78,6 +96,13 @@ const KEYS: Record<MediaKind, readonly ShellKey[]> = {
 export function shellFor(kind: MediaKind, region: Region): Shell {
   if (kind === "snes-cart") return shell(region === "NTSC-U" ? "snes-ntsc-u" : "snes-pal");
   return shell(KEYS[kind][0]);
+}
+
+/** Width over height of a shell's label recess, in pixels: what a release label must fit. */
+export function recessAspect(kind: MediaKind, region: Region) {
+  const key = kind === "snes-cart" ? (region === "NTSC-U" ? "snes-ntsc-u" : "snes-pal") : KEYS[kind][0];
+  const { width, height, label } = manifest.media[key];
+  return (label.width * width) / (label.height * height);
 }
 
 /** Disc media in a jewel case, as opposed to a cartridge. */

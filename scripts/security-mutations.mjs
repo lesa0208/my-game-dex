@@ -501,8 +501,10 @@ export const m7b1Mutations = [
   sql("submission notices unconstrained", "pgtap", "alter table public.notifications drop constraint notifications_shape;"),
 ];
 
-const USABLE = "private.lock_usable_release(uuid, uuid)";
-const RELINK = "public.relink_my_copy(uuid, uuid)";
+// M18b 4B-1c: a signed-in client's copies are checked by lock_assignable_release (lock_usable_release
+// is the maintenance path), and moving a copy is move_my_copy (relink_my_copy is revoked).
+const ASSIGNABLE = "private.lock_assignable_release(uuid)";
+const MOVE = "public.move_my_copy(uuid, uuid, jsonb, bigint, boolean)";
 
 export const m7b2aMutations = [
   // Piece records survive a change of release
@@ -511,16 +513,15 @@ export const m7b2aMutations = [
   // The late check
   sql("adding a copy skips the late release check", "both", "drop trigger check_copy_release on public.collection_items;"),
   sql("moving a copy skips the late release check", "pgtap", "drop trigger check_copy_release_move on public.collection_items;"),
-  sql("the late check takes a key-share lock", "api", rewrite(USABLE, "for share;", "for key share;")),
-  sql("the late check ignores the release's status", "both", rewrite(USABLE, "  if not found or not (rel.status = 'published'", "  if not found or false and not (rel.status = 'published'")),
-  sql("the late check isn't null-safe", "pgtap", rewrite(USABLE, "or (rel.submitted_by is not null and rel.submitted_by = p_owner", "or (rel.submitted_by = p_owner")),
-  // Relinking
-  sql("another user's copy can be moved", "both", rewrite(RELINK, "c.owner_id = v_me", "true")),
-  sql("a copy moves to another platform", "pgtap", rewrite(RELINK, "if v_target.platform_id is distinct from v_source.platform_id then", "if false then")),
-  sql("a suspended owner can move copies", "pgtap", rewrite(RELINK, "if not private.is_active_user() then", "if false then")),
-  sql("relinking locks the copy before the releases", "api", rewrite(RELINK, "  perform 1 from public.releases r where r.id in (v_from, p_release) order by r.id for share;\n", "")),
+  sql("the late check takes a key-share lock", "api", rewrite(ASSIGNABLE, "for share;", "for key share;")),
+  sql("the late check ignores the release's eligibility", "both", rewrite(ASSIGNABLE, "  if not found or private.release_link_problem(rel) is not null then", "  if not found then")),
+  // Moving (4B-1c: move_my_copy)
+  sql("another user's copy can be moved", "both", rewrite(MOVE, "where c.id = p_item and c.owner_id = v_me for update;", "where c.id = p_item for update;")),
+  sql("a copy moves to another platform", "pgtap", rewrite(MOVE, "  if v_release.platform_id is distinct from v_source_platform then", "  if false then")),
+  sql("a suspended owner can move copies", "pgtap", rewrite(MOVE, "  if not private.is_active_user() then", "  if false then")),
+  sql("moving locks the copy before the releases", "api", rewrite(MOVE, "  order by r.id for share;\n", "  and false;\n")),
   sql("clients may change a copy's release directly", "both", "grant update (release_id) on public.collection_items to authenticated;"),
-  sql("visitors may call relinking", "pgtap", `grant execute on function ${RELINK} to anon;`),
+  sql("visitors may call moving", "pgtap", `grant execute on function ${MOVE} to anon;`),
 ];
 
 const EXCLUDE = "public.exclude_release(uuid, text, text, text, text, boolean, boolean)";
@@ -1161,4 +1162,83 @@ export const m15Mutations = [
   sql("a member trail ignores the recorded order", "pgtap", rewrite(M15_MEMBER, "order by e.occurred_at, coalesce(e.seq, 0), e.id", "order by e.occurred_at, e.id")),
 ];
 
-export const suites = { m2: m2Mutations, m3: m3Mutations, m4: m4Mutations, m4b: m4bMutations, m5a: m5aMutations, m5b: m5bMutations, m5c: m5cMutations, m6: m6Mutations, m7a: m7aMutations, m7b1: m7b1Mutations, m7b2a: m7b2aMutations, m7b2b: m7b2bMutations, m7b2c: m7b2cMutations, m8: m8Mutations, m10a: m10aMutations, m10b: m10bMutations, m10c: m10cMutations, "m10c-review": m10cReviewMutations, m10d: m10dMutations, m10e: m10eMutations, m10i: m10iMutations, m11a1: m11a1Mutations, "m11a2-invitations": m11a2InvitationMutations, m11b1a: m11b1aMutations, m11b1b: m11b1bMutations, m12a: m12aMutations, m12b: m12bMutations, m15: m15Mutations };
+// M18b Phase 4B: release evidence, the publication gate, exact-release assignment, linking, Move and
+// claim corrections. Checked by pgTAP 65-68 and db-copy-linking-checks.
+const M18B_PUBLISH = "public.publish_release(uuid, text, bigint)";
+const M18B_LINK = "public.link_my_copy_to_release(uuid, uuid, bigint, jsonb)";
+const M18B_MOVE = "public.move_my_copy(uuid, uuid, jsonb, bigint, boolean)";
+const M18B_CLAIM = "public.set_my_copy_claim(uuid, jsonb, jsonb)";
+const M18B_INDEPENDENT = "private.evidence_independence_problem(uuid, public.releases, private.release_physical_evidence)";
+export const m18bMutations = [
+  sql("a release is published without evidence", "pgtap", rewrite(M18B_PUBLISH,
+    "  if not exists (select 1 from private.release_physical_evidence e\n                 where e.release_id = p_release and e.status = 'accepted' and e.attested_revision = v_release.revision) then\n    raise exception 'evidence required'",
+    "  if false then\n    raise exception 'evidence required'")),
+  sql("a publisher publishes on evidence only they accepted", "pgtap", rewrite(M18B_PUBLISH, "                   and e.accepted_by is distinct from v_me) then", "                   ) and false then")),
+  sql("publication leaves its evidence on the old revision", "pgtap", rewrite(M18B_PUBLISH,
+    "  update private.release_physical_evidence e set attested_revision = (select r.revision from public.releases r where r.id = p_release)\n  where e.release_id = p_release and e.status = 'accepted' and e.attested_revision = v_release.revision;",
+    "")),
+  sql("evidence is accepted by whoever recorded it", "pgtap", rewrite(M18B_INDEPENDENT,
+    "    when p_evidence.recorded_by is not distinct from p_me or p_evidence.supplied_by is not distinct from p_me then 'own evidence'", "    when false then 'own evidence'")),
+  sql("evidence qualifies for any revision", "pgtap", rewrite("private.release_evidence_current(public.releases)", " and e.attested_revision = p_release.revision", "")),
+  sql("a link replaces a conflicting recorded region", "pgtap", rewrite(M18B_LINK, "  if pg_catalog.cardinality(v_conflicts) > 0 then", "  if false then")),
+  sql("a link ignores the copy the owner reviewed", "both", rewrite(M18B_LINK, "  if private.copy_identity(v_item) is distinct from p_expected_copy then", "  if false then")),
+  sql("a move changes a game without confirmation", "pgtap", rewrite(M18B_MOVE, "and not coalesce(p_confirm_other_game, false) then", "and false then")),
+  sql("a claim correction changes the game", "pgtap", rewrite(M18B_CLAIM, "  if v_game is distinct from v_source_game then", "  if false then")),
+  sql("a client's copy skips the assignment check", "pgtap", rewrite("private.check_new_copy_release()", "    if private.client_session() then", "    if false then")),
+  sql("the legacy identity function is callable again", "pgtap", "grant execute on function public.set_my_copy_identity(uuid, jsonb) to authenticated;"),
+  sql("a collector reads a release's evidence", "pgtap", rewrite("public.get_release_evidence(uuid)", "  v_me := private.require_active_staff('catalog_editor');", "  v_me := (select auth.uid());")),
+  sql("the public picker names a release's revision", "both", rewrite("public.get_release_picker(text, text, text, uuid)",
+    "'exact_copy', private.release_link_problem(r) is null)", "'exact_copy', private.release_link_problem(r) is null, 'revision', r.revision)")),
+  sql("a withdrawal doesn't wait for a link", "api", rewrite("public.withdraw_release_evidence(uuid, text)", "  perform 1 from public.releases r where r.id = v_release_id for update;\n", "")),
+];
+
+// M19 Phase 1: private games (20261228100000_m19_private_games). Owner-only reads, no client
+// writes, the composite key that keeps a copy the owner's, the owner checks in each function,
+// the confirmed platform move, the last-copy removal and its locks. Checked by pgTAP 69 and
+// db-private-games-checks.
+const M19_ADD = "public.add_private_game(uuid, text, uuid, jsonb, jsonb)";
+const M19_ADD_COPY = "public.add_private_game_copy(uuid, uuid, jsonb, jsonb)";
+const M19_UPDATE = "public.update_private_game(uuid, text, uuid, integer)";
+const M19_CLAIM = "public.set_my_private_copy_claim(uuid, jsonb)";
+const M19_REMOVE = "public.remove_private_game(uuid)";
+const M19_EMPTY = "private.remove_empty_private_game()";
+const M19_READ = "drop policy private_games_read_own on public.private_games; create policy private_games_read_own on public.private_games for select to authenticated using";
+export const m19Mutations = [
+  // Reads
+  sql("private games readable by every user", "both", `${M19_READ} (true);`),
+  sql("private games readable through an ended session", "pgtap", `${M19_READ} (owner_id = (select auth.uid()));`),
+  sql("signed-out clients may read private games", "both", "grant select on public.private_games to anon;"),
+  sql("the secret key reads private games", "both", "grant select on public.private_games to service_role;"),
+  // No client writes
+  sql("clients may write private games directly", "both",
+    "grant insert, update, delete on public.private_games to authenticated; create policy x on public.private_games for all to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));"),
+  sql("clients may set a copy's private game", "both", "grant update (private_game_id) on public.collection_items to authenticated;"),
+  // The copies' rows
+  sql("a copy may name another collector's private game", "pgtap",
+    "alter table public.collection_items drop constraint collection_items_private_game_fkey; alter table public.collection_items add constraint collection_items_private_game_fkey foreign key (private_game_id) references public.private_games (id) on delete cascade;"),
+  sql("a private game's copy may be public", "pgtap", "alter table public.collection_items drop constraint collection_items_private_game_private;"),
+  sql("the duplicate check compares letter case", "both",
+    "drop index public.private_games_title_key; create unique index private_games_title_key on public.private_games (owner_id, platform_id, title);"),
+  // The owner checks
+  sql("an ended session may add private games", "pgtap", rewrite(M19_ADD, "  if v_me is null or not (select private.session_is_live()) then", "  if v_me is null then")),
+  sql("a suspended collector may add private games", "both", rewrite(M19_ADD, "  if not (select private.is_active_user()) then\n    raise exception 'account not active'", "  if false then\n    raise exception 'account not active'")),
+  sql("anyone may add a copy to a private game", "both", rewrite(M19_ADD_COPY, "where g.id = p_private_game and g.owner_id = v_me for key share;", "where g.id = p_private_game for key share;")),
+  sql("anyone may edit a private game", "both", rewrite(M19_UPDATE, "where g.id = p_private_game and g.owner_id = v_me for update;", "where g.id = p_private_game for update;")),
+  sql("anyone may change a private copy's region or edition", "pgtap", rewrite(M19_CLAIM, "c.id = p_item and c.owner_id = v_me and c.private_game_id is not null for update", "c.id = p_item and c.private_game_id is not null for update")),
+  sql("anyone may remove a private game", "both", `${rewrite(M19_REMOVE, "perform 1 from public.private_games g where g.id = p_private_game and g.owner_id = v_me for update;", "perform 1 from public.private_games g where g.id = p_private_game for update;")} ${rewrite(M19_REMOVE, "delete from public.private_games g where g.id = p_private_game and g.owner_id = v_me;", "delete from public.private_games g where g.id = p_private_game;")}`),
+  sql("signed-out clients may call the private game functions", "pgtap", `grant execute on function ${M19_ADD} to anon;`),
+  // The confirmed platform move
+  sql("a platform move needs no confirmation", "both", rewrite(M19_UPDATE, "  if p_platform <> v_game.platform_id\n     and p_confirm_copies", "  if false\n     and p_confirm_copies")),
+  sql("any confirmation moves every copy", "both", rewrite(M19_UPDATE, "and p_confirm_copies is distinct from (select", "and p_confirm_copies is null and 0 is distinct from (select")),
+  sql("a platform move isn't the owner's change in the copies' history", "pgtap", rewrite("private.record_copy_identity_change()",
+    "      when new.private_game_id is not null and pg_catalog.current_setting('mgd.private_game_change', true) = new.private_game_id::text then 'owner'\n", "")),
+  // A private copy stays one until Phase 3
+  sql("a private copy may be put on a release", "pgtap", rewrite("private.check_moved_copy_release()",
+    "  if old.private_game_id is not null and new.private_game_id is not distinct from old.private_game_id", "  if false")),
+  // The last copy, and the locks
+  sql("a private game outlives its last copy", "both", rewrite(M19_EMPTY, "  if found and not exists", "  if false and not exists")),
+  sql("removing a last copy doesn't lock its game", "api", rewrite(M19_EMPTY, "where g.id = old.private_game_id for update;", "where g.id = old.private_game_id;")),
+  sql("an added copy doesn't lock its game", "api", rewrite(M19_ADD_COPY, "and g.owner_id = v_me for key share;", "and g.owner_id = v_me;")),
+];
+
+export const suites = { m2: m2Mutations, m3: m3Mutations, m4: m4Mutations, m4b: m4bMutations, m5a: m5aMutations, m5b: m5bMutations, m5c: m5cMutations, m6: m6Mutations, m7a: m7aMutations, m7b1: m7b1Mutations, m7b2a: m7b2aMutations, m7b2b: m7b2bMutations, m7b2c: m7b2cMutations, m8: m8Mutations, m10a: m10aMutations, m10b: m10bMutations, m10c: m10cMutations, "m10c-review": m10cReviewMutations, m10d: m10dMutations, m10e: m10eMutations, m10i: m10iMutations, m11a1: m11a1Mutations, "m11a2-invitations": m11a2InvitationMutations, m11b1a: m11b1aMutations, m11b1b: m11b1bMutations, m12a: m12aMutations, m12b: m12bMutations, m15: m15Mutations, m18b: m18bMutations, m19: m19Mutations };

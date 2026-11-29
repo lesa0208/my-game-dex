@@ -202,11 +202,24 @@ export function relinkErrorMessage(message: unknown): string {
     case "item unavailable":
       return "This copy isn't in your collection any more.";
     case "release unavailable":
-      return "That release can't hold copies. Choose another one.";
+      return "That release can't take an exact copy right now. Choose another one.";
     case "other platform":
       return "A copy can only move to a release for the same platform. For another platform, add it as a new copy.";
+    // 4B-1c
+    case "copy changed":
+    case "release changed":
+      return "This copy or the release changed while you were looking. Reload the page and check again.";
+    case "confirm other game":
+      return "That release is of another game. Confirm that your copy is that game to move it.";
+    case "identify instead":
+    case "copy identified":
+    case "copy preserved":
+      return "This copy can't be changed this way any more. Reload the page and try again.";
     case "request conflict":
       return "This copy changed while you were choosing. Reload the page and try again.";
+    // 4B-1b (L3): identifying a copy never replaces the region or edition its owner recorded.
+    case "identity conflict":
+      return "The region or edition you recorded for this copy doesn't match this release. If your record is wrong, fix it under \"Change the region or edition\" first, then link it.";
     default:
       return "The copy couldn't be moved. Try again.";
   }
@@ -217,8 +230,12 @@ export function addErrorMessage(message: unknown): { text: string; renewId: bool
   switch (message) {
     case "account not active":
       return { text: "Your account can't add copies right now.", renewId: false };
+    // 4B-1c: never silently added without a release instead: the owner chooses that themselves.
     case "release unavailable":
-      return { text: "This release can't be added to a collection.", renewId: false };
+      return {
+        text: "This release can't be added as your exact copy: its details aren't confirmed by evidence in the catalog yet. Nothing was added. You can add your copy without choosing a release instead.",
+        renewId: false,
+      };
     case "collection limit reached":
       return { text: "Your collection has reached its limit of 100,000 copies.", renewId: false };
     case "invalid details":
@@ -277,6 +294,7 @@ const STATUS_LABELS: Record<CopyStatus, string | null> = {
   not_approved: "Not approved",
   invalid: "No longer in the catalog",
   unidentified: "Exact release not identified",
+  private: "Private game",
 };
 
 /** Null for an ordinary copy, which needs no label. */
@@ -338,6 +356,7 @@ const OWNERSHIP_STATUS: Record<CopyStatus, string> = {
   not_approved: "Not approved",
   unidentified: "Exact release not identified",
   invalid: "Preserved, not counted",
+  private: "Private game",
 };
 
 export function ownershipStatusLabel(status: CopyStatus) {
@@ -377,9 +396,10 @@ export function ownershipEntryLine(entry: {
 export function historyIdentityText(identity: Record<string, string | null> | null, regionLabels: Map<string, string>) {
   if (!identity) return "Not recorded";
   if (identity.release_id) return "Linked to a release in the catalog";
+  const privateGame = "private_game_id" in identity;
   const region = identity.region_code ? (regionLabels.get(identity.region_code) ?? identity.region_code) : "Region not sure";
   const edition = identity.edition_name ?? (identity.edition_kind ? (EDITION_KINDS[identity.edition_kind] ?? identity.edition_kind) : null) ?? "Edition not sure";
-  return `Exact release not identified: ${region} · ${edition}`;
+  return `${privateGame ? "Private game" : "Exact release not identified"}: ${region} · ${edition}`;
 }
 
 /** M12b: who made a change in a copy's history. */
@@ -418,10 +438,31 @@ export function claimErrorMessage(message: unknown): { text: string; renewId: bo
       return { text: "That release can't hold copies. Choose another one.", renewId: false };
     case "other platform":
       return { text: "A copy stays on its platform. For another platform, add it as a new copy.", renewId: false };
+    // 4B-1c
+    case "other game":
+      return { text: "A correction keeps the copy's game. To change the game, move it to a release of the right game.", renewId: false };
+    case "copy changed":
+      return { text: "This copy changed while you were looking. Reload the page and check again.", renewId: false };
     case "collection limit reached":
       return { text: "Your collection has reached its limit of 100,000 copies.", renewId: false };
     case "invalid details":
       return { text: "Some details don't fit together. Check them and try again.", renewId: false };
+    // M19: private games
+    case "invalid title":
+      return { text: "Enter the game's title, up to 200 characters.", renewId: false };
+    case "private game unavailable":
+      return { text: "This private game isn't in your collection any more.", renewId: false };
+    case "private game exists":
+      return { text: "You already have a private game with this title on that platform.", renewId: false };
+    case "confirm platform change":
+      return { text: "Moving the game to another platform moves every copy of it. Check the number of copies below and confirm the move.", renewId: false };
+    // M19 Phase 3
+    case "confirm copies":
+      return { text: "The number of copies changed. Reload the page, check what will move and confirm again.", renewId: false };
+    case "private game copy":
+      return { text: "A private game's copy can't be moved to a catalog release yet.", renewId: false };
+    case "invalid identity":
+      return { text: "Choose a region and edition from the lists, or Not sure.", renewId: false };
     case "invalid item id":
     case "request conflict":
       return { text: "This page was open too long. Try again.", renewId: true };

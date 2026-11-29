@@ -3,9 +3,11 @@
  * page's messages. Pure, so it can be tested without a server. src/features/export/server.ts
  * reads the data, as the person, and streams what this shapes.
  *
- * Format "my-game-dex-export", version 3 (M12a, version 2: a copy may be unidentified,
+ * Format "my-game-dex-export", version 4 (M12a, version 2: a copy may be unidentified,
  * with status "unidentified" or "invalid", a null release and a "claim"; M12 W2,
- * version 3: the wishlist): one JSON object, written in this key order:
+ * version 3: the wishlist; M19, version 4: a copy may be of the person's own private game,
+ * with status "private", a null game and release, a "claim" and a "private_game"): one JSON
+ * object, written in this key order:
  *   format, version, exported_at, notice, account, profile, preferences, authenticators,
  *   collection (an array), wishlist (an array), submissions (an array), not_included,
  *   complete (true, last).
@@ -13,7 +15,7 @@
  */
 
 export const EXPORT_FORMAT = "my-game-dex-export";
-export const EXPORT_VERSION = 3;
+export const EXPORT_VERSION = 4;
 /** Wishlist entries per page of get_my_wishlist (its own maximum); W1 allows 10,000 an account. */
 export const WISHLIST_PAGE = 100;
 export const EXPORT_MAX_WISHES = 10_000;
@@ -44,10 +46,17 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 /**
  * A copy's status as the collection pages show it (M6/M7): from the copy and its release,
- * if readable. M12a: a copy that names no release is "unidentified" while active.
+ * if readable. M12a: a copy that names no release is "unidentified" while active; M19: a copy
+ * of a private game is "private".
  */
-export function copyStatus(recordStatus: unknown, releaseStatus: unknown, unidentified = false): "owned" | "pending" | "not_approved" | "invalid" | "unidentified" {
+export function copyStatus(
+  recordStatus: unknown,
+  releaseStatus: unknown,
+  unidentified = false,
+  privateGame = false,
+): "owned" | "pending" | "not_approved" | "invalid" | "unidentified" | "private" {
   if (recordStatus === "invalid_preserved") return "invalid";
+  if (privateGame) return "private";
   if (unidentified) return "unidentified";
   if (releaseStatus === "published") return "owned";
   if (releaseStatus === "rejected") return "not_approved";
@@ -63,6 +72,8 @@ export type Lookups = {
   formats: Map<string, Row>;
   /** get_my_preserved_titles, for copies whose release was excluded from the catalog. */
   preserved: Map<string, Row>;
+  /** M19: the person's own private games, by id. */
+  privateGames?: Map<string, Row>;
 };
 
 function platformOf(lookups: Lookups, id: unknown): Row | null {
@@ -121,10 +132,13 @@ function releaseOf(item: Row, lookups: Lookups): { release: Row | null; game: Ro
 /** One copy, with its owner-only details and pieces. Every copy is its own entry, duplicates included. */
 export function shapeCopy(item: Row, priv: Row | undefined, pieces: Row[], lookups: Lookups): Row {
   const claimed = item.release_id == null;
-  const { release, game } = claimed ? { release: null, game: claimedGame(item, lookups) } : releaseOf(item, lookups);
+  // M19: a copy of the person's own private game names no catalog game.
+  const privateGame = item.private_game_id != null;
+  const { release, game } = privateGame ? { release: null, game: null } : claimed ? { release: null, game: claimedGame(item, lookups) } : releaseOf(item, lookups);
+  const ownGame = privateGame ? lookups.privateGames?.get(String(item.private_game_id)) : undefined;
   return {
     id: item.id,
-    status: copyStatus(item.record_status, lookups.releases.get(String(item.release_id))?.status, claimed),
+    status: copyStatus(item.record_status, lookups.releases.get(String(item.release_id))?.status, claimed, privateGame),
     record_status: item.record_status,
     invalidated_at: item.invalidated_at ?? null,
     added_at: item.created_at,
@@ -147,6 +161,8 @@ export function shapeCopy(item: Row, priv: Row | undefined, pieces: Row[], looku
     release,
     // M12a: what an unidentified copy claims; null for a copy that names a release.
     claim: claimed ? claimOf(item, lookups) : null,
+    // M19: the private game, for a copy of one; else null.
+    private_game: privateGame ? { id: item.private_game_id, title: ownGame?.title ?? null } : null,
   };
 }
 

@@ -94,8 +94,13 @@ async function signedOut() {
     const { response } = await visitor.get(path);
     check(`${path} sends a visitor to sign in`, isRedirect(response) && location(response).includes(`next=${encodeURIComponent(path)}`));
   }
+  // Since M17b the game page reaches the step-by-step add (its release cards' add links), and the steps
+  // link to submitting a release the catalog doesn't have.
   const game = await visitor.get("/games/starfall-odyssey");
-  check("a game page links to submitting a missing release", game.html.includes('href="/submit?game=starfall-odyssey"'));
+  const addHref = /href="(\/games\/starfall-odyssey\/add[^"]*)"/.exec(game.html)?.[1]?.replace(/&amp;/g, "&");
+  check("a game page links to adding a copy step by step", Boolean(addHref), "no link");
+  const steps = addHref ? await visitor.get(addHref) : null;
+  check("whose steps link to submitting a missing release", Boolean(steps?.html.includes('href="/submit?game=starfall-odyssey"')));
   const nothing = await visitor.get("/explore?q=qzsnothinghere");
   check("a search with no results links to submitting a game, starting from the search", nothing.html.includes('href="/submit?title=qzsnothinghere"'));
 }
@@ -149,11 +154,13 @@ async function privacy({ owner, id }) {
 async function copyOfPending({ owner, id }) {
   section("A copy of the pending release");
   const page = await owner.browser.get(`/submissions/${id}`);
-  const add = formWith(page.html, "release_id");
-  check("the submission offers to add your copy", Boolean(add));
-  await owner.browser.submit(`/submissions/${id}`, add, {});
+  // 4B-1c (decision B): no copy goes onto a pending release; a new game's copy is added once the game is in.
+  check("the submission offers no copy on the pending release, and says when it can be added",
+    !formWith(page.html, "release_id") && plain(page.html).includes("You can add your copy once this game is in the catalog"));
   const release = psql(`select release_id from public.catalog_change_requests where id = '${id}';`);
-  check("the copy is added", count(`select count(*) from public.collection_items where owner_id = '${owner.id}' and release_id = '${release}';`) === 1);
+  // A copy made on a pending release before 4B-1c is kept: the rest reads such a record, inserted as it exists.
+  psql(`insert into public.collection_items (id, owner_id, release_id) values (private.uuid_v7(), '${owner.id}', '${release}');`);
+  check("the legacy copy is there", count(`select count(*) from public.collection_items where owner_id = '${owner.id}' and release_id = '${release}';`) === 1);
   const list = await owner.browser.get("/collection");
   check("My Collection shows it as awaiting catalog approval", plain(list.html).includes("Qzs Comet Rally") && plain(list.html).includes("Awaiting catalog approval"));
   const copy = psql(`select id from public.collection_items where owner_id = '${owner.id}' and release_id = '${release}';`);

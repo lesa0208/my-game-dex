@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownUp, LayoutGrid, List, Search, SearchX, SlidersHorizontal, Star, X } from "lucide-react";
+import { ArrowDownUp, LayoutGrid, List, Lock, Search, SearchX, SlidersHorizontal, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
@@ -252,9 +252,11 @@ function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
                   systemLabel={systemLabel}
                   sizes="(min-width: 1280px) 130px, (min-width: 768px) 16vw, 31vw"
                   interactive
+                  blank={item.privateGame}
+                  label={item.label}
                 />
               </span>
-              <ShelfCaption title={item.title} favorite={favorites && item.favorite} />
+              <ShelfCaption title={item.title} favorite={favorites && item.favorite} privateGame={item.privateGame} />
             </Link>
             <ShelfBoard />
           </li>
@@ -274,7 +276,7 @@ function ListView({ items, systemLabel, favorites }: ViewProps) {
         return (
           <li key={item.key} className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03] sm:gap-4 sm:px-4">
             <div className="w-12 shrink-0 sm:w-14">
-              <GameMedia media={item.media} seed={item.labelSeed} title={item.title} systemLabel={systemLabel} sizes="56px" />
+              <GameMedia media={item.media} seed={item.labelSeed} title={item.title} systemLabel={systemLabel} sizes="56px" blank={item.privateGame} label={item.label} />
             </div>
             <div className="min-w-0 flex-1">
               <Link
@@ -285,8 +287,14 @@ function ListView({ items, systemLabel, favorites }: ViewProps) {
               </Link>
               {favorites && item.favorite ? <Star aria-label="Favorite" className="ml-1.5 inline size-3.5 -translate-y-px fill-amber-300 text-amber-300" /> : null}
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.details}</p>
-              {item.note || !item.media ? (
+              {item.note || !item.media || item.privateGame ? (
                 <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                  {item.privateGame ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-muted-foreground" data-private-marker="">
+                      <Lock aria-hidden="true" className="size-3" />
+                      Private
+                    </span>
+                  ) : null}
                   {item.note ? <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5">{item.note}</span> : null}
                   {!item.media ? <span className="rounded-md border px-1.5 py-0.5 text-muted-foreground">{item.format ?? "Format not recorded"}</span> : null}
                 </p>

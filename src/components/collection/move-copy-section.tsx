@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { getReleasePicker, searchCatalog } from "@/features/catalog/queries";
 import type { PickerRelease } from "@/features/catalog/types";
 import { claimLine, releaseLine } from "@/features/collection/details";
+import { getMyMoveTarget } from "@/features/collection/queries";
 import { type CollectionParams, collectionQuery, type MoveParams, moveHref } from "@/features/collection/list-params";
 import type { CopyDetail } from "@/features/collection/types";
 
@@ -49,8 +50,12 @@ export async function MoveCopySection({
     move.query ? searchCatalog(move.query, platform?.slug ?? null, null).catch(() => null) : null,
   ]);
   const game = picker?.ok && picker.data ? picker.data.game : null;
-  const releases = picker?.ok && picker.data ? picker.data.releases.filter((r) => r.id !== copy.release?.id && (!platform || r.platform.slug === platform.slug)) : [];
+  const onPlatform = picker?.ok && picker.data ? picker.data.releases.filter((r) => r.id !== copy.release?.id && (!platform || r.platform.slug === platform.slug)) : [];
+  // 4B-1c: only releases that can take an exact copy now are offered; the others are counted.
+  const releases = onPlatform.filter((r) => r.exactCopy);
+  const unavailable = onPlatform.length - releases.length;
   const chosen = move.release ? releases.find((r) => r.id === move.release) ?? null : null;
+  const target = chosen ? await getMyMoveTarget(copy.id, chosen.id).catch(() => null) : null;
   const games = search?.ok ? search.data.items.filter((i) => i.kind === "game").slice(0, 10) : [];
   const backFields = [...new URLSearchParams(collectionQuery(back)).entries()];
 
@@ -65,9 +70,20 @@ export async function MoveCopySection({
           {current}
         </p>
 
-        {chosen && game ? (
+        {chosen && game && target ? (
           <>
-            <MoveCopyForm itemId={copy.id} releaseId={chosen.id} from={current} to={`${game.title} (${pickerLine(chosen)})`} back={back} />
+            <MoveCopyForm
+              itemId={copy.id}
+              releaseId={chosen.id}
+              from={current}
+              to={`${game.title} (${pickerLine(chosen)})`}
+              back={back}
+              op={target.identify ? "link" : "move"}
+              expectedCopy={target.expected_copy}
+              expectedRevision={target.revision}
+              otherGame={target.other_game}
+              conflicts={target.conflicts}
+            />
             <p className="text-sm">
               <Link href={moveHref(copy.id, back, { game: game.slug })} className="text-primary-text underline underline-offset-4">
                 Choose a different release
@@ -96,8 +112,17 @@ export async function MoveCopySection({
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1 text-sm text-muted-foreground">The catalog has no other release of this game{platform ? ` for ${platform.name}` : ""}.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {unavailable ? "None of this game's releases" : "The catalog has no other release of this game"}
+                    {platform ? ` for ${platform.name}` : ""}
+                    {unavailable ? " can take an exact copy yet." : "."}
+                  </p>
                 )}
+                {releases.length && unavailable ? (
+                  <p className="mt-2 text-sm text-muted-foreground" data-move-unavailable={unavailable}>
+                    {unavailable === 1 ? "1 other release isn't" : `${unavailable} other releases aren't`} confirmed by evidence yet, so {unavailable === 1 ? "it" : "they"} can&apos;t be chosen.
+                  </p>
+                ) : null}
               </section>
             ) : null}
 

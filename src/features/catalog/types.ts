@@ -88,6 +88,11 @@ export type PickerRelease = {
   releaseDate: CatalogDate | null;
   components: { kind: string; label: string | null; quantity: number; format: string | null }[];
   requirements: { code: string; label: string; level: string; note: string | null }[];
+  /**
+   * 4B-1c: whether a copy can be added or identified as exactly this release now: published with
+   * accepted physical evidence for its current revision. The database decides; this only says it.
+   */
+  exactCopy: boolean;
 };
 
 export type ReleasePicker = {

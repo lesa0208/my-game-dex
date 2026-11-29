@@ -197,7 +197,10 @@ try {
   section("A copy of a pending release");
   const copyId = uuidv7();
   const added = await rpc(submitter.headers, "add_collection_item", { p_item_id: copyId, p_release: releaseId });
-  check("the submitter adds their own copy", added.body?.created === true, added.text);
+  // 4B-1c (A, B): a copy is no longer added onto a pending release, the submitter's own included (their
+  // copy is added unidentified). A copy made before is kept: the rest reads such a record, inserted as it exists.
+  check("the submitter can't add a copy onto their pending release (4B-1c)", error(added, "release unavailable"), added.text);
+  psql(`insert into public.collection_items (id, owner_id, release_id) values ('${copyId}', '${submitter.id}', '${releaseId}');`);
   check("another collector can't", error(await rpc(other.headers, "add_collection_item", { p_item_id: uuidv7(), p_release: releaseId }), "release unavailable"));
   const listing = await rpc(submitter.headers, "get_my_collection");
   check("it counts as awaiting review", listing.body?.items?.[0]?.status === "pending");

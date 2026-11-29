@@ -68,14 +68,33 @@ function submitHref(query: string) {
   return query ? `/submit?title=${encodeURIComponent(query)}` : "/submit";
 }
 
-function MissingGame({ query }: { query: string }) {
+/** M19: a game the catalog doesn't have, added to the collector's own collection, with what was searched for. */
+function privateGameHref(query: string, platform: string | null, lookUp = false) {
+  const params = new URLSearchParams();
+  if (query) params.set("title", query);
+  if (platform) params.set("platform", platform);
+  // M19 Phase 2: "Search other sources" opens the same page with the Wikidata lookup asked for.
+  if (lookUp) params.set("search", "wikidata");
+  const search = params.toString();
+  return search ? `/collection/private/new?${search}` : "/collection/private/new";
+}
+
+function MissingGame({ query, platform }: { query: string; platform: string | null }) {
   return (
     <p className="mt-8 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-sm">
       <span className="font-medium">Can&apos;t find your game?</span>{" "}
-      <Link href={submitHref(query)} className="text-primary-text underline underline-offset-4">
-        Add it to My Game Dex
+      <Link href={privateGameHref(query, platform)} className="text-primary-text underline underline-offset-4">
+        Add a Private Game
       </Link>
-      . Editors check it before it joins the catalog, and you can add your copy to your collection right away.
+      : only you see it, and it&apos;s on your shelf right away.{" "}
+      <Link href={privateGameHref(query, platform, true)} className="text-primary-text underline underline-offset-4">
+        Search other sources
+      </Link>{" "}
+      to fill it in for you. Or{" "}
+      <Link href={submitHref(query)} className="text-primary-text underline underline-offset-4">
+        suggest it for the catalog
+      </Link>
+      , where editors check it first.
     </p>
   );
 }
@@ -221,7 +240,7 @@ async function Landing({ platforms, intent }: { platforms: CatalogPlatform[]; in
       <Suspense fallback={<GridSkeleton />}>
         <MostSystems intent={intent} />
       </Suspense>
-      <MissingGame query="" />
+      <MissingGame query="" platform={null} />
     </>
   );
 }
@@ -293,8 +312,17 @@ async function ExploreResults({ params, platforms, intent }: { params: ExplorePa
                   <Link href={exploreHref({ query: params.query, platform: null, cursor: null })}>Search all systems</Link>
                 </Button>
               ) : null}
-              <Button asChild size="lg">
-                <Link href={submitHref(params.query)}>Add it to My Game Dex</Link>
+              {params.query ? (
+                // M19 Phase 2: look it up in Wikidata to fill in a private game.
+                <Button asChild size="lg">
+                  <Link href={privateGameHref(params.query, params.platform, true)}>Search other sources</Link>
+                </Button>
+              ) : null}
+              <Button asChild size="lg" variant={params.query ? "secondary" : "default"}>
+                <Link href={privateGameHref(params.query, params.platform)}>Add a Private Game</Link>
+              </Button>
+              <Button asChild variant="secondary" size="lg">
+                <Link href={submitHref(params.query)}>Suggest it for the catalog</Link>
               </Button>
             </div>
             {systems.length ? (
@@ -315,7 +343,7 @@ async function ExploreResults({ params, platforms, intent }: { params: ExplorePa
         }
       >
         {params.query
-          ? `Nothing in the catalog matches “${params.query}”${platformName ? ` on ${platformName}` : ""}. Check the spelling, or try another title the game is known by. If it isn't in the catalog yet, add it, and add your copy right away.`
+          ? `Nothing in the catalog matches “${params.query}”${platformName ? ` on ${platformName}` : ""}. Check the spelling, or try another title the game is known by. If you own it, add it as a private game: only you see it, and it's on your shelf right away.`
           : "The catalog has no published games for this platform so far."}
       </EmptyState>
     );
@@ -344,7 +372,7 @@ async function ExploreResults({ params, platforms, intent }: { params: ExplorePa
           </Button>
         ) : null}
       </div>
-      <MissingGame query={params.query} />
+      <MissingGame query={params.query} platform={params.platform} />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Search } from "lucide-react";
+import { Loader2, Lock, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -22,6 +22,11 @@ type Status = "idle" | "loading" | "ready" | "error";
  *
  * Each pause in typing sends one request; a newer one cancels the last, and only the
  * newest answer may replace the list, so a slow response can't show stale suggestions.
+ *
+ * `offerPrivateGame` (M19, the header search) ends every answered list with "Add “…” as a
+ * Private Game", carrying the typed title to that form: the only option when the catalog has
+ * no suggestion, and the way out when none of them is the game. It is an option like the
+ * others, reached with the arrow keys.
  */
 export function SearchAutocomplete({
   label,
@@ -31,6 +36,7 @@ export function SearchAutocomplete({
   className,
   inputClassName,
   large = false,
+  offerPrivateGame = false,
 }: {
   label: string;
   placeholder: string;
@@ -39,6 +45,7 @@ export function SearchAutocomplete({
   className?: string;
   inputClassName?: string;
   large?: boolean;
+  offerPrivateGame?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -118,15 +125,26 @@ export function SearchAutocomplete({
   const showList = open && query !== null && status !== "idle";
   // While the first answer is on its way there is nothing to list yet.
   const listVisible = showList && !(status === "loading" && !items.length);
-  const activeId = current && active >= 0 && items[active] ? `${id}-option-${active}` : undefined;
+  // The private-game option follows an answered list for the text in the field now.
+  const privateOffer = offerPrivateGame && status === "ready" && current && query !== null;
+  const privateHref = query ? `/collection/private/new?${new URLSearchParams({ title: query })}` : "/collection/private/new";
+  const optionCount = items.length + (privateOffer ? 1 : 0);
+  const activeId = current && active >= 0 && active < optionCount ? `${id}-option-${active}` : undefined;
   const announcement =
     !showList || status === "loading"
       ? ""
       : status === "error"
         ? "Suggestions aren't available. Press Enter to search."
         : items.length
-          ? `${items.length} ${items.length === 1 ? "suggestion" : "suggestions"}. Use the arrow keys to choose one.`
-          : "No suggestions. Press Enter to search.";
+          ? `${items.length} ${items.length === 1 ? "suggestion" : "suggestions"}${privateOffer ? ", and an option to add it as a Private Game" : ""}. Use the arrow keys to choose one.`
+          : privateOffer
+            ? "No suggestions. Use the arrow keys to add it as a Private Game, or press Enter to search."
+            : "No suggestions. Press Enter to search.";
+
+  function choosePrivate() {
+    setOpen(false);
+    router.push(privateHref);
+  }
 
   return (
     <div
@@ -167,14 +185,14 @@ export function SearchAutocomplete({
         }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            if (!items.length) return;
+            if (!optionCount) return;
             event.preventDefault();
             setOpen(true);
             const step = event.key === "ArrowDown" ? 1 : -1;
             setActive((current) => {
               const next = current + step;
-              if (next < -1) return items.length - 1;
-              if (next >= items.length) return -1;
+              if (next < -1) return optionCount - 1;
+              if (next >= optionCount) return -1;
               return next;
             });
           } else if (event.key === "Enter") {
@@ -182,6 +200,9 @@ export function SearchAutocomplete({
             if (showList && current && active >= 0 && items[active]) {
               event.preventDefault();
               choose(items[active]);
+            } else if (showList && privateOffer && active === items.length) {
+              event.preventDefault();
+              choosePrivate();
             } else {
               setOpen(false);
             }
@@ -215,7 +236,7 @@ export function SearchAutocomplete({
           </li>
         ) : items.length === 0 ? (
           <li role="presentation" className="px-3 py-2.5 text-sm text-muted-foreground">
-            No suggestions. Press Enter to search the catalog.
+            {privateOffer ? "No catalog game matches. Press Enter to search the catalog, or:" : "No suggestions. Press Enter to search the catalog."}
           </li>
         ) : (
           items.map((item, i) => (
@@ -241,6 +262,27 @@ export function SearchAutocomplete({
             </li>
           ))
         )}
+        {privateOffer ? (
+          <li
+            id={`${id}-option-${items.length}`}
+            role="option"
+            aria-selected={active === items.length}
+            data-private-game-offer
+            onMouseDown={(event) => event.preventDefault()}
+            onMouseEnter={() => setActive(items.length)}
+            onClick={choosePrivate}
+            className={cn(
+              "mt-1 flex cursor-pointer items-start gap-2.5 rounded-lg border-t border-white/8 px-3 py-2 text-left",
+              active === items.length ? "bg-primary/18" : "hover:bg-white/5",
+            )}
+          >
+            <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary-text" />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-sm font-medium text-foreground">Add “{query}” as a Private Game</span>
+              <span className="text-xs text-muted-foreground">Not in the catalog? Only you see it, and it&apos;s on your shelf right away.</span>
+            </span>
+          </li>
+        ) : null}
       </ul>
     </div>
   );

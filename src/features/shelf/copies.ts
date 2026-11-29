@@ -48,6 +48,7 @@ const FRAMES: Record<string, MediaKind> = {
   "game-boy": "gb-cart",
   "game-boy-advance": "gba-cart",
   "mega-drive": "md-cart",
+  "pc-engine": "hucard",
   playstation: "ps1-case",
   "sega-saturn": "saturn-case",
 };
@@ -96,6 +97,11 @@ export function physicalMedia(platform: string, format: string | null, region: s
     case "mega-drive":
       // The art is the Genesis and PAL shell; Japanese cartridges have a different one.
       return generic && (region === NORTH_AMERICA || region === PAL) ? { kind: "md-cart", region: "NTSC-U" } : null;
+    case "pc-engine":
+      // Only a copy recorded as a HuCard (TurboChip in North America: the same card) is drawn as
+      // one; without a recorded format it stays the placeholder. CD releases are the separate
+      // PC Engine CD-ROM² platform.
+      return format === "hucard" ? { kind: "hucard", region: "NTSC-J" } : null;
     case "playstation":
       return format === null || format === "cd-rom" ? { kind: "ps1-case", region: "NTSC-U" } : null;
     case "sega-saturn":
@@ -162,8 +168,11 @@ const COMPLETENESS_SHORT: Record<string, string> = { loose: "Loose", incomplete:
 /** Best first, as in the collection's condition scale. */
 const CONDITION_ORDER = ["mint", "near_mint", "very_good", "good", "fair", "poor"];
 
-/** The region a copy records, or null when it isn't known. */
-function regionOf(entry: CollectionEntry) {
+/**
+ * The region a copy records: its release's, or what an unidentified or private copy claims.
+ * Null when it isn't known.
+ */
+export function regionOf(entry: CollectionEntry) {
   const region = entry.release?.region ?? entry.claim?.region ?? null;
   if (!region || region.code === "unknown") return null;
   return { code: region.code, label: region.label ?? region.code.toUpperCase() };
@@ -188,11 +197,13 @@ export function copyItem(
   const overall = entry.conditions.overall;
   const rank = overall ? CONDITION_ORDER.indexOf(overall) : -1;
   const identity = entry.release ? labels.releaseLine(entry.release) : entry.claim ? labels.claimLine(entry.claim) : "";
+  // M19: a private game's copy: the owner's own title, never a catalog record.
+  const privateGame = entry.identity === "private" && entry.private_game !== null;
   return {
     key: entry.id,
     href: `/collection/${entry.id}`,
     // A preserved copy's game may no longer be readable; its owner's own record of the title is used then.
-    title: entry.game?.title ?? preservedTitle ?? "Title not available",
+    title: entry.game?.title ?? (privateGame ? entry.private_game!.title : null) ?? preservedTitle ?? "Title not available",
     media: platform ? physicalMedia(platform.slug, format?.code ?? null, region?.code ?? null) : null,
     // The same game gets the same placeholder label on every copy.
     labelSeed: entry.game?.id ?? entry.id,
@@ -206,9 +217,11 @@ export function copyItem(
     added: entry.added_at,
     year: null,
     details: [identity, copyNumber ? `Copy ${copyNumber.number} of ${copyNumber.total}` : null].filter(Boolean).join(" · "),
-    note: labels.status(entry.status),
+    // A private copy is marked as private instead (privateGame).
+    note: privateGame ? null : labels.status(entry.status),
     format: format?.name ?? null,
     platformName: platform?.name ?? null,
     edition: entry.release?.edition_name ?? entry.claim?.edition_name ?? null,
+    privateGame,
   };
 }

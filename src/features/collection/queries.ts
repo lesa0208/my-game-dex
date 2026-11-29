@@ -3,7 +3,7 @@ import "server-only";
 import { createSupabaseServerClient } from "@/features/auth/server";
 
 import type { CollectionParams } from "./list-params";
-import type { CollectionPage, CollectionSummary, CopyDetail, CopyHistoryEntry, GameOwnership, PreservedClaim, SiblingCopy } from "./types";
+import type { CollectionPage, CollectionSummary, CopyDetail, CopyHistoryEntry, GameOwnership, PreservedClaim, SiblingCopy, MoveTarget } from "./types";
 import { UUID } from "./uuid";
 
 /**
@@ -17,6 +17,16 @@ export const PAGE_SIZE = 50;
 export type CollectionOutcome<T> = { ok: true; data: T } | { ok: false; reason: "unavailable" | "invalid_cursor" };
 
 const unavailable = { ok: false, reason: "unavailable" } as const;
+
+/** 4B-1c: what moving the signed-in owner's copy to a release would do, or null if it can't. */
+export async function getMyMoveTarget(itemId: string, releaseId: string): Promise<MoveTarget | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("get_my_move_target", { p_item: itemId, p_release: releaseId });
+  if (error || typeof data !== "object" || data === null) return null;
+  const t = data as Partial<MoveTarget>;
+  return typeof t.revision === "number" && typeof t.release_id === "string" && t.expected_copy ? (t as MoveTarget) : null;
+}
 
 /** How many copies of a release the signed-in user has, or null if it can't be read. */
 export async function getMyReleaseCopyCount(releaseId: string): Promise<number | null> {

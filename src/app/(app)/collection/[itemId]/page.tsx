@@ -8,6 +8,7 @@ import { Suspense } from "react";
 
 import { EditCopyForm } from "@/components/collection/edit-copy-form";
 import { IdentityForm } from "@/components/collection/identity-form";
+import { AddAnotherPrivateCopyForm, type CatalogCandidate, LinkToCatalogForm, PrivateCopyClaimForm, PrivateGameForm, RemovePrivateGameForm } from "@/components/collection/private-game-forms";
 import { MoveCopySection } from "@/components/collection/move-copy-section";
 import { RemoveCopyForm } from "@/components/collection/remove-copy-form";
 import { RemovePieceRecordForm } from "@/components/collection/remove-piece-record-form";
@@ -37,16 +38,37 @@ import {
 } from "@/features/collection/details";
 import { collectionHref, type CollectionParams, collectionQuery, copyHref, readCollectionParams, readMoveParams } from "@/features/collection/list-params";
 import { getMediaCategory, getMyCopy, getMyCopyHistory, getMyDefaultCurrency, getMyPreservedClaim, getMyReleaseCopies } from "@/features/collection/queries";
-import { getMySubmissionForRelease, getPublishedGame, getSubmissionOptions } from "@/features/submissions/queries";
+import { getMySubmissionForRelease, getMySubmissions, getPublishedGame, getSubmissionOptions } from "@/features/submissions/queries";
 import { exclusionReasonLabel, withListedPieces } from "@/features/exclusion/form";
 import { getMyPreservedRelease } from "@/features/exclusion/queries";
 import type { CopyDetail } from "@/features/collection/types";
-import { UUID } from "@/features/collection/uuid";
+import { catalogGamesForWikidata, getMyPrivateGameCopies, getMyPrivateGameWikidata } from "@/features/collection/private-games";
+import { searchCatalog } from "@/features/catalog/queries";
+import { UUID, uuidv7 } from "@/features/collection/uuid";
 import { componentLabel, regionLabel } from "@/features/catalog/format";
 
 export const metadata: Metadata = {
   title: "Copy details",
 };
+
+/**
+ * M19 Phase 3: the catalog games a private game may be, for its owner to choose from and confirm.
+ * First the published game that carries its Wikidata item, if it's published on the platform; then
+ * up to four games the catalog search finds by its title on that platform (never chosen for them).
+ */
+async function catalogCandidates(title: string, platformSlug: string, platformId: string | null, wikidataId: string | null): Promise<CatalogCandidate[]> {
+  const [matches, search] = await Promise.all([
+    wikidataId && platformId ? catalogGamesForWikidata([wikidataId], platformId) : Promise.resolve([]),
+    searchCatalog(title, platformSlug, null).catch(() => null),
+  ]);
+  const out: CatalogCandidate[] = matches.filter((m) => m.onPlatform).map((m) => ({ gameId: m.gameId, slug: m.slug, title: m.title, via: "wikidata" as const }));
+  const byTitle = search?.ok ? search.data.items.filter((i) => i.kind === "game" && i.platforms.some((p) => p.slug === platformSlug)) : [];
+  for (const item of byTitle) {
+    if (out.length >= 5) break;
+    if (!out.some((c) => c.gameId === item.game.id)) out.push({ gameId: item.game.id, slug: item.game.slug, title: item.game.title, via: "title" });
+  }
+  return out;
+}
 
 function Section({ id, title, icon, children }: { id: string; title: string; icon?: ReactNode; children: ReactNode }) {
   return (
@@ -87,8 +109,17 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   const move = readMoveParams(search);
   const moved = search.notice === "moved";
   // M12b: after changing what the copy is (set_my_copy_identity).
-  const identityNotice =
-    search.notice === "identity" ? "Saved. Your copy's details are updated, and the change is in its history." : search.notice === "identity_same" ? "Nothing changed: your copy already says that." : null;
+  const NOTICES: Record<string, string> = {
+    identity: "Saved. Your copy's details are updated, and the change is in its history.",
+    identity_same: "Nothing changed: your copy already says that.",
+    // M19: private games.
+    private_added: "Added to your collection as a private game. Only you can see it.",
+    private_copy_added: "Another copy of this private game was added. Fill in what you know about it.",
+    private_game: "Saved. Every copy of this game shows the change.",
+    // M19 Phase 3
+    private_linked: "Linked to the catalog game. Your copies kept everything you recorded. Choose the exact release when you know it.",
+  };
+  const identityNotice = typeof search.notice === "string" && Object.hasOwn(NOTICES, search.notice) ? NOTICES[search.notice] : null;
   const viewer = await requireViewerWithHandle(UUID.test(itemId) ? copyHref(itemId, back) : "/collection");
 
   const outcome = await getMyCopy(itemId);
@@ -107,6 +138,9 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   // M12a: an unidentified copy names no release. One preserved by an exclusion of its
   // game is read the same way, through get_my_preserved_claim.
   const claim = copy.identity === "claim" ? copy.claim : null;
+  // M19: a copy of the owner's private game: its title, and its platform, region and edition as recorded.
+  const privateGame = copy.identity === "private" ? copy.private_game : null;
+  const privateClaim = privateGame ? copy.claim : null;
   const excluded = copy.status === "invalid" && !copy.release && !claim ? await getMyPreservedRelease(copy.id) : null;
   const preservedClaim = copy.status === "invalid" && claim ? await getMyPreservedClaim(copy.id) : null;
   const release = copy.release ?? excluded?.release ?? null;
@@ -116,7 +150,7 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   // publish (a submitted new game). Only a published game can have copies without a
   // release (private.can_claim), so its identity can't be changed until it's moved.
   const awaiting = copy.status === "pending" || copy.status === "not_approved";
-  const [category, siblings, defaultCurrency, submissionId, options, history, publishedGame] = await Promise.all([
+  const [category, siblings, defaultCurrency, submissionId, options, history, publishedGame, privateCopies, privateWikidata] = await Promise.all([
     getMediaCategory(release?.format.code ?? null),
     release && copy.copies_of_release > 1 ? getMyReleaseCopies(release.id) : null,
     copy.price ? null : getMyDefaultCurrency(),
@@ -124,15 +158,35 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
     getSubmissionOptions(),
     getMyCopyHistory(copy.id),
     awaiting && game?.slug ? getPublishedGame(game.slug) : null,
+    privateGame && privateGame.copies > 1 ? getMyPrivateGameCopies(privateGame.id) : null,
+    // M19 Phase 2: the Wikidata item its owner chose for it, if any.
+    privateGame ? getMyPrivateGameWikidata(privateGame.id) : null,
   ]);
   const gameInCatalog = !awaiting || publishedGame?.id === game?.id;
+  // M19 Phase 3: the catalog games this private game may be.
+  const privatePlatformId = privateClaim ? (options?.platforms.find((p) => p.slug === privateClaim.platform.slug)?.id ?? null) : null;
+  const candidates = privateGame && privateClaim && viewer.isActive ? await catalogCandidates(privateGame.title, privateClaim.platform.slug, privatePlatformId, privateWikidata) : [];
+  const wikidataMatch = candidates.some((c) => c.via === "wikidata");
+  // M19 Phase 5: the collector's own open suggestion of this game for the catalog, if any, so they
+  // aren't offered to suggest it twice.
+  // As my_catalog_submissions words them: an open request is "submitted".
+  const OPEN_REVIEW = new Set(["submitted", "in_review", "changes_requested"]);
+  const suggestion =
+    privateGame && privateClaim && viewer.isActive && !wikidataMatch
+      ? ((await getMySubmissions(null))?.items.find(
+          (s) => s.kind === "new_game" && OPEN_REVIEW.has(s.status) && s.platform?.slug === privateClaim.platform.slug && s.title?.toLowerCase() === privateGame.title.toLowerCase(),
+        ) ?? null)
+      : null;
+  const suggestHref = privateGame && privateClaim
+    ? `/submit?${new URLSearchParams({ title: privateGame.title, platform: privateClaim.platform.slug, ...(privateClaim.region ? { region: privateClaim.region.code } : {}), check: "1", from: "private" })}`
+    : null;
   const medium = mediumLabel(category);
   // The number and the total both come from get_my_release_copies, one read, so they
   // agree. A copy older than the newest 100 isn't in it and gets no number.
   const number = siblings?.copies.find((c) => c.id === copy.id)?.number ?? null;
   const status = copyStatusLabel(copy.status);
-  const title = game?.title ?? excluded?.game.title ?? preservedClaim?.game.title ?? "A release no longer in the catalog";
-  const line = release ? releaseLine(release) : claim ? claimLine(claim) : null;
+  const title = game?.title ?? privateGame?.title ?? excluded?.game.title ?? preservedClaim?.game.title ?? "A release no longer in the catalog";
+  const line = release ? releaseLine(release) : claim ? claimLine(claim) : privateClaim ? claimLine(privateClaim) : null;
   const copyName = `${number ? `copy ${number} of ` : "this copy of "}${title}${line ? ` (${line})` : ""}`;
 
   // A preserved copy can't be changed (the M6 guards refuse it), only moved or removed.
@@ -145,7 +199,7 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   // M12b: what the owner can say the copy is. A claim's region and edition (not while
   // it's preserved: its game is out of the catalog), or, for a copy of a release, the
   // same without the release. Needs the game and the platform's id.
-  const identityPlatform = (claim?.platform ?? release?.platform)?.slug ?? null;
+  const identityPlatform = (claim?.platform ?? release?.platform ?? privateClaim?.platform)?.slug ?? null;
   const platformId = identityPlatform ? (options?.platforms.find((p) => p.slug === identityPlatform)?.id ?? null) : null;
   const regionChoices = options?.regions.filter((r) => r.code !== "unknown") ?? [];
   const canIdentify = viewer.isActive && gameInCatalog && Boolean(game?.id) && Boolean(platformId) && !(claim && preserved);
@@ -184,9 +238,16 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
           {line ? <p className="text-sm text-muted-foreground">{line}</p> : null}
           {release?.local_title ? <p className="text-sm text-muted-foreground">{release.local_title}</p> : null}
           <p className="mt-1.5 text-sm">
-            {number && siblings ? `Copy ${number} of ${siblings.count} of this release` : claim ? "Your copy" : "Your copy of this release"} · Added {formatDay(copy.added_at)}
+            {number && siblings ? `Copy ${number} of ${siblings.count} of this release` : claim || privateGame ? "Your copy" : "Your copy of this release"} · Added {formatDay(copy.added_at)}
           </p>
-          {status ? <p className="mt-1.5 inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{status}</p> : null}
+          {privateGame ? (
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground" data-private-marker="">
+              <Lock aria-hidden="true" className="size-3" />
+              Private game · only you can see it
+            </p>
+          ) : status ? (
+            <p className="mt-1.5 inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{status}</p>
+          ) : null}
           {submissionId ? (
             <p className="mt-2 text-sm">
               <Link href={`/submissions/${submissionId}`} className="text-primary-text underline underline-offset-4">
@@ -212,7 +273,7 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
           {identityPlatform && !preserved ? (
             <p className="mt-2 text-sm">
               <Link href={`/collection/systems/${identityPlatform}`} className="text-primary-text underline underline-offset-4">
-                On your {(claim?.platform ?? release?.platform)?.short_name ?? "system"} shelf
+                On your {(claim?.platform ?? release?.platform ?? privateClaim?.platform)?.short_name ?? "system"} shelf
               </Link>
             </p>
           ) : null}
@@ -341,6 +402,126 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
         </Section>
       ) : null}
 
+      {privateGame && privateClaim ? (
+        <Section id="copy-private-game" title="Your private game" icon={<Lock aria-hidden="true" className="size-4 text-muted-foreground" />}>
+          <p className="mb-2 text-sm text-muted-foreground">
+            A game you added yourself. It isn&apos;t in the catalog, and nobody else can see it or its copies. Its shelf shows a plain {privateClaim.platform.short_name} shell, without
+            artwork.
+          </p>
+          <Facts
+            rows={[
+              { label: "Title", value: privateGame.title },
+              { label: "Platform", value: privateClaim.platform.name },
+              { label: "Region", value: privateClaim.region?.label ?? "Not sure", always: true },
+              { label: "Edition", value: claimEdition(privateClaim) ?? "Not sure", always: true },
+              { label: "Your copies", value: String(privateGame.copies) },
+              { label: "Wikidata item", value: privateWikidata ? `${privateWikidata} (kept to match it to the catalog later)` : null },
+            ]}
+          />
+          {privateCopies && privateCopies.length > 1 ? (
+            <ol aria-label="Your copies of this game" className="mt-3 flex flex-col gap-1 border-t pt-3 text-sm">
+              {privateCopies.map((other, index) => {
+                const current = other.id === copy.id;
+                const facts = [
+                  `Copy ${index + 1}`,
+                  other.region_code ? (regionLabels.get(other.region_code) ?? other.region_code) : null,
+                  other.edition_name,
+                  other.completeness ? completenessLabel(other.completeness) : null,
+                  `added ${formatDay(other.added_at)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <li key={other.id}>
+                    {current ? (
+                      <span aria-current="true" className="flex min-h-10 items-center rounded-lg bg-primary/10 px-3 font-medium">
+                        {facts} (this copy)
+                      </span>
+                    ) : (
+                      <Link href={copyHref(other.id, back)} className="flex min-h-10 items-center rounded-lg px-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring">
+                        {facts}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {privateGame && privateClaim && viewer.isActive ? (
+        <>
+          <details id="private-game" className="rounded-lg border bg-card">
+            <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
+              Edit the game&apos;s title or platform
+            </summary>
+            <div className="border-t p-4">
+              <PrivateGameForm
+                itemId={copy.id}
+                privateGameId={privateGame.id}
+                title={privateGame.title}
+                platformId={(options?.platforms.find((p) => p.slug === privateClaim.platform.slug)?.id) ?? ""}
+                platforms={options?.platforms.map((p) => ({ id: p.id, name: p.name })) ?? []}
+                copies={privateGame.copies}
+                back={backFields}
+              />
+            </div>
+          </details>
+          <details id="identity" className="rounded-lg border bg-card">
+            <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
+              Change this copy&apos;s region or edition
+            </summary>
+            <div className="border-t p-4">
+              <PrivateCopyClaimForm
+                itemId={copy.id}
+                regions={regionChoices}
+                values={{ region: privateClaim.region?.code ?? null, editionKind: privateClaim.edition_kind, editionName: privateClaim.edition_name }}
+                back={backFields}
+              />
+            </div>
+          </details>
+          <details id="link-catalog" open={wikidataMatch} className={wikidataMatch ? "rounded-lg border border-primary/40 bg-card" : "rounded-lg border bg-card"} data-catalog-match={wikidataMatch ? "wikidata" : candidates.length ? "title" : "none"}>
+            <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
+              {wikidataMatch ? "Match found in the catalog" : "Link it to a catalog game"}
+            </summary>
+            <div className="border-t p-4">
+              {candidates.length ? (
+                <LinkToCatalogForm
+                  itemId={copy.id}
+                  privateGameId={privateGame.id}
+                  title={privateGame.title}
+                  platformName={privateClaim.platform.name}
+                  wikidataId={privateWikidata}
+                  copies={privateGame.copies}
+                  candidates={candidates}
+                  back={backFields}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">No catalog game matches it yet. Your private game stays as it is, and you can link it when the catalog has it.</p>
+              )}
+            </div>
+          </details>
+          {wikidataMatch ? null : suggestion ? (
+            <p className="rounded-lg border px-4 py-3 text-sm" data-catalog-suggested={suggestion.id}>
+              You suggested this game for the catalog on {formatDay(suggestion.created_at)}. Editors check it first.{" "}
+              <Link href={`/submissions/${suggestion.id}`} className="text-primary-text underline underline-offset-4">
+                See your suggestion
+              </Link>
+            </p>
+          ) : suggestHref ? (
+            <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground" data-catalog-suggest="">
+              Not in the catalog yet?{" "}
+              <Link href={suggestHref} className="text-primary-text underline underline-offset-4">
+                Suggest it for the catalog
+              </Link>
+              . Editors check it before anyone can see it. Your private game stays as it is, and you can link it once the game is added.
+            </p>
+          ) : null}
+          <AddAnotherPrivateCopyForm itemId={uuidv7()} fromItem={copy.id} privateGameId={privateGame.id} back={backFields} />
+        </>
+      ) : null}
+
       {canIdentify ? (
         <details id="identity" className="rounded-lg border bg-card">
           <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-semibold outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
@@ -364,6 +545,11 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
               }
               unlink={!claim}
               back={backFields}
+              expectedCopy={
+                release
+                  ? { release_id: release.id }
+                  : { game_id: game!.id, platform_id: platformId!, region_code: claim?.region?.code ?? null, edition_kind: claim?.edition_kind ?? null, edition_name: claim?.edition_name ?? null }
+              }
             />
             {claim ? (
               <p className="text-sm">
@@ -469,9 +655,10 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
         </p>
       )}
 
-      {viewer.isActive ? <MoveCopySection copy={{ ...copy, release }} known={excluded?.game ?? null} back={back} move={move} open={Boolean(move.query || move.game || move.release) || preserved} /> : null}
+      {viewer.isActive && !privateGame ? <MoveCopySection copy={{ ...copy, release }} known={excluded?.game ?? null} back={back} move={move} open={Boolean(move.query || move.game || move.release) || preserved} /> : null}
 
       <RemoveCopyForm itemId={copy.id} name={copyName} added={formatDay(copy.added_at)} back={back} />
+      {privateGame && privateGame.copies > 1 ? <RemovePrivateGameForm privateGameId={privateGame.id} title={privateGame.title} copies={privateGame.copies} back={backFields} /> : null}
     </article>
   );
 }

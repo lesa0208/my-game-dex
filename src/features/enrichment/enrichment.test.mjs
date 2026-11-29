@@ -6,10 +6,13 @@ import { test } from "node:test";
 
 import { entityToEntry } from "../../../scripts/wikidata-entities.mjs";
 import {
+  DISCOVERY_LIMIT,
   WIKIDATA_LICENCE,
   candidateFromEntry,
   collectorLookupText,
   comparableTitle,
+  discoveryResults,
+  discoveryText,
   enrichmentSummary,
   isValidUserAgent,
   lookupStatus,
@@ -203,4 +206,46 @@ test("searches the languages the copy suggests, at most three", () => {
   assert.deepEqual(searchLanguages("Mega Man X", "ntsc-uc"), ["en"]);
   assert.equal(mainTitle("Joe & Mac 3: Lost in the Tropics"), "joe and mac 3");
   assert.equal(mainTitle("Street Fighter II - The World Warrior"), "street fighter ii");
+});
+
+// ---------------------------------------------------------------------------
+// M19 Phase 2: "Search other sources"
+
+test("discovery: results carry the item, its year and named makers, likely ones first, never more than five", () => {
+  const exact = cand(mario, "Super Mario World");
+  const partial = { ...cand(mario, "Super Mario"), external_id: "Q990000002" };
+  const labels = { Q170420: "Nintendo EAD", Q8093: "Nintendo" };
+  const outcome = discoveryResults("single_match", rankCandidates([partial, exact]), labels);
+  assert.equal(outcome.status, "single_match");
+  const [first, second] = outcome.results;
+  assert.equal(first.id, "Q853143");
+  assert.equal(first.url, "https://www.wikidata.org/wiki/Q853143");
+  assert.equal(first.title, "Super Mario World");
+  assert.equal(first.likely, true);
+  assert.equal(first.match, "Same title");
+  assert.match(first.year, /^\d{4}$/);
+  assert.ok(first.developers.includes("Nintendo EAD") && first.publishers.includes("Nintendo"));
+  assert.equal(second.likely, false);
+  // An id without a label is left out, never shown as an id.
+  assert.deepEqual(discoveryResults("single_match", [exact], {}).results[0].developers, []);
+  // Only Wikidata item ids, and at most five.
+  const many = Array.from({ length: 8 }, (_, i) => ({ ...exact, external_id: `Q99000000${i + 1}` }));
+  assert.equal(discoveryResults("ambiguous", many, labels).results.length, DISCOVERY_LIMIT);
+  assert.equal(discoveryResults("ambiguous", [{ ...exact, external_id: "P123" }], labels).results.length, 0);
+});
+
+test("discovery: every outcome says what it means, and manual entry always stays", () => {
+  const one = { status: "single_match", results: [{ likely: true }] };
+  const say = (outcome) => discoveryText(outcome, "Starfall", "Super Nintendo");
+  assert.match(say(one), /One possible match/);
+  assert.match(say({ status: "single_match", results: [{ likely: true }, { likely: false }] }), /One likely match/);
+  assert.match(say({ status: "ambiguous", results: [{ likely: true }, { likely: true }] }), /Several possible matches/);
+  assert.match(say({ status: "ambiguous", results: [{ likely: false }] }), /No close match/);
+  assert.match(say({ status: "no_match", results: [] }), /Wikidata has no Super Nintendo game called “Starfall”/);
+  assert.match(say({ status: "unsupported_platform", results: [] }), /can't search Super Nintendo games yet/);
+  assert.match(say({ status: "failed", results: [] }), /didn't answer/);
+  assert.match(say({ status: "not_configured", results: [] }), /aren't available/);
+  for (const status of ["single_match", "ambiguous", "no_match", "unsupported_platform", "failed", "not_configured"]) {
+    assert.match(say({ status, results: status === "ambiguous" || status === "single_match" ? [{ likely: true }] : [] }), /yourself|only if it's your game/);
+  }
 });

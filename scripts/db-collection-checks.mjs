@@ -225,7 +225,9 @@ try {
 
   section("The owner's own writes are limited too");
   const move = await request("PATCH", `/rest/v1/collection_items?id=eq.${first}`, owner.headers, { release_id: collector });
-  check("the owner can't move a copy to another release directly", move.status === 403, `${move.status}`);
+  // Refused by the column privilege itself: a 403 from anything else (such as a trigger reading a
+  // private table) would hide a grant that let clients change a copy's release (M18b 4B-1d).
+  check("the owner can't move a copy to another release directly", move.status === 403 && /permission denied for table collection_items/.test(move.body?.message ?? ""), `${move.status} ${move.body?.message ?? ""}`);
   const give = await request("PATCH", `/rest/v1/collection_items?id=eq.${first}`, owner.headers, { owner_id: other.id });
   check("or give it away", give.status === 403);
   const publish = await request("PATCH", `/rest/v1/collection_items?id=eq.${first}`, owner.headers, { visibility: "public" });

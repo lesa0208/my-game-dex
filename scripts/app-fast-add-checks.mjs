@@ -204,7 +204,11 @@ async function identity(user) {
   const after = plain((await user.browser.get(`/collection/${claimId}?notice=identity`)).html);
   check("the page says it's saved", after.includes("Saved. Your copy's details are updated"));
   check("and its private history shows what it was", after.includes("What this copy was (1 change)") && after.includes("From: Exact release not identified: PAL · Edition not sure") && after.includes("To: Exact release not identified: NTSC-J · Platinum"));
+  // 4B-1c (L4): the form read before that change is stale; sent again, it's refused and changes nothing.
   await user.browser.submit(`/collection/${claimId}`, form, { region: "", edition_name: "", edition_kind: "" });
+  check("a form from before the change is refused, changing nothing", copiesOf(user.id).includes("claim:snes:ntsc-j:reprint:Platinum"));
+  const reloaded = forms((await user.browser.get(`/collection/${claimId}`)).html).find((f) => "item_id" in f.hidden && "game_id" in f.hidden && f.names.includes("region"));
+  await user.browser.submit(`/collection/${claimId}`, reloaded, { region: "", edition_name: "", edition_kind: "" });
   check("the owner can go back to not sure", copiesOf(user.id).filter((c) => c === "claim:snes:?:?:?").length === 2);
 
   // A copy of a release, left unidentified on request.
@@ -218,7 +222,7 @@ async function identity(user) {
   check("which the history records as the owner's change", psql(`select source from private.collection_item_identity_events where item_id = '${ceId}';`) === "owner");
 
   const stranger = await collector("fc");
-  const forged = await stranger.browser.submit(`/collection/${claimId}`, form, { region: "pal" });
+  const forged = await stranger.browser.submit(`/collection/${claimId}`, reloaded, { region: "pal" });
   check("another collector can't change it", forged.response.status < 500 && copiesOf(user.id).filter((c) => c === "claim:snes:?:?:?").length === 2);
 }
 
@@ -226,7 +230,7 @@ async function missingGame() {
   section("A game the catalog doesn't have: submit it, and track the copy at once");
   const user = await collector("fd");
   const none = plain((await user.browser.get("/explore?q=Zqx Lantern Moon")).html);
-  check("a search with no results offers to add the game", none.includes("No games found") && none.includes("Add it to My Game Dex"));
+  check("a search with no results offers to add the game", none.includes("No games found") && none.includes("Add a Private Game") && none.includes("Suggest it for the catalog"));
   check("as do results that aren't it", plain((await user.browser.get("/explore?q=starfall")).html).includes("Can't find your game?"));
   const submit = await user.browser.get(`/submit?title=${encodeURIComponent("Zqx Lantern Moon")}`);
   const form = formWith(submit.html, "title");
@@ -236,27 +240,30 @@ async function missingGame() {
   await user.browser.submit("/submit", form, { title: "Zqx Lantern Moon", game_kind: "game", platform: "snes", media_format: "rom-cartridge", region: "unknown", physical: "on", add_copy: "on" });
   const releaseId = psql(`select release_id from public.catalog_change_requests where submitted_by = '${user.id}';`);
   check("the game is submitted for review, not published", psql(`select r.status from public.releases r where r.id = '${releaseId}';`) === "unverified");
-  check("and the copy is in the collection at once", count(`select count(*) from public.collection_items where owner_id = '${user.id}' and release_id = '${releaseId}';`) === 1);
+  // 4B-1c (decision B): no copy goes onto the pending release, which an editor may still correct, and a
+  // copy of a game the catalog doesn't have yet can't be kept without one: it's added once the game is in.
+  check("and no copy is put on the pending release", count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 0);
   const submissionId = psql(`select id from public.catalog_change_requests where submitted_by = '${user.id}';`);
-  check("the submission's page says so", plain((await user.browser.get(`/submissions/${submissionId}?notice=submitted_copy`)).html).includes("your copy is in your collection, awaiting catalog approval"));
+  const submitted = plain((await user.browser.get(`/submissions/${submissionId}?notice=submitted_copy_later`)).html);
+  check("the submission's page says the copy can be added once the game is in the catalog", submitted.includes("You can add your copy once this game is in the catalog"));
   const list = plain((await user.browser.get("/collection")).html);
-  check("My Collection shows it as awaiting catalog approval", list.includes("Zqx Lantern Moon") && list.includes("Awaiting catalog approval"));
+  check("My Collection doesn't list a copy of it", !list.includes("Zqx Lantern Moon"));
   const LANTERN = { title: "Zqx Lantern Moon", game_kind: "game", platform: "snes", media_format: "rom-cartridge", region: "unknown", physical: "on", add_copy: "on" };
   // The same form sent again, as after a lost response, even with a field changed.
   const again = await user.browser.submit("/submit", form, { ...LANTERN, region: "pal" });
-  check("a retry of the same form can't add a second copy", count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 1);
+  check("a retry of the same form adds no copy", count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 0);
   check("nor make a second submission", count(`select count(*) from public.catalog_change_requests where submitted_by = '${user.id}';`) === 1);
-  check("and goes to the submission it made", location(again.response).startsWith(`/submissions/${submissionId}?notice=submitted_copy`), location(again.response));
+  check("and goes to the submission it made", location(again.response).startsWith(`/submissions/${submissionId}?notice=submitted_copy_later`), location(again.response));
   // A double click: two sends of the same fresh form at once.
   const twice = formWith((await user.browser.get("/submit")).html, "title");
   await Promise.all([1, 2].map(() => user.browser.submit("/submit", twice, { ...LANTERN, title: "Zqx Twin Lantern" })));
   check(
-    "a double click makes one submission and one copy",
-    count(`select count(*) from public.catalog_change_requests where submitted_by = '${user.id}';`) === 2 && count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 2,
+    "a double click makes one submission, and no copy",
+    count(`select count(*) from public.catalog_change_requests where submitted_by = '${user.id}';`) === 2 && count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 0,
   );
   const fresh = formWith((await user.browser.get("/submit")).html, "title");
   await user.browser.submit("/submit", fresh, { title: "Zqx Ember Gate", game_kind: "game", platform: "snes", media_format: "rom-cartridge", region: "pal", physical: "on" });
-  check("unchecked, the submission is made without a copy", count(`select count(*) from public.catalog_change_requests where submitted_by = '${user.id}';`) === 3 && count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 2);
+  check("unchecked, the submission is made without a copy", count(`select count(*) from public.catalog_change_requests where submitted_by = '${user.id}';`) === 3 && count(`select count(*) from public.collection_items where owner_id = '${user.id}';`) === 0);
   const stranger = await collector("fe");
   check("nobody else sees the pending game", !plain((await stranger.browser.get("/explore?q=Zqx Lantern")).html).includes("Zqx Lantern Moon"));
   check("nor can they send the submitter's form as their own", (await stranger.browser.submit("/submit", form, LANTERN)).response.status < 500 && count(`select count(*) from public.catalog_change_requests where submitted_by = '${stranger.id}';`) === 0);
@@ -268,27 +275,33 @@ async function missingGame() {
 }
 
 async function copyNotAdded({ user, stranger }) {
-  section("The submission is made but its copy can't be added");
-  // The copy's id is already someone else's, so the add is refused after the submission.
-  const page = await user.browser.get("/submit");
-  const form = formWith(page.html, "title");
+  section("A release submission, and its copy kept without a release (4B-1c, decision B)");
+  // A release of a game the catalog has: the submitter's copy is added without a release, as their own
+  // record of what they submitted. Its id is first made someone else's, so the add is refused.
+  const page = await user.browser.get("/submit?game=clayboxer-turbo");
+  const form = formWith(page.html, "platform");
   psql(`insert into public.collection_items (id, owner_id, release_id) values ('${form.hidden.copy_item_id}', '${stranger.id}', '${starfallUs}');`);
-  const sent = await user.browser.submit("/submit", form, { title: "Zqx Broken Bell", game_kind: "game", platform: "snes", media_format: "rom-cartridge", region: "pal", physical: "on", add_copy: "on" });
-  const submissionId = psql(`select s.id from public.catalog_change_requests s join public.games g on g.id = s.game_id where g.title = 'Zqx Broken Bell';`);
+  const fields = { platform: "snes", media_format: "rom-cartridge", region: "pal", physical: "on", add_copy: "on" };
+  const sent = await user.browser.submit("/submit", form, fields);
+  const submissionId = psql(`select s.id from public.catalog_change_requests s where s.submitted_by = '${user.id}' and s.game_id = (select id from public.games where slug = 'clayboxer-turbo');`);
   check("the submission stands", /^[0-9a-f-]{36}$/.test(submissionId));
   check("the owner goes to it, told the copy wasn't added", location(sent.response).startsWith(`/submissions/${submissionId}?notice=submitted_no_copy`), location(sent.response));
   const there = await user.browser.get(location(sent.response));
-  check("the page says so, and offers the add", plain(there.html).includes("Your copy couldn't be added to your collection: you can add it below") && Boolean(formWith(there.html, "item_id")));
-  const releaseId = psql(`select release_id from public.catalog_change_requests where id = '${submissionId}';`);
-  const mine = () => count(`select count(*) from public.collection_items where owner_id = '${user.id}' and release_id = '${releaseId}';`);
-  check("and no copy was added", mine() === 0);
-  const resent = await user.browser.submit("/submit", form, { title: "Zqx Broken Bell", game_kind: "game", platform: "snes", media_format: "rom-cartridge", region: "pal", physical: "on", add_copy: "on" });
-  check("sending the form again makes no second submission", location(resent.response).startsWith(`/submissions/${submissionId}?`) && count(`select count(*) from public.catalog_change_requests s join public.games g on g.id = s.game_id where g.title = 'Zqx Broken Bell';`) === 1);
   const addForm = formWith(there.html, "item_id");
+  check("the page says so, and offers to add it without a release", plain(there.html).includes("Your copy couldn't be added to your collection: you can add it below")
+    && plain(there.html).includes("Your copy is added without a specific release") && Boolean(addForm));
+  const releaseId = psql(`select release_id from public.catalog_change_requests where id = '${submissionId}';`);
+  const claimed = () => count(`select count(*) from public.collection_items where owner_id = '${user.id}' and release_id is null and claimed_game_id = (select id from public.games where slug = 'clayboxer-turbo');`);
+  check("and no copy was added, on the pending release or off it", claimed() === 0 && count(`select count(*) from public.collection_items where release_id = '${releaseId}';`) === 0);
+  const resent = await user.browser.submit("/submit", form, fields);
+  check("sending the form again makes no second submission", location(resent.response).startsWith(`/submissions/${submissionId}?`)
+    && count(`select count(*) from public.catalog_change_requests where submitted_by = '${user.id}' and game_id = (select id from public.games where slug = 'clayboxer-turbo');`) === 1);
   await user.browser.submit(`/submissions/${submissionId}`, addForm, {});
-  check("the add on the submission's page adds the copy", mine() === 1);
+  check("the add on the submission's page adds the copy, without a release", claimed() === 1 && count(`select count(*) from public.collection_items where release_id = '${releaseId}';`) === 0);
+  check("with what was submitted: SNES, PAL", psql(`select (select slug from public.platforms where id = claimed_platform_id) || ':' || coalesce(claimed_region_code, '?') from public.collection_items
+    where owner_id = '${user.id}' and release_id is null and claimed_game_id = (select id from public.games where slug = 'clayboxer-turbo');`) === "snes:pal");
   await user.browser.submit(`/submissions/${submissionId}`, addForm, {});
-  check("once, however often it's sent", mine() === 1);
+  check("once, however often it's sent", claimed() === 1);
   check("the other collector's copy is untouched", psql(`select owner_id from public.collection_items where id = '${form.hidden.copy_item_id}';`) === stranger.id);
 }
 
@@ -298,6 +311,10 @@ async function rejectedGame({ user }) {
   const form = formWith(page.html, "title");
   await user.browser.submit("/submit", form, { title: "Zqx Never Was", game_kind: "game", platform: "snes", media_format: "rom-cartridge", region: "pal", physical: "on", add_copy: "on" });
   const copyId = form.hidden.copy_item_id;
+  // 4B-1c (decision B): no copy is put on a pending game's release any more; one made before is kept.
+  // This section reads such a record, inserted as it exists.
+  psql(`insert into public.collection_items (id, owner_id, release_id) select '${copyId}', '${user.id}', s.release_id from public.catalog_change_requests s
+    where s.game_id = (select id from public.games where title = 'Zqx Never Was');`);
   const pending = plain((await user.browser.get(`/collection/${copyId}`)).html);
   check("while it's reviewed, the copy's page doesn't offer to drop the release", !pending.includes("Not sure it's this release?") && pending.includes("This game is waiting for catalog approval"), pending.slice(0, 400));
   // As reject_submission leaves it (pgTAP 47 rejects it through the function itself).

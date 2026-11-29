@@ -127,7 +127,11 @@ test("refusals give the reason the form shows", () => {
   assert.match(reason({ completeness: "loose", box_condition: "good" }), /^A loose copy is the cartridge or disc only/);
   assert.equal(reason({ purchase_price: "10" }), "Choose the currency you paid in.");
   assert.match(reason({ acquired_on: "2999-01-01" }), /can't be in the future/);
-  assert.equal(addErrorMessage("release unavailable").text, "This release can't be added to a collection.");
+  // 4B-1c: a release without current evidence can't take an exact copy; the form says why and offers the alternative.
+  assert.equal(
+    addErrorMessage("release unavailable").text,
+    "This release can't be added as your exact copy: its details aren't confirmed by evidence in the catalog yet. Nothing was added. You can add your copy without choosing a release instead.",
+  );
   assert.match(addErrorMessage("invalid item id").text, /^This page was open too long\./);
 });
 
@@ -258,7 +262,7 @@ test("move links keep how the collection list was left", () => {
 
 test("relinking errors become fixed messages, and nothing else gets through", () => {
   assert.equal(relinkErrorMessage("other platform"), "A copy can only move to a release for the same platform. For another platform, add it as a new copy.");
-  assert.equal(relinkErrorMessage("release unavailable"), "That release can't hold copies. Choose another one.");
+  assert.equal(relinkErrorMessage("release unavailable"), "That release can't take an exact copy right now. Choose another one.");
   assert.equal(relinkErrorMessage('new row violates row-level security policy for table "x"'), "The copy couldn't be moved. Try again.");
 });
 

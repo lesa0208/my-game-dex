@@ -3,7 +3,7 @@
  * this applies the violation to the local stack, runs the tests, records the result
  * and resets the database.
  *
- *   MGD_MUTATION_TESTING=1 MGD_STACK=scratch node scripts/mutation-db-runner.mjs --suite <m2|m3|m4|m4b|m5a|m5b|m5c|m6|m7a|m7b1|m7b2a|m7b2b|m7b2c|m8|all> [--out results.json] [--log run.log] [--artifacts dir] [--only name|#N,...]
+ *   MGD_MUTATION_TESTING=1 MGD_STACK=scratch node scripts/mutation-db-runner.mjs --suite <m2|m3|m4|m4b|m5a|m5b|m5c|m6|m7a|m7b1|m7b2a|m7b2b|m7b2c|m8|...|m18b|m19|all> [--out results.json] [--log run.log] [--artifacts dir] [--only name|#N,...]
  *   node scripts/mutation-db-runner.mjs --recover
  *   node scripts/mutation-db-runner.mjs --self-test offline     (no opt-in needed)
  *   MGD_MUTATION_TESTING=1 MGD_STACK=scratch node scripts/mutation-db-runner.mjs --self-test database|all
@@ -389,7 +389,7 @@ async function runApi(timeout) {
   let elapsed = 0;
   const stages = {};
   lastRaw.api = "";
-  for (const script of ["scripts/db-identity-checks.mjs", "scripts/db-authorization-checks.mjs", "scripts/db-audit-checks.mjs", "scripts/db-notification-checks.mjs", "scripts/db-catalog-checks.mjs", "scripts/db-import-checks.mjs", "scripts/db-search-checks.mjs", "scripts/db-collection-checks.mjs", "scripts/db-submission-checks.mjs", "scripts/db-review-checks.mjs", "scripts/db-relink-checks.mjs", "scripts/db-exclusion-checks.mjs", "scripts/db-merge-checks.mjs", "scripts/db-owner-checks.mjs", "scripts/db-mfa-checks.mjs", "scripts/db-ownership-checks.mjs", "scripts/db-invitation-checks.mjs", "scripts/db-ownership-claim-checks.mjs"]) {
+  for (const script of ["scripts/db-identity-checks.mjs", "scripts/db-authorization-checks.mjs", "scripts/db-audit-checks.mjs", "scripts/db-notification-checks.mjs", "scripts/db-catalog-checks.mjs", "scripts/db-import-checks.mjs", "scripts/db-search-checks.mjs", "scripts/db-collection-checks.mjs", "scripts/db-submission-checks.mjs", "scripts/db-review-checks.mjs", "scripts/db-relink-checks.mjs", "scripts/db-exclusion-checks.mjs", "scripts/db-merge-checks.mjs", "scripts/db-owner-checks.mjs", "scripts/db-mfa-checks.mjs", "scripts/db-ownership-checks.mjs", "scripts/db-invitation-checks.mjs", "scripts/db-ownership-claim-checks.mjs", "scripts/db-copy-linking-checks.mjs", "scripts/db-private-games-checks.mjs"]) {
     const run = await runProcess(script, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script], timeout);
     elapsed += run.elapsed;
     stages[script] = run.elapsed;

@@ -15,6 +15,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { decodeClaims, elevate } from "./lib/mfa-session.mjs";
 import { dbContainer, stackStatus } from "./lib/stack.mjs";
 import { makeTestOwner, removeTestOwner, requireNoOwner } from "./lib/test-owner.mjs";
@@ -174,6 +175,9 @@ try {
   fx = { us: rel("SNS-ZSFE-USA"), ce: rel("SNS-ZSFE-USA-CE") };
   fx.game = psql(`select game_id from public.releases where id = ${sql(fx.us)};`);
   psql(`insert into public.release_components (release_id, kind, label) values (${sql(fx.ce)}, 'insert', 'Poster');`);
+  // 4B-1c: that piece made a new revision, which the fixture's evidence doesn't attest; synthetic
+  // evidence is attested again, as an editor would, so copies can be added to it.
+  psql(syntheticEvidenceSql(`r.id = ${sql(fx.ce)}`));
 
   const c = await collector("c");
   const other = await account("other");
@@ -337,6 +341,7 @@ delete from public.games where id in (select id from ss_games) or submitted_by i
 commit;`);
     for (const id of created.filter(Boolean)) await auth("DELETE", `/admin/users/${id}`, { headers: service });
   }
+  psql(syntheticEvidenceCleanupSql);
   removeFixture();
   psql("delete from private.handle_holds where kind = 'released' and handle like 'ss\\_%';");
   check("no test account is left behind", psql(`select count(*) from auth.users where email like 'dbss-${tag}-%';`) === "0");

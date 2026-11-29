@@ -91,6 +91,7 @@ export async function AddClaimToCollection({
   claim,
   returnPath,
   platformName,
+  submitLabel,
 }: {
   gameId: string;
   platformId: string;
@@ -98,6 +99,8 @@ export async function AddClaimToCollection({
   returnPath: string;
   /** The platform's short name, for the shelf link after an addition. */
   platformName: string;
+  /** 4B-1c: the button's words, when it's offered instead of a release. */
+  submitLabel?: string;
 }) {
   const blocked = await notReady(returnPath);
   if (blocked) return blocked;
@@ -116,6 +119,7 @@ export async function AddClaimToCollection({
       currencies={CURRENCIES}
       maxDate={latestAcquisitionDate()}
       platform={{ slug: claim.platform, name: platformName }}
+      submitLabel={submitLabel}
     />
   );
 }

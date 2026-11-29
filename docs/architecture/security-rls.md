@@ -474,6 +474,20 @@ Signed out, or with an ended session, every function answers `not permitted` and
 
 **In the app (M12 W2).** `/collection/wishlist` and `/collection/wishlist/[id]` require a signed-in account with a handle and read only through `get_my_wishlist` and `get_my_wishlist_item`, a page at a time. The game page reads `get_my_wishlist_for_game` once per request inside its own streamed boundary; visitors get a sign-in link and nothing of anyone's wishlist. The server actions (`src/features/wishlist/actions.ts`) call only the three write functions, never name an owner, and return fixed messages. An edit sends a target only when the collector chose a different one, so an entry whose record left the catalog keeps its original target. The platforms offered are the game's published pairings (anon read of `game_platforms`); the regions are every catalog region but `unknown`.
 
+#### Private games (M19 Phase 1)
+
+**Private, owner-only.** `private_games` has one policy: the owner reads their own rows through a live session. `authenticated` has `SELECT` only (statistics, the export, a copy's page); `anon` and `service_role` have nothing. Clients can read `collection_items.private_game_id` on their own copies but never insert or update it, so no client can make, move or reassign a private game's copy directly. Every write goes through a `SECURITY DEFINER` function with an empty `search_path` that checks the caller itself:
+
+| Function | Signed in, live session | Active account | Notes |
+| --- | --- | --- | --- |
+| `add_private_game(item_id, title, platform, claim, details)` | Required | Required | The game and its first copy in one transaction. A retry returns the same copy; the same title on the same platform returns the existing game and adds nothing. Another collector's copy id is a plain `request conflict` |
+| `add_private_game_copy(item_id, private_game, claim, details)` | Required | Required | Own private games only (`private game unavailable`), locked `FOR KEY SHARE` against the removal of its last copy |
+| `update_private_game(private_game, title, platform, confirm_copies)` | Required | Required | Own only. A platform change cascades to every copy, recorded as the owner's change, and needs `confirm_copies` equal to the game's copies counted under its row lock (`confirm platform change` otherwise). A rename needs none |
+| `set_my_private_copy_claim(item, claim)` | Required | Required | Region and edition of one own private copy, recorded in its history |
+| `remove_private_game(private_game)` | Required | Not required | Removes the game and every copy. A suspended collector can still remove |
+
+Editing a private copy's details goes through `update_collection_item` as for any copy: the update policy accepts a row that is a private game's copy (its composite foreign key keeps it the owner's). Removing one copy is `remove_collection_item`. Staff have no read path; no audit row is written (a personal record, as copies and the wishlist). No catalog read, search, Explore, game page, public profile or staff function reads private games or their copies.
+
 `service_role` has no privilege on any collection table. Deleting an account through Auth still removes everything: the foreign keys cascade from `auth.users` through `profiles`, and cascades don't check the caller's privileges. This was tested through the Auth admin API.
 
 **What clients can't do, and what stops them:**

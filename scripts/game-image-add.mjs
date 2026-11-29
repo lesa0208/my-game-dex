@@ -1,7 +1,7 @@
 // Adds one approved image of a game's physical item to the registry (M17b, ADR-017).
 //
 //   npm run media:add -- --file=<photo> --game=<slug> --platform=<slug> [--region=<code>] \
-//     [--release=<uuid>] --kind=cartridge|case|box|disc|card --alt="…" \
+//     [--release=<uuid>] --kind=cartridge|case|box|disc|card|label --alt="…" \
 //     --source-name="…" [--source-url=https://…] --license=licensed|user_contributed|public_domain \
 //     --license-detail="…" [--attribution="…"] --approved-by="…"
 //
@@ -11,6 +11,10 @@
 // API access. The image is decoded and re-encoded with sharp (which drops location and
 // other metadata), sized to at most 1600 pixels, and saved under public/game-images/; the
 // entry is checked with the same rules as the registry test before it's written.
+//
+// A label (--kind=label) is a flat, front-on scan of one release's cartridge label, cropped to
+// the printed label's edges; it needs --release and --region, and is drawn on that release's
+// copies only (labelImageFor in src/features/media/game-images.ts).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

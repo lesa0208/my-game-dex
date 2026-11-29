@@ -129,7 +129,8 @@ function QuickAddForm({ options, presetPlatform, onAdded, onDone }: { options: R
   const catalogEdition = editions.find(([key]) => key === edition)?.[1] ?? null;
   const releases = onPlatform.filter((r) => !catalogEdition || editionValue(r.edition) === edition);
   // A release chosen for another platform or region no longer applies: it reads as none.
-  const chosen = releases.find((r) => r.id === release) ?? null;
+  // 4B-1c: only a release that can take an exact copy now can be chosen as the copy's release.
+  const chosen = releases.find((r) => r.id === release && r.exactCopy) ?? null;
   const selectedRelease = chosen ? chosen.id : NO_RELEASE;
   const added = state.status === "added" || state.status === "already_added";
   const common = options.regions.filter((r) => COMMON_REGIONS.includes(r.code));
@@ -327,13 +328,38 @@ function QuickAddForm({ options, presetPlatform, onAdded, onDone }: { options: R
             <Chip name={`${id}-release`} value={NO_RELEASE} checked={selectedRelease === NO_RELEASE} onChange={setRelease}>
               Not sure, or none of these
             </Chip>
-            {releases.map((r) => (
-              <Chip key={r.id} name={`${id}-release`} value={r.id} checked={selectedRelease === r.id} onChange={setRelease}>
-                <span>
-                  {r.region.label} · {r.label}
-                </span>
-              </Chip>
-            ))}
+            {releases.map((r) =>
+              r.exactCopy ? (
+                <Chip
+                  key={r.id}
+                  name={`${id}-release`}
+                  value={r.id}
+                  checked={selectedRelease === r.id}
+                  onChange={setRelease}
+                >
+                  <span>
+                    {r.region.label} · {r.label}
+                  </span>
+                </Chip>
+              ) : (
+                // 4B-1c: not confirmed by evidence now, so it can't be chosen as this copy's release.
+                <div
+                  key={r.id}
+                  aria-disabled="true"
+                  className="flex min-h-10 flex-col justify-center rounded-lg border border-dashed border-white/12 px-3 py-1.5 text-sm text-muted-foreground"
+                  data-quick-add-unavailable={r.id}
+                >
+                  <span>
+                    {r.region.label} · {r.label}
+                  </span>
+                  <span className="text-xs">
+                    Not confirmed for exact-copy tracking yet: choose &ldquo;Not
+                    sure, or none of these&rdquo; to add your copy without a
+                    release.
+                  </span>
+                </div>
+              ),
+            )}
           </div>
         </fieldset>
       ) : null}

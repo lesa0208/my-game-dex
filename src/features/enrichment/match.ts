@@ -366,3 +366,90 @@ export function collectorLookupText(status: string | null | undefined, found: bo
       return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// M19 Phase 2: "Search other sources", the pure rules. A collector who can't find a game in the
+// catalog looks it up in Wikidata (lookUpWikidataGame, the existing matcher) and picks the right
+// item for a private game. Only the title and platform are sent. Nothing here is chosen for the
+// collector, and nothing becomes a catalog game, release or task: the choice only fills in the
+// Add a Private Game form and records the item's id on the private game. No @/ imports, so
+// `npm run enrichment:test` loads it directly.
+
+/** A Wikidata item id. */
+export const WIKIDATA_ID = /^Q[1-9][0-9]{0,11}$/;
+
+/** At most this many results are shown: enough to choose from, short enough to read. */
+export const DISCOVERY_LIMIT = 5;
+
+/** The shortest title worth looking up. */
+export const DISCOVERY_MIN_TITLE = 2;
+
+/** One result, as the collector reads it. */
+export type DiscoveryResult = {
+  /** The Wikidata item's id ("Q853143"). */
+  id: string;
+  url: string;
+  title: string;
+  /** How the searched title relates to it, in words ("Same title"). */
+  match: string;
+  /** A likely match: the same title, a regional title or the main part of one. */
+  likely: boolean;
+  /** The year it came out on this platform, or first came out, when Wikidata says. */
+  year: string | null;
+  developers: string[];
+  publishers: string[];
+};
+
+export type DiscoveryOutcome = {
+  status: EnrichmentStatus;
+  results: DiscoveryResult[];
+};
+
+function yearOf(date: { value: string } | null): string | null {
+  return /^[+-]?(\d{4})/.exec(date?.value ?? "")?.[1] ?? null;
+}
+
+/**
+ * The lookup's candidates as results: likely ones first (the matcher's order), at most
+ * DISCOVERY_LIMIT, with developer and publisher names from `labels` (an id without a label is
+ * left out, never shown as an id).
+ */
+export function discoveryResults(status: EnrichmentStatus, candidates: readonly EnrichmentCandidate[], labels: Readonly<Record<string, string>>): DiscoveryOutcome {
+  const named = (ids: readonly string[]) => [...new Set(ids.map((id) => labels[id]).filter((name): name is string => Boolean(name)))].slice(0, 2);
+  const results = candidates
+    .filter((c) => WIKIDATA_ID.test(c.external_id))
+    .slice(0, DISCOVERY_LIMIT)
+    .map((c) => ({
+      id: c.external_id,
+      url: `https://www.wikidata.org/wiki/${c.external_id}`,
+      title: c.title,
+      match: matchText(c),
+      likely: c.likely,
+      year: yearOf(c.platform_first_release) ?? yearOf(c.first_release),
+      developers: named(c.developers),
+      publishers: named(c.publishers),
+    }));
+  return { status, results };
+}
+
+/** What the result list says above itself, in plain words. Null when it needs nothing. */
+export function discoveryText(outcome: Pick<DiscoveryOutcome, "status" | "results">, title: string, platformName: string): string {
+  switch (outcome.status) {
+    case "not_configured":
+      return "Other sources aren't available right now. You can still add the game yourself below.";
+    case "unsupported_platform":
+      return `Other sources can't search ${platformName} games yet. You can still add the game yourself below.`;
+    case "failed":
+      return "Wikidata didn't answer. Try again in a moment, or add the game yourself below.";
+    case "no_match":
+      return `Wikidata has no ${platformName} game called “${title}”. Check the spelling, or add the game yourself below.`;
+    case "single_match":
+      return outcome.results.length === 1
+        ? "One possible match. Use it if it's your game, or add the game yourself below."
+        : "One likely match, and some less likely ones. Choose your game, or add it yourself below.";
+    default:
+      return outcome.results.some((r) => r.likely)
+        ? "Several possible matches. Choose your game, or add it yourself below."
+        : "No close match: these only share some words with your title. Choose one only if it's your game.";
+  }
+}

@@ -37,6 +37,7 @@ import {
 } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
 import { decodeClaims } from "./lib/mfa-session.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 
 const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
 const visible = (html) => plain(html.replace(/<script[\s\S]*?<\/script>/g, " "));
@@ -133,6 +134,12 @@ try {
   check("and gets the form to verify the release", Boolean(verifyRelease));
   await reviewer.browser.submit(`/admin/catalog/releases/${r}`, verifyRelease, { reason: "Serial checked" });
   check("which they verify", verifiedBy("releases", r) === reviewer.id);
+  // 4B-1d: without accepted evidence for its revision, the page says why instead of offering publication.
+  const blockedPage = await reviewer.browser.get(`/admin/catalog/releases/${r}`);
+  check("without evidence, publication isn't offered, and the page says why", !formById(blockedPage.html, "publish-release") && blockedPage.html.includes('data-publication-blocked="no-evidence"'));
+  // Publication needs accepted evidence its publisher didn't accept (synthetic here; the evidence
+  // interface itself is app-evidence-checks).
+  psql(syntheticEvidenceSql(`r.id = '${r}'`));
   const publishPage = await reviewer.browser.get(`/admin/catalog/releases/${r}`);
   const publishForm = formById(publishPage.html, "publish-release");
   check("then get the form to publish it", Boolean(publishForm));
@@ -247,6 +254,7 @@ commit;`);
   const list = ids.map((id) => `'${id}'`).join(",") || "null";
   psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${list}) or target_profile_id in (${list}); commit;`);
   psql("delete from private.handle_holds where kind = 'released' and handle like 'ed\\_%';");
+  psql(syntheticEvidenceCleanupSql);
   removeFixture();
   check("no record, account, provenance, hold or audit row is left behind",
     psql(`select (select count(*) from public.games where title like '${TAG}%') + (select count(*) from auth.users where id in (${list}))

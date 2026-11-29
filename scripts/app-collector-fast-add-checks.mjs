@@ -267,7 +267,7 @@ try {
     await desk.goto(`${origin}/explore?q=${encodeURIComponent("quasar zebra")}`, { waitUntil: "networkidle" });
     check(
       "a search that finds nothing offers to add the missing game",
-      await eventually(async () => (await desk.locator("main").getByRole("link", { name: "Add it to My Game Dex" }).count()) >= 1),
+      await eventually(async () => (await desk.locator("main").getByRole("link", { name: "Add a Private Game" }).count()) >= 1 && (await desk.locator("main").getByRole("link", { name: "Suggest it for the catalog" }).count()) >= 1),
       (await mainText(desk)).slice(-300),
     );
   }

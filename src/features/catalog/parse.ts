@@ -159,6 +159,7 @@ function pickerRelease(value: unknown, path: string): PickerRelease {
     }),
     edition: edition ? { name: optionalString(edition.name, `${path}.edition.name`), kind: optionalString(edition.kind, `${path}.edition.kind`) } : null,
     variantName: optionalString(r.variant_name, `${path}.variant_name`),
+    exactCopy: r.exact_copy === true,
     localTitle: optionalString(r.local_title, `${path}.local_title`),
     publisherName: optionalString(r.publisher_name, `${path}.publisher_name`),
     format: format

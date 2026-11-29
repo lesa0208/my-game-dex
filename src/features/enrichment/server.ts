@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DISCOVERY_LIMIT, DISCOVERY_MIN_TITLE, type DiscoveryOutcome, discoveryResults } from "./match";
 import { lookUpWikidataGame, wikidataConfigured, wikidataLabels } from "./wikidata";
 
 /**
@@ -82,6 +83,26 @@ export async function runSubmissionEnrichment({ submissionId, limit = 1 }: { sub
     }
   } catch (error) {
     console.error(`Submission lookups couldn't be claimed: ${error instanceof Error ? error.message : "unknown error"}`);
+  }
+}
+
+/**
+ * M19 Phase 2, "Search other sources": the Wikidata items that may be the game a collector is
+ * adding as a private game. Asked only when the collector asks, with only the title and the
+ * platform; through the same one-at-a-time queue and limits as the submission lookups. Never
+ * stored and never throws: an outage is the "failed" status.
+ */
+export async function discoverWikidataGames(title: string, platformSlug: string): Promise<DiscoveryOutcome> {
+  const trimmed = title.trim().slice(0, 200);
+  if (trimmed.length < DISCOVERY_MIN_TITLE) return { status: "no_match", results: [] };
+  try {
+    const result = await serially(() => lookUpWikidataGame(trimmed, platformSlug, null));
+    const shown = result.candidates.slice(0, DISCOVERY_LIMIT);
+    const ids = shown.flatMap((c) => [...c.developers, ...c.publishers]);
+    const labels = ids.length ? await serially(() => wikidataLabels(ids)) : {};
+    return discoveryResults(result.status, shown, labels);
+  } catch {
+    return { status: "failed", results: [] };
   }
 }
 

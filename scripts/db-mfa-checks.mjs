@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { decodeClaims, elevate, reverify, totp } from "./lib/mfa-session.mjs";
+import { syntheticEvidenceCleanupSql, syntheticEvidenceSql } from "./lib/synthetic-evidence.mjs";
 import { stackConfigPath, stackStatus } from "./lib/stack.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -387,6 +388,8 @@ try {
       (await rpc(fresh.access_token, "verify_game", { p_game: game, p_reason: "Checked", p_expected_revision: revision("games", game) })).body === true
       && (await rpc(fresh.access_token, "verify_release", { p_release: release, p_reason: "Checked", p_expected_revision: revision("releases", release) })).body === true);
     check("the creator can't publish it", failedWith(await rpc(creatorAal2.access_token, "publish_release", { p_release: release, p_reason: "Mine", p_expected_revision: revision("releases", release) }), "own record"));
+    // 4B-1c: publication needs accepted evidence its publisher didn't accept (synthetic here).
+    psql(syntheticEvidenceSql(`r.id = '${release}'`));
     check("the other editor publishes it, with its game",
       (await rpc(fresh.access_token, "publish_release", { p_release: release, p_reason: "Ready", p_expected_revision: revision("releases", release) })).body === true
       && psql(`select status from public.games where id = '${game}';`) === "published");
@@ -497,6 +500,7 @@ try {
 } catch (error) {
   check("the checks ran to the end", false, error.message);
 } finally {
+  psql(syntheticEvidenceCleanupSql);
   for (const session of [a, b]) session.close();
   await pause(200);
   psql("select count(pg_terminate_backend(pid)) from pg_stat_activity where application_name in ('mfa_a', 'mfa_b');");

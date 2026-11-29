@@ -3,7 +3,7 @@
 // with the "@/" alias, so `npm run shelf:test` can load it directly.
 
 /** How a system's games are physically stored, which decides how they are drawn. */
-export type MediaKind = "snes-cart" | "nes-cart" | "gb-cart" | "gba-cart" | "n64-cart" | "md-cart" | "ps1-case" | "saturn-case";
+export type MediaKind = "snes-cart" | "nes-cart" | "gb-cart" | "gba-cart" | "n64-cart" | "md-cart" | "hucard" | "ps1-case" | "saturn-case";
 
 /** A console drawing in src/components/shelf/console-art.tsx. */
 export type ConsoleKind = "snes" | "nes" | "gameboy" | "gbc" | "gba" | "n64" | "megadrive" | "playstation" | "ps2" | "saturn";
@@ -43,6 +43,26 @@ export type ShelfItem = {
   /** M17b, a collector's copy only: its platform's full name and its edition, as recorded. */
   platformName?: string | null;
   edition?: string | null;
+  /**
+   * M19, a collector's copy only: a copy of their own private game. Drawn as its platform's
+   * plain shell with a blank label (no title, no generated art), and marked private.
+   */
+  privateGame?: boolean;
+  /**
+   * The label pilot, a collector's copy only: the approved label of exactly its release, drawn
+   * in the shell's label recess. Absent or null: the shell's usual label.
+   */
+  label?: ShelfLabel | null;
+};
+
+/** An approved release label (labelImageFor in src/features/media/game-images.ts), as the client draws it. */
+export type ShelfLabel = {
+  /** Its registry id, for the app checks. */
+  id: string;
+  /** Where the scan is served: under /public, or inline for a scratch-only test fixture. */
+  src: string;
+  width: number;
+  height: number;
 };
 
 export type ShelfSort = "title" | "year" | "acquired" | "added" | "condition";
