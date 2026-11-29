@@ -117,7 +117,8 @@ A copy's cartridge can carry its release's own label, printed in the shell's lab
 - **How it fits:** the scan must match the recess's proportions within 6% (`labelFitsRecess`). For the North American shell that is 2.14:1, for example 643 × 300. A scan that doesn't fit is refused, never stretched.
   - It fills the recess with `object-fit: cover`, clipped to the recess's corners.
   - It gets a faint sheen and a shadowed edge (`ApprovedLabel` in `game-media.tsx`). The shell's geometry, plastic and highlight are unchanged.
-- **Without one:** the copy is drawn exactly as before. That is the generated label, or the blank one for a private game's copy.
+- **Without one:** the SNES cartridge's label area is blank: no generated title or art (`generatedLabel: false` for both SNES shells in `media-shells.ts`, since 2026-11-29). The title stays as text under it. A copy whose shell isn't decided, such as an SNES copy of unknown region, is still the neutral placeholder, as on every platform.
+- **First real candidate:** Super Metroid NTSC-U/C. On 2026-11-29, read-only checks found no Super Metroid release of any status, and no release evidence, on any stack. The demo has the game and its SNES association only. The SNES pilot and B1 have the game under review, with no release.
 - **Where it shows:** a scan is never shown as a photograph on Game Details, Physical Releases or the featured display; those lookups skip `label` entries. The featured display is unchanged.
 - **Today:** the registry has no label, so production shows none. The shelf checks prove the layer on the scratch stack only, with a TEST LABEL fixture. The fixture is drawn by `scripts/app-shelf-checks.mjs` and read by `registry.ts` only with `MGD_STACK=scratch` and `MGD_LABEL_FIXTURES`. It is never served from `/public`.
 - **Before the first real label:** one approved label scan with a rights basis is needed. D15 needs its legal answer, because a scan reproduces the publisher's label art.

@@ -322,6 +322,12 @@ async function small() {
   const gamecube = await user.browser.get("/collection/systems/gamecube");
   check("a platform with no copies yet is an empty shelf", gamecube.response.status === 200 && plain(gamecube.html).includes("This shelf is waiting for its first game"));
 
+  // The neutral fallback: an SNES cartridge without its release's approved label has a blank
+  // label area (no generated title or art); the title stays as text under it.
+  const snesCarts = [ids.na, ids.pal, ...ids.copies, ids.jp, ids.snesClaim].map((id) => [id, copyMedia(snes.html, id)]);
+  check("every SNES cartridge without an approved label has a blank label area", snesCarts.every(([id, m]) => m?.media.startsWith("snes-cart:") && (m.label === "blank" || (scratch && id === ids.na && m.label === "approved"))), JSON.stringify(snesCarts.map(([, m]) => m)));
+  check("its title stays as text under the cartridge", ["Starfall Odyssey", WORLD, "Twin Harbor"].every((t) => plain(snes.html.replace(heroOf(snes.html), "")).includes(t)));
+
   await labelPilot(user, ids, snes.html);
 
   await shot(user, "02-systems-small", "/collection/systems");
@@ -374,7 +380,7 @@ async function labelPilot(user, ids, snesHtml) {
   const na = copyMedia(snesHtml, ids.na);
   check("the North American copy's cartridge carries exactly its release's label", na?.media === "snes-cart:NTSC-U" && na.label === "approved" && na.image === LABEL_FIXTURE_ID, JSON.stringify(na));
   const pal = copyMedia(snesHtml, ids.pal);
-  check("its PAL release's label isn't approved, so that copy keeps the shell's usual label", pal?.media === "snes-cart:PAL" && pal.label === "generated" && pal.image === null, JSON.stringify(pal));
+  check("its PAL release's label isn't approved, so that copy's label area is blank", pal?.media === "snes-cart:PAL" && pal.label === "blank" && pal.image === null, JSON.stringify(pal));
   const others = [...ids.copies, ids.jp, ids.meadow, ids.snesClaim].map((id) => copyMedia(snesHtml, id));
   check("no other release, game, region or unidentified copy gets a label", others.every((m) => m && m.label !== "approved" && m.image === null), JSON.stringify(others));
   const images = [...snesHtml.replace(heroOf(snesHtml), "").matchAll(/data-label-image="([^"]+)"/g)].map((m) => m[1]);
