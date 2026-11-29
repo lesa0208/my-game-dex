@@ -237,6 +237,38 @@ Migration `20261230100000_m19_private_game_catalog_link.sql` (scratch only; roll
 - **Discovery:** a Wikidata result that a catalog game on that platform already carries says "Already in the catalog as …". Its button is "Open it in the catalog" instead of "Use this game". A pre-filled form for such an item says the same. The manual form stays in both cases.
 - **Not in Phase 3:** the candidate queue (Phase 5), rechecks (Phase 4), publication, new platform mappings, and choosing a release for the linked copies.
 
+## Phase 4 as built (2026-11-29, awaiting review)
+
+Migration `20261231100000_m19_private_game_match_check.sql` (scratch only; rollback in `supabase/rollbacks/`).
+
+**Scheduling found:** none.
+- No `pg_cron` or `pg_net` extension, no scheduled GitHub workflow (`ci.yml` runs on push and pull request only), no API route and no host cron.
+- The only pattern for running due work is submission enrichment's on-visit request.
+
+So this phase builds step 1 of section 5, "on visit", with no new infrastructure.
+- **Why it's enough for now:** suggestions appear only on the owner's own pages, with no notification or email. So checking at most once a month when the owner opens My Collection gives the same result as a monthly sweep.
+- **What would need a scheduler:** a sweep for collectors who don't visit matters only once something tells them (a notification or email). It would then need one of the schedulers in section 5, chosen at hosting time.
+
+- **When:** My Collection runs `check_my_private_game_matches` on the server, then reads the suggestions in the same request. It checks up to 25 of the owner's private games that are due:
+  - never checked;
+  - checked more than 30 days ago;
+  - holding a suggestion whose game is no longer published on the platform;
+  - changed since the last check. A trigger clears the check when the title, platform or Wikidata item changes.
+
+  Unchanged records aren't processed again within the month.
+- **How it matches:** in the database only, using the catalog's own records. No provider is asked, so no collector data leaves the database and no provider limits apply.
+  - **Exact (`wikidata`):** a published game on the platform that carries the private game's Wikidata item, from `external_references`.
+  - **Title only (`title`):** otherwise, published games on the platform with exactly the same title (letter case ignored). The game is named only when exactly one has that title.
+- **Storage:** three columns on `private_games` (`catalog_checked_at`, `catalog_match_game_id`, `catalog_match_kind`) hold one suggestion per private game. Each check replaces it, so repeated checks can't add another.
+  - They are owner-only, through the existing RLS and select grant, and clients can't write them.
+  - The check runs in one transaction and changes no copy, catalog record or notification. A failure leaves everything as it was.
+- **What the collector sees:** a notice on My Collection, "A private game may now be in the catalog".
+  - Exact matches come first: "Match found: '…', the catalog game for its Wikidata item".
+  - Title-only matches say "Possible match by title only: '…'. Check it's your game", or "Several catalog games share its title".
+  - Each entry has "Review and confirm", which opens the copy's Phase 3 panel. Nothing is linked from the notice.
+  - Only published games are named; a stale suggestion is left out and checked again.
+- **Not in Phase 4:** the candidate queue and public import (Phase 5), notifications or email, a sweep for collectors who don't visit, provider lookups for private games without a Wikidata item, and new platform mappings.
+
 ## Decisions for the product owner (as proposed)
 
 1. **Public import mode:** A (one-click human approval, no rule change) or B (automatic publication of clean identities). B changes D-4, D2 and the M14a physical-existence evidence for identities only. **Recommendation:** build A first; decide B after measuring A's queue.

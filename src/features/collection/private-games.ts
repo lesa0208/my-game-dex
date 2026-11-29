@@ -152,6 +152,64 @@ export async function getMyCopyClaimedGame(itemId: string): Promise<string | nul
   return row && row.private_game_id === null ? row.claimed_game_id : null;
 }
 
+/**
+ * M19 Phase 4: checks the owner's private games that are due (never checked, checked over 30
+ * days ago, changed since, or holding a suggestion that went stale) for a catalog game they may
+ * be, in the database only (check_my_private_game_matches). Bounded and idempotent; never links
+ * or changes a copy. Soft: a failure leaves everything as it was.
+ */
+export async function checkMyPrivateGameMatches(): Promise<void> {
+  const supabase = await client();
+  if (!supabase || supabase === "signed_out") return;
+  await supabase.rpc("check_my_private_game_matches", { p_limit: 25 });
+}
+
+/** M19 Phase 4: a stored suggestion for one of the owner's private games. */
+export type PrivateGameSuggestion = {
+  privateGameId: string;
+  title: string;
+  /** One of its copies, whose page has the confirmation (Phase 3). */
+  itemId: string;
+  /** "wikidata": the catalog game carries its Wikidata item. "title": its title only, uncertain. */
+  kind: "wikidata" | "title";
+  /** The catalog game, or null for a title several catalog games share. */
+  game: { slug: string; title: string } | null;
+};
+
+/**
+ * M19 Phase 4: the owner's private games with a suggested catalog game, exact matches first.
+ * Only published games are named; a suggestion whose game isn't published any more is left out.
+ */
+export async function getMyPrivateGameSuggestions(): Promise<PrivateGameSuggestion[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("private_games")
+    .select("id, title, catalog_match_kind, game:games!private_games_catalog_match_game_id_fkey(slug, title, status)")
+    .not("catalog_match_kind", "is", null)
+    .order("title")
+    .limit(50);
+  if (error || !Array.isArray(data)) return [];
+  type Row = { id: string; title: string; catalog_match_kind: string; game: { slug: string; title: string; status: string } | null };
+  const rows = (data as unknown as Row[]).filter(
+    (r) => (r.catalog_match_kind === "wikidata" && r.game?.status === "published") || (r.catalog_match_kind === "title" && (r.game === null || r.game.status === "published")),
+  );
+  if (!rows.length) return [];
+  const copies = await supabase.from("collection_items").select("id, private_game_id").in("private_game_id", rows.map((r) => r.id)).order("created_at").order("id");
+  const first = new Map<string, string>();
+  for (const c of (copies.data ?? []) as { id: string; private_game_id: string }[]) if (!first.has(c.private_game_id)) first.set(c.private_game_id, c.id);
+  return rows
+    .filter((r) => first.has(r.id))
+    .map((r) => ({
+      privateGameId: r.id,
+      title: r.title,
+      itemId: first.get(r.id)!,
+      kind: r.catalog_match_kind as "wikidata" | "title",
+      game: r.game ? { slug: r.game.slug, title: r.game.title } : null,
+    }))
+    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "wikidata" ? -1 : 1));
+}
+
 /** Adds another copy of one of the owner's private games. A retry returns the same copy. */
 export async function addPrivateGameCopy(input: {
   itemId: string;

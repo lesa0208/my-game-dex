@@ -190,6 +190,8 @@ insert into approved_function_grants values
   ('link_private_game_wikidata(uuid,text)', 'authenticated'),
   -- M19 Phase 3: catalog games for Wikidata items, and the owner's confirmed link.
   ('catalog_games_for_wikidata(text[],uuid)', 'authenticated'), ('link_private_game_to_catalog(uuid,uuid,integer)', 'authenticated'),
+  -- M19 Phase 4: the owner's check of their private games for catalog matches.
+  ('check_my_private_game_matches(integer)', 'authenticated'),
   -- M12 W1: the wishlist. Definers that check the caller themselves: signed in, a live
   -- session, and an active account to add or edit.
   ('add_wishlist_item(uuid,jsonb,jsonb)', 'authenticated'), ('update_wishlist_item(uuid,jsonb)', 'authenticated'), ('remove_wishlist_item(uuid)', 'authenticated'),

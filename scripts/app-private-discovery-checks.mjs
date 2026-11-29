@@ -63,7 +63,7 @@ const ENTITIES = {
 };
 const SEARCH = { [TITLES.one]: ["Q990000701"], [TITLES.twin]: ["Q990000801", "Q990000802"], [TITLES.none]: [], [TITLES.plain]: ["Q990000901"], "Zqv Meadow Star": ["Q990001101"] };
 /** Wikidata ids this suite gives catalog games (M19 Phase 3), removed at the end. */
-const REFERENCES = ["Q990000701", "Q990001101"];
+const REFERENCES = ["Q990000701", "Q990001101", "Q990000801"];
 const LABELS = { Q170420: "Nintendo EAD", Q8093: "Nintendo" };
 const seen = []; // every request's query string
 
@@ -350,6 +350,56 @@ try {
   await desk.goto(`${origin}/collection/private/new?${new URLSearchParams({ title: "Zqv Meadow Star", platform: "snes", wikidata: "Q990001101" })}`, { waitUntil: "networkidle" });
   check("a chosen item the catalog has is offered there too", (await desk.locator(`main [data-in-catalog="${meadowSlug}"]`).count()) === 1);
 
+  // -------------------------------------------------------------------------
+  // M19 Phase 4: the monthly check, run on the owner's visit to My Collection.
+  section("Phase 4: the monthly check finds a game the catalog gained");
+  await desk.goto(`${origin}/collection/private/new?${new URLSearchParams({ title: TITLES.twin, platform: "snes", wikidata: "Q990000801" })}`, { waitUntil: "networkidle" });
+  await desk.locator("main form#add-private-game").getByRole("button", { name: "Add a Private Game" }).click();
+  await desk.waitForURL((u) => /^\/collection\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 15000 });
+  const twinComet = psql(`select id from public.private_games where owner_id = '${alex.id}' and title = '${TITLES.twin}';`);
+  const nothingGame = psql(`select id from public.private_games where owner_id = '${alex.id}' and title = '${TITLES.none}';`);
+  const harborGame = psql(`select id from public.private_games where owner_id = '${alex.id}' and title = 'Twin Harbor';`);
+  const alexData = () => psql(`select count(*) || '|' || string_agg((to_jsonb(c) - 'updated_at')::text, '|' order by id) from public.collection_items c where owner_id = '${alex.id}';`);
+  const suggestionsOf = async () => desk.locator("main [data-suggestion]").evaluateAll((items) => items.map((i) => `${i.getAttribute("data-suggestion")}:${i.getAttribute("data-kind")}`));
+
+  await desk.goto(`${origin}/collection`, { waitUntil: "networkidle" });
+  check("the first visit checks the private games: Twin Harbor is a possible match by title only", (await suggestionsOf()).join() === `${harborGame}:title`, (await suggestionsOf()).join());
+  check("it says so plainly, and that nothing changes until they confirm", (await mainText(desk)).includes("Possible match by title only") && (await mainText(desk)).includes("Nothing changes until you confirm"));
+  const beforeMonth = alexData();
+
+  // The catalog gains the game: an import gives Starfall Odyssey II the Wikidata item alex chose.
+  const [starfall2] = published("Starfall Odyssey II");
+  psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', 'Q990000801', '${starfall2}');`);
+  await desk.goto(`${origin}/collection`, { waitUntil: "networkidle" });
+  check("within the month it isn't looked for again", !(await suggestionsOf()).some((s) => s.startsWith(twinComet)));
+  // A month passes.
+  psql(`update public.private_games set catalog_checked_at = now() - interval '31 days' where owner_id = '${alex.id}';`);
+  await desk.goto(`${origin}/collection`, { waitUntil: "networkidle" });
+  check("a month later the visit finds it: an exact match, listed first", (await suggestionsOf()).join() === `${twinComet}:wikidata,${harborGame}:title`, (await suggestionsOf()).join());
+  check("named as the catalog game for its Wikidata item", (await desk.locator(`main [data-suggestion="${twinComet}"]`).innerText()).includes("Match found: “Starfall Odyssey II”"));
+  check("a private game with no match isn't listed", !(await suggestionsOf()).some((s) => s.startsWith(nothingGame)));
+  check("finding it changed no copy and linked nothing", alexData() === beforeMonth && psql(`select count(*) from public.private_games where id = '${twinComet}';`) === "1");
+  await audit(desk, "catalog match suggestions");
+  await shot(desk, "13-suggestions-desktop");
+  const phoneP4 = await signedInPage(origin, alex, PHONE);
+  await phoneP4.goto(`${origin}/collection`, { waitUntil: "networkidle" });
+  await audit(phoneP4, "catalog match suggestions");
+  await shot(phoneP4, "14-suggestions-phone");
+  await phoneP4.context().close();
+
+  section("Phase 4: the collector confirms through the Phase 3 flow");
+  await desk.locator(`main [data-suggestion="${twinComet}"]`).getByRole("link", { name: /^Review and confirm/ }).click();
+  await desk.waitForURL((u) => /^\/collection\/[0-9a-f-]{36}$/.test(u.pathname));
+  const p4Box = desk.locator("main details#link-catalog");
+  check("its page opens with the match chosen for them to confirm", (await p4Box.getAttribute("data-catalog-match")) === "wikidata" && (await p4Box.locator(`[data-catalog-candidate="${starfall2}"] input[type="radio"]`).isChecked()));
+  await p4Box.locator('input[name="confirm"]').check();
+  await p4Box.getByRole("button", { name: "Link to the catalog game" }).click();
+  await desk.waitForURL((u) => u.searchParams.get("notice") === "private_linked", { timeout: 15000 });
+  check("confirming links it", (await eventually(async () => (await desk.locator("main h1:visible").innerText()).includes("Starfall Odyssey II"))) && psql(`select count(*) from public.private_games where id = '${twinComet}';`) === "0", `${await desk.locator("main h1").allInnerTexts()} / ${desk.url()} / ${psql(`select count(*) from public.private_games where id = '${twinComet}';`)}`);
+  await desk.goto(`${origin}/collection`, { waitUntil: "networkidle" });
+  check("the suggestion is gone; the unconfirmed one stays, unchanged", (await suggestionsOf()).join() === `${harborGame}:title` && psql(`select count(*) from public.private_games where id = '${harborGame}';`) === "1");
+
+
   await desk.context().close();
 
   section("On a phone");
@@ -358,8 +408,8 @@ try {
   check("the results are listed on a phone", (await resultIds(phone)).length === 2);
   await audit(phone, "search results");
   await shot(phone, "6-results-phone");
-  await phone.locator('main [data-discovery-result="Q990000801"]').getByRole("link", { name: /^Use this game/ }).click();
-  await phone.waitForURL((u) => u.searchParams.get("wikidata") === "Q990000801");
+  await phone.locator('main [data-discovery-result="Q990000802"]').getByRole("link", { name: /^Use this game/ }).click();
+  await phone.waitForURL((u) => u.searchParams.get("wikidata") === "Q990000802");
   await audit(phone, "filled-in form");
   await shot(phone, "7-prefilled-phone");
   await phone.context().close();

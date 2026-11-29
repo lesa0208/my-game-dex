@@ -270,6 +270,71 @@ try {
   await rpc(owner.headers, "remove_collection_item", { p_item: linkAdd });
   await rpc(owner.headers, "remove_collection_item", { p_item: linkAdd2 });
 
+  section("The monthly check for catalog matches (M19 Phase 4)");
+  {
+    const meadow = psql("select id from public.games where title = 'Quiet Meadow' and status = 'published' and merged_into_id is null limit 1;");
+    const addOwn = async (title, wikidata = null) => {
+      const made = (await rpc(owner.headers, "add_private_game", { p_item_id: uuidv7(), p_title: title, p_platform: snes, p_details: { notes: `Note for ${title}` } })).body?.private_game_id;
+      if (wikidata) await rpc(owner.headers, "link_private_game_wikidata", { p_private_game: made, p_wikidata_id: wikidata });
+      return made;
+    };
+    const exactP = await addOwn("Zz Exact Later", "Q990001003");
+    const titleP = await addOwn("Quiet Meadow");
+    const noneP = await addOwn("Zz Nothing Matches");
+    const draftP = await addOwn("Zz Draft Only", "Q990001004");
+    psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', 'Q990001004', '${draftGame}');`);
+    const mine = [exactP, titleP, noneP, draftP];
+    const state = (id) => psql(`select coalesce(catalog_match_kind, 'none') || ':' || coalesce(catalog_match_game_id::text, 'none') || ':' || (catalog_checked_at is not null) from public.private_games where id = '${id}';`);
+    const states = () => mine.map(state).join(",");
+    const ownerData = () => psql(`select count(*) || '|' || coalesce(string_agg((to_jsonb(c) - 'updated_at')::text, '|' order by id), '') from public.collection_items c where owner_id = '${owner.id}';`) + psql(`select coalesce(string_agg((to_jsonb(p) - 'updated_at')::text, '|' order by item_id), '') from public.collection_item_private p where owner_id = '${owner.id}';`);
+    const gamesOwned = () => count(`public.private_games where owner_id = '${owner.id}'`);
+    const dataBefore = ownerData();
+    const gamesBefore = gamesOwned();
+    const check1 = await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 25 });
+    check("the first check looks at each private game", check1.status === 200 && check1.body?.checked >= 4, check1.text);
+    check("a title the catalog has on its platform is an uncertain, title-only suggestion", state(titleP) === `title:${meadow}:true`);
+    check("a Wikidata item no published game carries yet suggests nothing", state(exactP) === "none:none:true");
+    check("nor does an item only an unpublished game carries", state(draftP) === "none:none:true");
+    check("an unmatched private game stays without a suggestion", state(noneP) === "none:none:true");
+    const afterFirst = states();
+    const check2 = await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 25 });
+    check("checking again within the month does nothing", check2.body?.checked === 0 && check2.body?.changed === 0 && states() === afterFirst, check2.text);
+
+    // The catalog later gains the game: an import gives Starfall Odyssey the item.
+    psql(`insert into private.external_references (provider_code, external_id, game_id) values ('wikidata', 'Q990001003', '${game}');`);
+    check("a newly published match isn't looked for before the private game is due", (await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 25 })).body?.checked === 0 && state(exactP) === "none:none:true");
+    psql(`update public.private_games set catalog_checked_at = now() - interval '31 days' where owner_id = '${owner.id}';`);
+    const monthly = await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 25 });
+    check("a month later the check finds it, as an exact Wikidata match", monthly.body?.checked >= 4 && state(exactP) === `wikidata:${game}:true`, `${monthly.text} ${state(exactP)}`);
+    check("the other private games keep what they had", state(titleP) === `title:${meadow}:true` && state(noneP) === "none:none:true" && state(draftP) === "none:none:true");
+    check("only the new match counts as a change", monthly.body?.changed === 1, monthly.text);
+    for (let i = 0; i < 2; i += 1) await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 25 });
+    check("repeated checks add nothing: one suggestion per private game, no new rows", gamesOwned() === gamesBefore && states() === mine.map(state).join(","));
+    check("no copy or private detail was changed by any check", ownerData() === dataBefore);
+
+    check("another collector's check never touches them", (await rpc(other.headers, "check_my_private_game_matches", { p_limit: 25 })).status === 200 && state(exactP) === `wikidata:${game}:true`);
+    check("nor can they read the suggestions", (await table(other.headers, `private_games?id=in.(${mine.join(",")})&select=catalog_match_kind,catalog_match_game_id`)).body?.length === 0);
+    check("signed out, nobody can run it", (await rpc(anon, "check_my_private_game_matches", { p_limit: 25 })).status >= 400);
+    const forged = await request("PATCH", `/rest/v1/private_games?id=eq.${noneP}`, owner.headers, { catalog_match_kind: "wikidata", catalog_match_game_id: game });
+    check("a client can't write a suggestion", forged.status >= 400 && state(noneP) === "none:none:true", `${forged.status}`);
+    const snapshot = states();
+    check("a failed check changes nothing", error(await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 0 }), "invalid limit") && states() === snapshot);
+    check("the owner reads their own suggestions", (await table(owner.headers, `private_games?id=eq.${exactP}&select=catalog_match_kind`)).body?.[0]?.catalog_match_kind === "wikidata");
+
+    await rpc(owner.headers, "update_private_game", { p_private_game: titleP, p_title: "Quiet Meadow Two", p_platform: snes, p_confirm_copies: null });
+    check("a changed title forgets the old suggestion and is checked again", state(titleP) === "none:none:false");
+    await rpc(owner.headers, "check_my_private_game_matches", { p_limit: 25 });
+    check("and the new title has no match", state(titleP) === "none:none:true");
+
+    const confirmed = await rpc(owner.headers, "link_private_game_to_catalog", { p_private_game: exactP, p_game: game, p_confirm_copies: 1 });
+    check("the owner still confirms the link themselves (Phase 3)", confirmed.status === 200 && count(`public.private_games where id = '${exactP}'`) === 0, confirmed.text);
+    psql("delete from private.external_references where external_id in ('Q990001003', 'Q990001004');");
+    // The rest of the checks expect only the owner's earlier games and copies.
+    for (const id of [titleP, noneP, draftP]) await rpc(owner.headers, "remove_private_game", { p_private_game: id });
+    const linkedCopy = psql(`select c.id from public.collection_items c where c.owner_id = '${owner.id}' and c.claimed_game_id = '${game}' and c.release_id is null and c.claimed_region_code is null order by c.created_at desc limit 1;`);
+    if (linkedCopy) await rpc(owner.headers, "remove_collection_item", { p_item: linkedCopy });
+  }
+
   section("Concurrent requests");
   {
     const id = uuidv7();
