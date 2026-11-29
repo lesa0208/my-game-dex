@@ -51,11 +51,17 @@ async function call(params: Record<string, string>, revalidate: number): Promise
 
 /** English (or language-neutral) labels for up to 50 Wikidata ids. Unknown ids are left out, never guessed. */
 export async function wikidataLabels(ids: string[]): Promise<Record<string, string>> {
+  return (await wikidataLabelsOrNull(ids)) ?? {};
+}
+
+/** As wikidataLabels, but null when Wikidata couldn't be asked or didn't answer (not configured, an outage), so a caller can tell a failure from "no label". */
+export async function wikidataLabelsOrNull(ids: string[]): Promise<Record<string, string> | null> {
   const wanted = [...new Set(ids.filter((id) => /^Q[0-9]+$/.test(id)))].slice(0, 50);
   if (!wanted.length) return {};
   const body = (await call({ action: "wbgetentities", ids: wanted.join("|"), props: "labels", languages: "en|mul" }, 7 * DAY)) as {
     entities?: Record<string, { labels?: Record<string, { value?: string }> }>;
   } | null;
+  if (!body?.entities) return null;
   const out: Record<string, string> = {};
   for (const [id, e] of Object.entries(body?.entities ?? {})) {
     const label = e.labels?.en?.value ?? e.labels?.mul?.value;

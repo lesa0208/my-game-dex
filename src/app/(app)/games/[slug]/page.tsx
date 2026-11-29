@@ -15,10 +15,12 @@ import { type GameTab, GameTabs } from "@/components/games/game-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Breadcrumbs } from "@/components/shelf/shelf-parts";
 import { GameWishlist, GameWishlistSkeleton, WantRelease } from "@/components/wishlist/game-wishlist";
+import { gameCredits } from "@/features/catalog/credits";
 import { getPlatformYears } from "@/features/catalog/discover";
 import { coverFitsPlatform } from "@/features/catalog/provider-images";
 import { getProviderMetadata, igdbImageUrl } from "@/features/catalog/provider-metadata";
 import { getGameSummary, getReleasePicker, resolveMergedRelease } from "@/features/catalog/queries";
+import { getWikidataFacts } from "@/features/catalog/wikidata-facts";
 import { LICENSE_LABELS } from "@/features/media/game-images";
 import { galleryItems } from "@/features/media/gallery";
 import { approvedImageFor, approvedImagesOf } from "@/features/media/registry";
@@ -70,9 +72,11 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   const everything = requested.platform || requested.release ? await getReleasePicker(slug, null, null, null) : null;
   const all = everything?.ok && everything.data ? everything.data : picker;
   const overview = gameOverview(all);
-  const [summary, years, metadata] = await Promise.all([getGameSummary(picker.game.id), getPlatformYears(), getProviderMetadata([picker.game.id])]);
+  const [summary, years, metadata, wikidata] = await Promise.all([getGameSummary(picker.game.id), getPlatformYears(), getProviderMetadata([picker.game.id]), getWikidataFacts(picker.game.id)]);
   // M18a: IGDB's metadata for the game, when it's linked: shown as IGDB's, never as the catalog's.
   const provider = metadata.get(picker.game.id) ?? null;
+  // Developers, publishers and genres, field by field: IGDB's, else Wikidata's stored facts, named.
+  const credits = gameCredits(provider, wikidata);
 
   // The system the page shows: the one asked for, else the game's earliest system by the
   // platform's own release year (its other systems are a click away). A release asked for
@@ -109,7 +113,7 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   const game = { id: picker.game.id, slug: picker.game.slug, title: picker.game.title };
 
   const tabs: GameTab[] = [
-    { id: "overview", label: "Overview", content: <OverviewTab game={picker.game} overview={overview} summary={summary} provider={provider} /> },
+    { id: "overview", label: "Overview", content: <OverviewTab game={picker.game} overview={overview} summary={summary} provider={provider} wikidata={wikidata} credits={credits} /> },
     {
       id: "releases",
       label: "Physical Releases",
@@ -189,8 +193,8 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
               game={picker.game}
               overview={overview}
               platform={platform}
-              developers={provider?.developers ?? []}
-              genre={provider?.genres[0] ?? null}
+              developers={credits.developers}
+              genre={credits.genres}
               actions={
                 <Suspense fallback={<HeroActionsSkeleton />}>
                   <HeroActions game={game} platform={platformSlug} returnPath={here} autoOpen={intent} />
