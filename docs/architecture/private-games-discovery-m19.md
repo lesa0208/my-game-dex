@@ -269,6 +269,31 @@ So this phase builds step 1 of section 5, "on visit", with no new infrastructure
   - Only published games are named; a stale suggestion is left out and checked again.
 - **Not in Phase 4:** the candidate queue and public import (Phase 5), notifications or email, a sweep for collectors who don't visit, provider lookups for private games without a Wikidata item, and new platform mappings.
 
+## Phase 5 as built (2026-11-29, awaiting review)
+
+No migration. Phase 5 reuses the existing catalog submission (M7, M15) and its review instead of the candidate queue of section 2, so it adds no new admin queue.
+
+**Already there:**
+- **Request:** the submission form (`/submit`) pre-fills the title, platform and region, and shows the published games the title may be before anything is submitted.
+- **Wikidata lookup and source:** the submission's automatic Wikidata lookup runs with the title and platform only. An editor's confirmation of the item (`decide_submission_enrichment`) stores the source with its provenance (provider record, import run, audit). It refuses an item that is already another game's source, and the submitter can never confirm it.
+- **Review:** the existing review page (start, correct the record, approve, ask for changes, reject) offers listed reasons, so an ordinary approval needs no writing. A reason is still stored because the database requires one (`private.require_reason`).
+- **Approval:** approving publishes the game, its platform pairing and its physical release, with MFA, audit and no self-review.
+- **The release keeps its own rules:** a complete, classified record and accepted physical evidence, recorded by one editor and accepted by another.
+
+**Added:**
+- **Explicit route from a private game:** the copy page of a private game with no Wikidata match offers "Suggest it for the catalog". It opens `/submit` with the title, platform and region and `from=private`.
+  - From there the form offers no second copy (`offerCopy={false}`): the private game holds it, and Phases 3 and 4 link it once the game is published.
+  - Choosing a Wikidata result never creates a request by itself.
+- **No second suggestion:** once suggested, the copy page shows "You suggested this game … See your suggestion" instead.
+- **Cache fix:** an approval now expires the cached catalog reads (`updateTag(CATALOG_TAG)` in `decideSubmission`), as publishing an identity already did. Before this, Explore and the submission form's duplicate check could show the catalog as it was for a few minutes after an approval.
+
+**Tested end to end** in `app:private-catalog-request-checks`:
+1. The collector suggests the game from their private game.
+2. The lookup finds its Wikidata item, and editor A confirms it.
+3. Editor A completes the record and records the physical evidence; editor B accepts the evidence.
+4. Editor A approves in the review form with a listed reason.
+5. One published game exists. The collector's monthly check finds it, they confirm the link, and a repeat suggestion is offered the catalog game.
+
 ## Decisions for the product owner (as proposed)
 
 1. **Public import mode:** A (one-click human approval, no rule change) or B (automatic publication of clean identities). B changes D-4, D2 and the M14a physical-existence evidence for identities only. **Recommendation:** build A first; decide B after measuring A's queue.

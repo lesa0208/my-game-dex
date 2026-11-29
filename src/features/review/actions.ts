@@ -1,10 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
 import { createSupabaseServerClient } from "@/features/auth/server";
+import { CATALOG_TAG } from "@/features/catalog/queries";
 import { UUID } from "@/features/collection/uuid";
 import { runSubmissionEnrichment } from "@/features/enrichment/server";
 import { getSubmissionOptions } from "@/features/submissions/queries";
@@ -77,6 +78,9 @@ export async function decideSubmission(_state: ReviewState, formData: FormData):
     ({ error } = await supabase.rpc("reject_submission", { p_request: id, p_expected_version: version, p_reason: reason.value, p_note: note.value }));
   }
   if (error) return { status: "error", message: reviewErrorMessage(error.message) };
+  // M19 Phase 5: an approval publishes catalog records, so cached catalog reads (Explore, the
+  // submission form's duplicate check) are expired at once, as publishing an identity does.
+  if (decision === "approve") updateTag(CATALOG_TAG);
   refresh();
   redirect(`/admin/catalog/${id}?notice=${NOTICE[decision]}`);
 }

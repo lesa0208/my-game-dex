@@ -38,7 +38,7 @@ import {
 } from "@/features/collection/details";
 import { collectionHref, type CollectionParams, collectionQuery, copyHref, readCollectionParams, readMoveParams } from "@/features/collection/list-params";
 import { getMediaCategory, getMyCopy, getMyCopyHistory, getMyDefaultCurrency, getMyPreservedClaim, getMyReleaseCopies } from "@/features/collection/queries";
-import { getMySubmissionForRelease, getPublishedGame, getSubmissionOptions } from "@/features/submissions/queries";
+import { getMySubmissionForRelease, getMySubmissions, getPublishedGame, getSubmissionOptions } from "@/features/submissions/queries";
 import { exclusionReasonLabel, withListedPieces } from "@/features/exclusion/form";
 import { getMyPreservedRelease } from "@/features/exclusion/queries";
 import type { CopyDetail } from "@/features/collection/types";
@@ -167,6 +167,19 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   const privatePlatformId = privateClaim ? (options?.platforms.find((p) => p.slug === privateClaim.platform.slug)?.id ?? null) : null;
   const candidates = privateGame && privateClaim && viewer.isActive ? await catalogCandidates(privateGame.title, privateClaim.platform.slug, privatePlatformId, privateWikidata) : [];
   const wikidataMatch = candidates.some((c) => c.via === "wikidata");
+  // M19 Phase 5: the collector's own open suggestion of this game for the catalog, if any, so they
+  // aren't offered to suggest it twice.
+  // As my_catalog_submissions words them: an open request is "submitted".
+  const OPEN_REVIEW = new Set(["submitted", "in_review", "changes_requested"]);
+  const suggestion =
+    privateGame && privateClaim && viewer.isActive && !wikidataMatch
+      ? ((await getMySubmissions(null))?.items.find(
+          (s) => s.kind === "new_game" && OPEN_REVIEW.has(s.status) && s.platform?.slug === privateClaim.platform.slug && s.title?.toLowerCase() === privateGame.title.toLowerCase(),
+        ) ?? null)
+      : null;
+  const suggestHref = privateGame && privateClaim
+    ? `/submit?${new URLSearchParams({ title: privateGame.title, platform: privateClaim.platform.slug, ...(privateClaim.region ? { region: privateClaim.region.code } : {}), check: "1", from: "private" })}`
+    : null;
   const medium = mediumLabel(category);
   // The number and the total both come from get_my_release_copies, one read, so they
   // agree. A copy older than the newest 100 isn't in it and gets no number.
@@ -489,6 +502,22 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
               )}
             </div>
           </details>
+          {wikidataMatch ? null : suggestion ? (
+            <p className="rounded-lg border px-4 py-3 text-sm" data-catalog-suggested={suggestion.id}>
+              You suggested this game for the catalog on {formatDay(suggestion.created_at)}. Editors check it first.{" "}
+              <Link href={`/submissions/${suggestion.id}`} className="text-primary-text underline underline-offset-4">
+                See your suggestion
+              </Link>
+            </p>
+          ) : suggestHref ? (
+            <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground" data-catalog-suggest="">
+              Not in the catalog yet?{" "}
+              <Link href={suggestHref} className="text-primary-text underline underline-offset-4">
+                Suggest it for the catalog
+              </Link>
+              . Editors check it before anyone can see it. Your private game stays as it is, and you can link it once the game is added.
+            </p>
+          ) : null}
           <AddAnotherPrivateCopyForm itemId={uuidv7()} fromItem={copy.id} privateGameId={privateGame.id} back={backFields} />
         </>
       ) : null}

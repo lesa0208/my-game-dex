@@ -33,6 +33,8 @@ async function SubmitView({ searchParams }: { searchParams: PageProps<"/submit">
   const platform = first(search.platform).slice(0, 60);
   const region = first(search.region).slice(0, 20);
   const checking = first(search.check) === "1" && Boolean(title && platform);
+  // M19 Phase 5: suggested from a private game, which already holds the collector's copy.
+  const fromPrivate = first(search.from) === "private";
   const path = slug ? `/submit?game=${encodeURIComponent(slug)}` : pending ? `/submit?pending=${encodeURIComponent(pending)}` : "/submit";
   const viewer = await requireViewerWithHandle(path);
   if (!viewer.isActive) {
@@ -104,6 +106,11 @@ async function SubmitView({ searchParams }: { searchParams: PageProps<"/submit">
           , then submit the missing release from its page.
         </p>
       )}
+      {fromPrivate ? (
+        <p className="rounded-lg border px-3 py-2.5 text-sm" data-from-private="">
+          Your copy stays in your private game, so none is added here. When an editor adds the game to the catalog, your collection offers to link your private game to it.
+        </p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         You can make {remaining} more {remaining === 1 ? "submission" : "submissions"} today.
       </p>
@@ -117,6 +124,7 @@ async function SubmitView({ searchParams }: { searchParams: PageProps<"/submit">
         initialRegion={game ? undefined : region}
         initialMatches={matches}
         copyItemId={uuidv7()}
+        offerCopy={!fromPrivate}
       />
     </div>
   );

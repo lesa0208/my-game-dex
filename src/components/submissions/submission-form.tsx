@@ -102,7 +102,13 @@ export function SubmissionForm({
   initialPlatform,
   initialRegion,
   initialMatches,
+  offerCopy = true,
 }: {
+  /**
+   * M19 Phase 5: whether to offer adding the collector's copy with it. Not when the copy is
+   * already in a private game (suggested from it); the request's id is sent either way.
+   */
+  offerCopy?: boolean;
   mode: "release" | "game" | "edit";
   game: { id: string; title: string } | null;
   submissionId?: string;
@@ -367,7 +373,9 @@ export function SubmissionForm({
         <textarea id="note" name="note" maxLength={1000} rows={3} defaultValue={values.note} aria-describedby="note-hint" className={cn(selectClassName, "h-auto py-2")} />
       </Field>
 
-      {editing || !copyItemId ? null : (
+      {editing || !copyItemId ? null : !offerCopy ? (
+        <input type="hidden" name="copy_item_id" value={copyItemId} />
+      ) : (
         <div className="flex gap-3 rounded-lg border p-3">
           <input type="hidden" name="copy_item_id" value={copyItemId} />
           <input id="add_copy" name="add_copy" type="checkbox" defaultChecked className="mt-0.5 size-5 shrink-0 accent-primary-solid" />
