@@ -205,6 +205,47 @@ export function decide(game, records) {
   return { ...base, decision: "review", tier: null, igdb_id: null, confidence: "low", reasons: anchored.flatMap((c) => failures(c).map((f) => `${c.slug}: ${f}`)) };
 }
 
+const REVIEWED_TYPES = new Set(["main_game", "expanded_game", "port"]);
+
+/**
+ * An editor-reviewed mapping (tier B): the IGDB entry an editor chose for the game when Wikidata
+ * names another version of it (an arcade or computer original, while the catalog game is the
+ * console port). Still checked: the same game, IGDB id and slug, the title, a platform in common,
+ * and a main game, expanded game or port (never a remake, compilation or expansion). The date
+ * isn't a check here (a port often ships years after the original); it is noted. Wikidata's own
+ * entries stay candidates, held. mapping: { slug, game_id, igdb_id, igdb_slug, basis }.
+ */
+export function decideReviewed(game, record, mapping, anchorRecords = []) {
+  const anchors = [...new Set(game.wikidata_igdb ?? [])];
+  const held = anchorRecords.filter((r) => String(r.id) !== String(mapping.igdb_id)).map((r) => checkCandidate(game, r));
+  const c = record ? { ...checkCandidate({ ...game, wikidata_igdb: [record.slug] }, record), reviewed: true } : null;
+  const base = { game: game.slug, title: game.title, anchors, candidates: [...(c ? [c] : []), ...held], notes: {} };
+  const reasons = [];
+  if (!record) reasons.push(`reviewed IGDB entry ${mapping.igdb_id} not fetched`);
+  if (mapping.slug !== game.slug || (mapping.game_id && mapping.game_id !== game.id)) reasons.push("the reviewed mapping names another game");
+  if (!String(mapping.basis ?? "").trim()) reasons.push("the reviewed mapping states no basis");
+  if (game.linked && game.linked !== String(mapping.igdb_id)) reasons.push(`already linked to IGDB ${game.linked}`);
+  if (c) {
+    if (c.igdb_id !== String(mapping.igdb_id) || c.slug !== mapping.igdb_slug) reasons.push(`IGDB entry ${c.igdb_id} ${c.slug} isn't the reviewed ${mapping.igdb_id} ${mapping.igdb_slug}`);
+    if (!c.checks.title) reasons.push(`title differs ("${c.name}")`);
+    if (!c.checks.platforms) reasons.push("no platform in common");
+    if (!REVIEWED_TYPES.has(c.type)) reasons.push(`IGDB type is ${c.type}`);
+  }
+  if (reasons.length) return { ...base, decision: "review", tier: null, igdb_id: null, confidence: "none", reasons: reasons.map((r) => `reviewed mapping: ${r}`) };
+  const notes = {
+    matcher: "reviewed-1",
+    basis: String(mapping.basis).slice(0, 600),
+    checks: { title: true, platforms: true, type: true, date_noted: c.checks.date },
+    igdb_type: c.type,
+    shared_platforms: c.shared_platforms,
+    ...(c.regional_platforms ? { regional_platforms: c.regional_platforms } : {}),
+    ...(c.platforms_not_on_igdb.length ? { platforms_not_on_igdb: c.platforms_not_on_igdb } : {}),
+    igdb_first_release: c.igdb_date,
+    wikidata_anchors: anchors,
+  };
+  return { ...base, decision: "matched", tier: "B", igdb_id: c.igdb_id, confidence: "reviewed", reasons: [], notes };
+}
+
 /** IGDB's record as the catalog keeps it: the fields M18a uses, bounded, with the time it was fetched. */
 export function toPayload(record, fetchedAt) {
   const names = (list, limit) => [...new Set((list ?? []).map((x) => (typeof x === "object" ? x?.name : x)).filter((x) => typeof x === "string" && x.trim()))].slice(0, limit);

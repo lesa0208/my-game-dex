@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { apicalypseString, createIgdbClient, IgdbError } from "./lib/igdb-client.mjs";
 import { describeIgdbConfig, loadIgdbCredentials, parseEnvFile } from "./lib/igdb-config.mjs";
-import { checkCandidate, decide, gameType, normalizeTitle, toPayload } from "./lib/igdb-match.mjs";
+import { checkCandidate, decide, decideReviewed, gameType, normalizeTitle, toPayload } from "./lib/igdb-match.mjs";
 
 const ID = "abcdefghijklmnopqrstuvwxyz0123";
 const SECRET = "ZYXWVUTSRQPONMLKJIHGFEDCBA9876";
@@ -267,6 +267,30 @@ test("IGDB's Family Computer and Super Famicom count as our NES and SNES, noted;
   assert.equal(decide(game(), [record({ platforms: [{ id: 99 }] })]).decision, "review", "a Famicom game isn't a SNES game");
   assert.equal(decide(game({ platforms: ["nes"] }), [record({ platforms: [{ id: 51 }] })]).decision, "review", "the Disk System isn't the NES");
   assert.equal(decide(game({ platforms: ["nes"] }), [record({ platforms: [{ id: 58 }] })]).decision, "review", "a Super Famicom game isn't an NES game");
+});
+
+test("a reviewed mapping attaches the editor's IGDB entry (tier B, basis noted); Wikidata's original stays held", () => {
+  const nes = game({ id: "g9", slug: "sky-ace", title: "Sky Ace", aliases: [], platforms: ["nes"], first_release_date: "1984-12-01", wikidata_igdb: ["sky-ace"] });
+  const original = record({ id: 300, slug: "sky-ace", name: "Sky Ace", platforms: [{ id: 52, name: "Arcade" }], first_release_date: Date.UTC(1984, 11, 1) / 1000 });
+  const port = record({ id: 301, slug: "sky-ace--1", name: "Sky Ace", game_type: { type: "Port" }, platforms: [{ id: 99 }, { id: 18 }], first_release_date: Date.UTC(1987, 0, 1) / 1000 });
+  const mapping = { slug: "sky-ace", game_id: "g9", igdb_id: "301", igdb_slug: "sky-ace--1", basis: "IGDB lists it among the original's ports; NES; same title and publisher" };
+  assert.equal(decide(nes, [original]).decision, "review", "Wikidata's arcade original has no platform in common");
+  const d = decideReviewed(nes, port, mapping, [original]);
+  assert.deepEqual([d.decision, d.tier, d.igdb_id, d.notes.matcher, d.notes.igdb_type], ["matched", "B", "301", "reviewed-1", "port"]);
+  assert.equal(d.notes.checks.date_noted, false, "years apart: noted, not a refusal, for a port");
+  assert.deepEqual(d.notes.wikidata_anchors, ["sky-ace"]);
+  assert.ok(d.candidates.some((c) => c.igdb_id === "300" && c.checks.anchor), "the original stays a candidate, staged held");
+  // Still checked: never a remake or compilation, another console, another title, game or id, or no basis.
+  const refused = (rec, m = mapping, g = nes) => decideReviewed(g, rec, m, [original]).decision;
+  assert.equal(refused({ ...port, game_type: { type: "Remake" } }), "review");
+  assert.equal(refused({ ...port, game_type: { type: "Bundle" } }), "review");
+  assert.equal(refused({ ...port, platforms: [{ id: 33 }] }), "review");
+  assert.equal(refused({ ...port, name: "Sky Ace Deluxe" }), "review");
+  assert.equal(refused({ ...port, slug: "sky-ace--2" }), "review");
+  assert.equal(refused(port, { ...mapping, game_id: "other" }), "review");
+  assert.equal(refused(port, { ...mapping, basis: " " }), "review");
+  assert.equal(refused(null), "review");
+  assert.equal(refused(port, mapping, { ...nes, linked: "999" }), "review");
 });
 
 test("the stored payload: bounded, dated, companies split by role, only valid image ids", () => {
