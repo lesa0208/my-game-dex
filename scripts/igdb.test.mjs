@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { apicalypseString, createIgdbClient, IgdbError } from "./lib/igdb-client.mjs";
 import { describeIgdbConfig, loadIgdbCredentials, parseEnvFile } from "./lib/igdb-config.mjs";
-import { checkCandidate, decide, decideReviewed, gameType, normalizeTitle, toPayload } from "./lib/igdb-match.mjs";
+import { checkCandidate, decide, decideReviewed, reviewedMappingsBySlug, gameType, normalizeTitle, toPayload } from "./lib/igdb-match.mjs";
 
 const ID = "abcdefghijklmnopqrstuvwxyz0123";
 const SECRET = "ZYXWVUTSRQPONMLKJIHGFEDCBA9876";
@@ -291,6 +291,23 @@ test("a reviewed mapping attaches the editor's IGDB entry (tier B, basis noted);
   assert.equal(refused(port, { ...mapping, basis: " " }), "review");
   assert.equal(refused(null), "review");
   assert.equal(refused(port, mapping, { ...nes, linked: "999" }), "review");
+  // The exact game is required: a missing, empty or non-text game_id is refused, not skipped.
+  for (const game_id of [undefined, "", null, 9]) assert.equal(refused(port, { ...mapping, game_id }), "review", `game_id ${JSON.stringify(game_id)}`);
+  assert.equal(refused(port, { ...mapping, slug: "other-game" }), "review");
+  // The basis is a text: numbers, objects and blank text don't count.
+  for (const basis of [undefined, null, 5, { why: "x" }, ["x"], "  "]) assert.equal(refused(port, { ...mapping, basis }), "review", `basis ${JSON.stringify(basis)}`);
+  assert.equal(d.notes.basis, mapping.basis);
+});
+
+test("reviewed mappings file: each names its exact game, an IGDB id and slug and a basis text; no game or IGDB id twice", () => {
+  const ok = { slug: "sky-ace", game_id: "11111111-2222-4333-8444-555555555555", igdb_id: "301", igdb_slug: "sky-ace--1", basis: "IGDB port of the original" };
+  assert.equal(reviewedMappingsBySlug([ok]).get("sky-ace").igdb_id, "301");
+  assert.throws(() => reviewedMappingsBySlug(null), /no mappings/);
+  for (const bad of [{ game_id: undefined }, { game_id: "" }, { game_id: "g9" }, { basis: 5 }, { basis: " " }, { igdb_id: "30a" }, { igdb_slug: "" }, { slug: "" }]) {
+    assert.throws(() => reviewedMappingsBySlug([{ ...ok, ...bad }]), /invalid mapping/, JSON.stringify(bad));
+  }
+  assert.throws(() => reviewedMappingsBySlug([ok, { ...ok, igdb_id: "302", igdb_slug: "x" }]), /listed twice/);
+  assert.throws(() => reviewedMappingsBySlug([ok, { ...ok, slug: "sky-ace-2", game_id: "11111111-2222-4333-8444-555555555556" }]), /two games/);
 });
 
 test("the stored payload: bounded, dated, companies split by role, only valid image ids", () => {

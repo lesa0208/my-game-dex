@@ -44,7 +44,7 @@ import pg from "pg";
 import { outsideRepo } from "./catalog-import.mjs";
 import { apicalypseString, createIgdbClient, IgdbError } from "./lib/igdb-client.mjs";
 import { describeIgdbConfig, loadIgdbCredentials } from "./lib/igdb-config.mjs";
-import { decide, decideReviewed, GAME_FIELDS, PLATFORM_IDS, PLATFORM_NAMES, REGIONAL_PLATFORM_IDS, REGIONAL_PLATFORM_NAMES, toPayload } from "./lib/igdb-match.mjs";
+import { decide, decideReviewed, reviewedMappingsBySlug, GAME_FIELDS, PLATFORM_IDS, PLATFORM_NAMES, REGIONAL_PLATFORM_IDS, REGIONAL_PLATFORM_NAMES, toPayload } from "./lib/igdb-match.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROVIDER = "igdb";
@@ -269,13 +269,11 @@ function reviewedMappings(o) {
   const file = resolve(o.reviewed);
   if (!outsideRepo(file)) fail("Keep the reviewed mappings outside the repository: they cite IGDB entries.");
   const list = JSON.parse(readFileSync(file, "utf8")).mappings;
-  if (!Array.isArray(list)) fail("--reviewed: no mappings array.");
-  const out = new Map();
-  for (const m of list) {
-    if (!m?.slug || !/^\d+$/.test(String(m.igdb_id ?? "")) || !m.igdb_slug || out.has(m.slug)) fail(`--reviewed: invalid or repeated mapping ${JSON.stringify(m?.slug)}.`);
-    out.set(m.slug, m);
+  try {
+    return reviewedMappingsBySlug(list);
+  } catch (error) {
+    return fail(`--reviewed: ${error.message}`);
   }
-  return out;
 }
 
 /** Our games, the IGDB snapshot, and each decision. Writes candidates.json, igdb.json, decisions.json and report.md. */

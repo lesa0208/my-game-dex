@@ -206,6 +206,29 @@ export function decide(game, records) {
 }
 
 const REVIEWED_TYPES = new Set(["main_game", "expanded_game", "port"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A reviewed-mappings list, checked and keyed by slug. Each mapping names its game exactly (slug and
+ * game_id), one IGDB id and slug, and a basis text; no game and no IGDB id appears twice.
+ * Throws on the first problem.
+ */
+export function reviewedMappingsBySlug(list) {
+  if (!Array.isArray(list)) throw new Error("no mappings array");
+  const out = new Map();
+  const ids = new Set();
+  for (const m of list) {
+    const valid = typeof m?.slug === "string" && m.slug !== "" && typeof m.game_id === "string" && UUID.test(m.game_id)
+      && /^\d+$/.test(String(m.igdb_id ?? "")) && typeof m.igdb_slug === "string" && m.igdb_slug !== ""
+      && typeof m.basis === "string" && m.basis.trim() !== "";
+    if (!valid) throw new Error(`invalid mapping ${JSON.stringify(m?.slug)}: slug, game_id, igdb_id, igdb_slug and a basis text are required`);
+    if (out.has(m.slug)) throw new Error(`${m.slug} is listed twice`);
+    if (ids.has(String(m.igdb_id))) throw new Error(`IGDB ${m.igdb_id} is listed for two games`);
+    out.set(m.slug, m);
+    ids.add(String(m.igdb_id));
+  }
+  return out;
+}
 
 /**
  * An editor-reviewed mapping (tier B): the IGDB entry an editor chose for the game when Wikidata
@@ -222,8 +245,9 @@ export function decideReviewed(game, record, mapping, anchorRecords = []) {
   const base = { game: game.slug, title: game.title, anchors, candidates: [...(c ? [c] : []), ...held], notes: {} };
   const reasons = [];
   if (!record) reasons.push(`reviewed IGDB entry ${mapping.igdb_id} not fetched`);
-  if (mapping.slug !== game.slug || (mapping.game_id && mapping.game_id !== game.id)) reasons.push("the reviewed mapping names another game");
-  if (!String(mapping.basis ?? "").trim()) reasons.push("the reviewed mapping states no basis");
+  // The exact catalog game: its slug and its id, both required.
+  if (mapping.slug !== game.slug || typeof mapping.game_id !== "string" || !mapping.game_id || mapping.game_id !== game.id) reasons.push("the reviewed mapping doesn't name this exact game (slug and game_id)");
+  if (typeof mapping.basis !== "string" || !mapping.basis.trim()) reasons.push("the reviewed mapping states no basis (a non-empty text)");
   if (game.linked && game.linked !== String(mapping.igdb_id)) reasons.push(`already linked to IGDB ${game.linked}`);
   if (c) {
     if (c.igdb_id !== String(mapping.igdb_id) || c.slug !== mapping.igdb_slug) reasons.push(`IGDB entry ${c.igdb_id} ${c.slug} isn't the reviewed ${mapping.igdb_id} ${mapping.igdb_slug}`);
@@ -234,7 +258,7 @@ export function decideReviewed(game, record, mapping, anchorRecords = []) {
   if (reasons.length) return { ...base, decision: "review", tier: null, igdb_id: null, confidence: "none", reasons: reasons.map((r) => `reviewed mapping: ${r}`) };
   const notes = {
     matcher: "reviewed-1",
-    basis: String(mapping.basis).slice(0, 600),
+    basis: mapping.basis.trim().slice(0, 600),
     checks: { title: true, platforms: true, type: true, date_noted: c.checks.date },
     igdb_type: c.type,
     shared_platforms: c.shared_platforms,
