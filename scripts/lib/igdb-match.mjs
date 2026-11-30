@@ -5,7 +5,8 @@
  *   - anchor: the IGDB game is one Wikidata states for this identity (P5794, IGDB game ID);
  *   - title: IGDB's name, or one of its alternative or localized names, is the game's title or
  *     one of its aliases (normalized: case, accents, punctuation, a leading "The");
- *   - platforms: at least one of the game's platforms is one of IGDB's for it;
+ *   - platforms: at least one of the game's platforms is one of IGDB's for it (IGDB's Family
+ *     Computer and Super Famicom count as our NES and SNES: REGIONAL_PLATFORM_IDS);
  *   - date: the first release years differ by at most one, when both are known;
  *   - type: IGDB calls it a main game (or an expanded game), not a remake, remaster, port,
  *     bundle, expansion, DLC, mod, episode, season, pack, update or fork.
@@ -40,6 +41,15 @@ export const PLATFORM_NAMES = {
   8: "PlayStation 2",
   32: "Sega Saturn",
 };
+/**
+ * IGDB's Japanese platforms for the same consoles, which the catalog files under its NES and SNES
+ * (it has no Family Computer or Super Famicom platform). For the platforms check only: they never
+ * become a catalog platform, and the cover rule (provider-images.ts) keeps its own map. IGDB's
+ * Famicom Disk System (51) is deliberately absent: the catalog has its own Famicom Disk System,
+ * which is not the NES.
+ */
+export const REGIONAL_PLATFORM_IDS = { nes: [99], snes: [58] };
+export const REGIONAL_PLATFORM_NAMES = { 99: "Family Computer", 58: "Super Famicom" };
 
 // IGDB's deprecated numeric category, for records without game_type.
 const CATEGORY = ["main_game", "dlc_addon", "expansion", "bundle", "standalone_expansion", "mod", "episode", "season", "remake", "remaster", "expanded_game", "port", "fork", "pack", "update"];
@@ -87,7 +97,10 @@ export function checkCandidate(game, record) {
   const ourPlatforms = (game.platforms ?? []).map((slug) => ({ slug, id: PLATFORM_IDS[slug] ?? null }));
   const theirPlatforms = new Set((record.platforms ?? []).map((p) => (typeof p === "object" ? p.id : p)));
   const shared = ourPlatforms.filter((p) => p.id && theirPlatforms.has(p.id)).map((p) => p.slug);
-  const notOnIgdb = ourPlatforms.filter((p) => !p.id || !theirPlatforms.has(p.id)).map((p) => p.slug);
+  // Shared only through IGDB's Japanese platform (Family Computer, Super Famicom): counted for the
+  // check, and noted, since the cover rule won't show IGDB's cover on that page.
+  const regional = ourPlatforms.filter((p) => !shared.includes(p.slug) && (REGIONAL_PLATFORM_IDS[p.slug] ?? []).some((id) => theirPlatforms.has(id))).map((p) => p.slug);
+  const notOnIgdb = ourPlatforms.filter((p) => !shared.includes(p.slug) && !regional.includes(p.slug)).map((p) => p.slug);
   const ourYear = yearOf(game.first_release_date);
   const theirDate = igdbDate(record.first_release_date);
   const theirYear = yearOf(theirDate);
@@ -96,7 +109,7 @@ export function checkCandidate(game, record) {
   const checks = {
     anchor: anchored,
     title: Boolean(titleHit),
-    platforms: shared.length > 0,
+    platforms: shared.length + regional.length > 0,
     date: ourYear == null || theirYear == null ? null : Math.abs(ourYear - theirYear) <= 1,
     type: type == null ? null : ACCEPTED_TYPES.has(type),
   };
@@ -107,6 +120,7 @@ export function checkCandidate(game, record) {
     type,
     checks,
     shared_platforms: shared,
+    ...(regional.length ? { regional_platforms: regional } : {}),
     platforms_not_on_igdb: notOnIgdb,
     our_year: ourYear,
     igdb_date: theirDate,
@@ -177,6 +191,7 @@ export function decide(game, records) {
       anchors,
       checks: chosen.checks,
       shared_platforms: chosen.shared_platforms,
+      ...(chosen.regional_platforms ? { regional_platforms: chosen.regional_platforms } : {}),
       ...(chosen.platforms_not_on_igdb.length ? { platforms_not_on_igdb: chosen.platforms_not_on_igdb } : {}),
       ...(others.length ? { other_anchors: others.map((c) => ({ igdb_id: c.igdb_id, slug: c.slug, why_not: failures(c) })) } : {}),
       igdb_first_release: chosen.igdb_date,

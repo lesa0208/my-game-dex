@@ -44,7 +44,7 @@ if (process.env.MGD_STACK !== "scratch") {
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const GAMES = ["starfall-odyssey", "quiet-meadow", "neon-drift-racing", "the-crystal-warden"];
 const PLATFORM_IDS = { nes: 18, snes: 19, "mega-drive": 29, "game-boy": 33, "game-boy-color": 22, "game-boy-advance": 24, "nintendo-64": 4, playstation: 7, "playstation-2": 8, "sega-saturn": 32 };
-const PLATFORM_NAMES = { 18: "Nintendo Entertainment System", 19: "Super Nintendo Entertainment System", 29: "Sega Mega Drive/Genesis", 33: "Game Boy", 22: "Game Boy Color", 24: "Game Boy Advance", 4: "Nintendo 64", 7: "PlayStation", 8: "PlayStation 2", 32: "Sega Saturn" };
+const PLATFORM_NAMES = { 18: "Nintendo Entertainment System", 19: "Super Nintendo Entertainment System", 29: "Sega Mega Drive/Genesis", 33: "Game Boy", 22: "Game Boy Color", 24: "Game Boy Advance", 4: "Nintendo 64", 7: "PlayStation", 8: "PlayStation 2", 32: "Sega Saturn", 99: "Family Computer", 58: "Super Famicom" };
 const SUMMARY = "A synthetic description from the IGDB stand-in, for the M18a checks.";
 const work = mkdtempSync(join(tmpdir(), "mgd-igdb-checks-"));
 const basis = join(work, "igdb-basis.txt");

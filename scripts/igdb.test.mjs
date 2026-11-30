@@ -253,6 +253,22 @@ test("platforms the catalog lists but IGDB doesn't are noted, not hidden", () =>
   assert.equal(decide(game({ platforms: ["nes", "snes"] }), [record()]).notes.platforms_not_on_igdb[0], "nes");
 });
 
+test("IGDB's Family Computer and Super Famicom count as our NES and SNES, noted; its Famicom Disk System doesn't", () => {
+  const sfc = decide(game(), [record({ platforms: [{ id: 58, name: "Super Famicom" }] })]);
+  assert.equal(sfc.decision, "matched");
+  assert.deepEqual(sfc.notes.shared_platforms, []);
+  assert.deepEqual(sfc.notes.regional_platforms, ["snes"]);
+  assert.equal(sfc.notes.platforms_not_on_igdb, undefined);
+  const fc = checkCandidate(game({ platforms: ["nes", "game-boy"] }), record({ platforms: [{ id: 99 }] }));
+  assert.deepEqual([fc.checks.platforms, fc.regional_platforms, fc.platforms_not_on_igdb], [true, ["nes"], ["game-boy"]]);
+  // Where IGDB lists both the NES and the Famicom, the NES is shared outright, not regional.
+  assert.equal(checkCandidate(game({ platforms: ["nes"] }), record({ platforms: [{ id: 18 }, { id: 99 }] })).regional_platforms, undefined);
+  // Never across consoles, and never the Disk System as the NES.
+  assert.equal(decide(game(), [record({ platforms: [{ id: 99 }] })]).decision, "review", "a Famicom game isn't a SNES game");
+  assert.equal(decide(game({ platforms: ["nes"] }), [record({ platforms: [{ id: 51 }] })]).decision, "review", "the Disk System isn't the NES");
+  assert.equal(decide(game({ platforms: ["nes"] }), [record({ platforms: [{ id: 58 }] })]).decision, "review", "a Super Famicom game isn't an NES game");
+});
+
 test("the stored payload: bounded, dated, companies split by role, only valid image ids", () => {
   const p = toPayload(
     record({

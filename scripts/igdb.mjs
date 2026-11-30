@@ -41,7 +41,7 @@ import pg from "pg";
 import { outsideRepo } from "./catalog-import.mjs";
 import { apicalypseString, createIgdbClient, IgdbError } from "./lib/igdb-client.mjs";
 import { describeIgdbConfig, loadIgdbCredentials } from "./lib/igdb-config.mjs";
-import { decide, GAME_FIELDS, PLATFORM_IDS, PLATFORM_NAMES, toPayload } from "./lib/igdb-match.mjs";
+import { decide, GAME_FIELDS, PLATFORM_IDS, PLATFORM_NAMES, REGIONAL_PLATFORM_IDS, REGIONAL_PLATFORM_NAMES, toPayload } from "./lib/igdb-match.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROVIDER = "igdb";
@@ -160,10 +160,14 @@ async function searchFor(igdb, game) {
 }
 
 async function checkPlatforms(igdb) {
-  const ids = Object.values(PLATFORM_IDS);
-  const rows = await igdb.query("platforms", `fields id,name,slug,abbreviation; where id = (${ids.join(",")}); limit 50;`);
+  // Our platforms, then IGDB's Japanese platforms the check counts as them.
+  const expected = [
+    ...Object.entries(PLATFORM_IDS).map(([slug, id]) => [slug, id, PLATFORM_NAMES[id]]),
+    ...Object.entries(REGIONAL_PLATFORM_IDS).flatMap(([slug, ids]) => ids.map((id) => [`${slug} (JP)`, id, REGIONAL_PLATFORM_NAMES[id]])),
+  ];
+  const rows = await igdb.query("platforms", `fields id,name,slug,abbreviation; where id = (${expected.map(([, id]) => id).join(",")}); limit 50;`);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  return Object.entries(PLATFORM_IDS).map(([slug, id]) => ({ slug, id, expected: PLATFORM_NAMES[id], igdb: byId.get(id)?.name ?? null, ok: byId.get(id)?.name === PLATFORM_NAMES[id] }));
+  return expected.map(([slug, id, name]) => ({ slug, id, expected: name, igdb: byId.get(id)?.name ?? null, ok: byId.get(id)?.name === name }));
 }
 
 // ---- commands --------------------------------------------------------------------
