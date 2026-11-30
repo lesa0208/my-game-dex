@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { getProviderMetadata, igdbImageUrl, type ProviderMetadata } from "@/features/catalog/provider-metadata";
 import { suggestCatalog } from "@/features/catalog/queries";
-import { suggestQuery } from "@/features/catalog/suggest";
+import { suggestQuery, withCovers } from "@/features/catalog/suggest";
 
 /**
  * GET /api/catalog/suggest?q=… (M17a): search suggestions while typing, for the Explore
@@ -42,8 +43,13 @@ export async function GET(request: NextRequest) {
   try {
     const outcome = await suggestCatalog(query);
     if (!outcome.ok) return NextResponse.json({ suggestions: [] }, { status: outcome.reason === "unavailable" ? 503 : 200, headers: { "Cache-Control": "no-store" } });
+    // UX-1: each game's cover, as Explore's cards show it: only where the provider's media are
+    // cleared, through the app's own image route (which checks it again on every request). No
+    // covers when the provider read fails; the suggestions still show.
+    const metadata = await getProviderMetadata(outcome.data.filter((s) => s.kind === "game").map((s) => s.gameId)).catch(() => new Map<string, ProviderMetadata>());
+    const covers = new Map([...metadata].flatMap(([id, m]) => (m.cover ? [[id, igdbImageUrl(m.cover, "cover_big")] as const] : [])));
     // Public and the same for everyone; a browser may reuse it briefly.
-    return NextResponse.json({ suggestions: outcome.data }, { headers: { "Cache-Control": "public, max-age=60" } });
+    return NextResponse.json({ suggestions: withCovers(outcome.data, covers) }, { headers: { "Cache-Control": "public, max-age=60" } });
   } catch {
     return NextResponse.json({ suggestions: [] }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

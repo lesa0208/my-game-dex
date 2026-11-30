@@ -4,8 +4,8 @@
  * real browser (headless Edge or Chrome via playwright-core), with a collector who registers
  * through the app's own sign-up page and confirms from the demo's Mailpit. The collector workflow:
  *
- * 1. signed out: the landing (search, systems with their counts, all platforms, games on the
- *    most systems), suggestions for "Mario" and the results, the SNES browse, the header at
+ * 1. signed out: the landing (search, the systems with games as tiles with their counts, the
+ *    missing-game ways; UX-1), suggestions for "Mario" with their pictures and the results, the SNES browse, the header at
  *    320, 390 and 768 pixels, and Add and Wishlist asking to sign in and coming back;
  * 2. a new collector types "Mario", sees suggestions (stale answers never win), and opens one;
  * 3. adds a game from an Explore result without visiting its page (a platform, a region or
@@ -34,11 +34,18 @@ import { chromium } from "playwright-core";
 import { footprint } from "./lib/footprint.mjs";
 import { projectId, stackName, stackStatus } from "./lib/stack.mjs";
 
-if (stackName !== "demo" || projectId !== "my-game-dex-demo") {
-  console.error("Refusing: run on the demo stack (MGD_STACK=demo).");
+// UX-1: EXPLORE_SIGNED_OUT_ONLY=1 runs section 1 alone (no accounts, nothing written), which may
+// also be on a restored copy of the demo in the scratch stack, served by a review build at
+// DEMO_ORIGIN. Sign-up confirmation is set up for the demo stack only, so the signed-in sections
+// run on the demo.
+const SIGNED_OUT_ONLY = process.env.EXPLORE_SIGNED_OUT_ONLY === "1";
+const onCopy = SIGNED_OUT_ONLY && stackName === "scratch" && projectId === "my-game-dex-scratch" && Boolean(process.env.DEMO_ORIGIN);
+if (!onCopy && (stackName !== "demo" || projectId !== "my-game-dex-demo")) {
+  console.error("Refusing: run on the demo stack (MGD_STACK=demo), or signed out only on a copy (EXPLORE_SIGNED_OUT_ONLY=1 MGD_STACK=scratch DEMO_ORIGIN=…).");
   process.exit(2);
 }
 const ORIGIN = process.env.DEMO_ORIGIN ?? "http://127.0.0.6:3006";
+const DB_CONTAINER = onCopy ? "supabase_db_my-game-dex-scratch" : "supabase_db_my-game-dex-demo";
 const status = stackStatus({ label: "the Explore checks" });
 const MAILPIT = status.MAILPIT_URL ?? status.INBUCKET_URL ?? "http://127.0.0.1:59324";
 const API = status.API_URL;
@@ -47,7 +54,7 @@ const SHOTS = process.env.EXPLORE_SCREENSHOTS ?? join(homedir(), ".my-game-dex",
 mkdirSync(SHOTS, { recursive: true });
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const { execFileSync } = await import("node:child_process");
-const psql = (sql) => execFileSync("docker", ["exec", "-i", "supabase_db_my-game-dex-demo", "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8" }).trim();
+const psql = (sql) => execFileSync("docker", ["exec", "-i", DB_CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8" }).trim();
 
 const results = { passed: 0, failed: 0 };
 function check(name, ok, detail = "") {
@@ -183,16 +190,23 @@ try {
       .filter(Boolean)
       .map((l) => l.split("=")),
   );
-  const tiles = await guest.locator('section[aria-labelledby="explore-systems"] ul.hidden a, section[aria-labelledby="explore-systems"] ul.sm\\:grid a').evaluateAll((as) =>
+  const tiles = await guest.locator("[data-explore-systems] a").evaluateAll((as) =>
     as.filter((a) => a.getClientRects().length).map((a) => ({ href: a.getAttribute("href"), text: a.innerText.replace(/\s+/g, " "), art: Boolean(a.querySelector("img")) })),
   );
   check("Browse by System: exactly the systems with games", tiles.length === Object.keys(counts).length && tiles.every((t) => counts[t.href.split("=")[1]]), `${tiles.length} vs ${Object.keys(counts).length}`);
   check("each with the database's game count", tiles.every((t) => t.text.includes(`${counts[t.href.split("=")[1]]} games`)), JSON.stringify(tiles.map((t) => t.text)));
   check("each with its approved console art", tiles.every((t) => t.art));
-  check("and every supported platform one step away", /All supported platforms \(\d+\)/.test(landing));
-  const most = await cards(guest);
-  const mostDb = psql("select string_agg(n::text, ',' order by n desc) from (select count(*) n from public.game_platforms gp join public.games g on g.id = gp.game_id where gp.status = 'published' and g.status = 'published' group by gp.game_id order by n desc limit 8) t;").split(",");
-  check("games on the most systems, by the catalog's own pairings", most.length > 0 && most.length <= 8 && mostDb[0] >= 3, String(most.length));
+  // UX-1: no dropdown of every supported platform (empty systems included), no "On the Most Systems".
+  check("no list of every supported platform, and no empty system", !/All supported platforms/.test(landing) && !landing.includes("no games yet") && (await guest.locator("main details").count()) === 0);
+  check("no “On the Most Systems” section: the landing lists no games", !landing.includes("On the Most Systems") && (await cards(guest)).length === 0);
+  check(
+    "“Can't find your game?” keeps its three ways",
+    await guest.evaluate(() => {
+      const p = [...document.querySelectorAll("main p")].find((el) => el.textContent?.includes("Can't find your game?"));
+      const hrefs = [...(p?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href") ?? "");
+      return hrefs.length === 3 && hrefs[0].startsWith("/collection/private/new") && hrefs[1].includes("search=wikidata") && hrefs[2].startsWith("/submit");
+    }),
+  );
   check("no trending, popular or rated claims", !/trending|popular|top rated|rating/i.test(landing));
   check("no page-wide sideways scrolling at 1440", await noSideScroll(guest));
   await shoot(guest, "01-explore-landing-desktop-1440");
@@ -204,6 +218,20 @@ try {
   const optionText = await guest.locator("[role=listbox]:visible [role=option]").first().innerText();
   check("each with its year and platforms", /\b(19|20)\d\d\b/.test(optionText) && /NES|SNES|N64|GB|GBA|GBC/.test(optionText), optionText);
   check("own titles before other-title matches at the same strength", suggestions.indexOf("Mario Bros.") >= 0 && suggestions.indexOf("Mario Bros.") < Math.max(0, suggestions.indexOf("Super Mario Bros. 2")), suggestions.join(" | "));
+  // UX-1: a picture on every suggestion: a cleared cover through the app's own image route, or the console.
+  await guest.waitForTimeout(800);
+  const pictures = await guest.locator("[role=listbox]:visible [role=option]").evaluateAll((els) =>
+    els.map((e) => ({ cover: e.querySelector("[data-cover]")?.getAttribute("data-cover") ?? null, src: e.querySelector("[data-cover=igdb] img")?.getAttribute("src") ?? null, loaded: e.querySelector("[data-cover=igdb] img")?.complete ?? null })),
+  );
+  check("every suggestion has a picture: its cover or its console", pictures.length > 0 && pictures.every((p) => p.cover === "igdb" || p.cover === "none"), JSON.stringify(pictures));
+  check(
+    "covers come only from the app's own image route",
+    pictures.filter((p) => p.cover === "igdb").every((p) => {
+      const url = new URL(p.src ?? "", ORIGIN);
+      return url.origin === new URL(ORIGIN).origin && /^\/media\/igdb\/cover_big\/[a-z0-9]+\.jpg$/.test(url.pathname);
+    }),
+  );
+  check("covers are credited to IGDB in the list", !pictures.some((p) => p.cover === "igdb") || (await guest.locator("[role=listbox]:visible [data-igdb-credit]").count()) === 1);
   await shoot(guest, "02-autocomplete-mario-desktop-1440");
   await guest.keyboard.press("ArrowDown");
   check("arrow keys move through the suggestions", (await guest.locator("[role=option][aria-selected=true]").count()) === 1);
@@ -215,6 +243,8 @@ try {
   await eventually(async () => (await guest.locator("[data-game-card]").count()) > 0);
   const marioCards = await cards(guest);
   check("results are a grid of game cards", marioCards.length === 20, String(marioCards.length));
+  // UX-1: every result has a picture: the game's cleared cover, its console, or the neutral placeholder.
+  check("every result has a picture", await guest.evaluate(() => [...document.querySelectorAll("[data-game-card]")].every((c) => c.querySelector("a[aria-hidden=true] img, a[aria-hidden=true] svg"))));
   check("no repeated “no verified release” notice", !(await mainText(guest)).includes("no verified release"));
   check("every card offers Add to Collection and Wishlist", (await guest.locator("[data-game-card] [data-action=add]").count()) === 20 && (await guest.locator("[data-game-card] [data-action=wish]").count()) === 20);
   check("no control nested in another link", await guest.evaluate(() => ![...document.querySelectorAll("[data-game-card] a, [data-game-card] button")].some((el) => el.parentElement?.closest("a, button"))));
@@ -257,11 +287,19 @@ try {
     check(`signed out, ${label}px: the header fits, nothing over the logo`, !fit.clash && !fit.wide && fit.right, JSON.stringify(fit));
   }
   await guest.setViewportSize(PHONE);
+  await guest.goto(`${ORIGIN}/explore`, { waitUntil: "networkidle" });
+  // UX-1: the system tiles on a phone too, two a row.
+  check("on a phone, the systems are tiles, one a row as on the Systems page", await guest.evaluate(() => {
+    const tops = [...document.querySelectorAll("[data-explore-systems] > li")].map((li) => Math.round(li.getBoundingClientRect().top));
+    return tops.length > 1 && new Set(tops).size === tops.length;
+  }));
+  check("and the phone landing doesn't scroll sideways", await noSideScroll(guest));
   await shoot(guest, "07-explore-landing-mobile-390-signed-out", { fullPage: true });
   await guest.setViewportSize(SMALL);
   await shoot(guest, "08-header-320-signed-out");
   await guest.context().close();
 
+  if (!SIGNED_OUT_ONLY) {
   section("2. A collector types Mario");
   const pat = email("pat");
   made.push(pat);
@@ -356,6 +394,7 @@ try {
   const publicText = await mainText(desk);
   check("signed out again: nothing of the collector's shows", !publicText.includes("In your collection") && (await desk.locator("[data-wished]").count()) === 0);
   await desk.context().close();
+  }
 } catch (error) {
   check("the checks ran to the end", false, String(error.message).split("\n")[0]);
 } finally {

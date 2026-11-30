@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { latestOnly, SUGGEST_LIMIT, suggestQuery, toSuggestions } from "./suggest.ts";
+import { latestOnly, SUGGEST_LIMIT, suggestQuery, toSuggestions, withCovers } from "./suggest.ts";
 
 const game = (id, title, extra = {}) => ({
   kind: "game",
@@ -68,6 +68,31 @@ test("within one strength, an own-title match comes before an alias match; stron
   assert.deepEqual(
     out.map((s) => s.title),
     ["Mario", "Mario Bros.", "Mario Golf", "Super Mario Bros. 2", "Super Mario World"],
+  );
+});
+
+test("UX-1: a suggestion carries its game and the platform whose console stands in, and no cover until the server adds one", () => {
+  const [s] = toSuggestions([game("1", "Super Mario World")]);
+  assert.deepEqual([s.gameId, s.kind, s.platform, s.image], ["1", "game", "snes", null]);
+});
+
+test("UX-1: covers are added to game suggestions only; a release found by its code never gets the game's cover", () => {
+  const release = {
+    kind: "release",
+    match: "code",
+    matchedIdentifier: "product_code",
+    game: game("5", "Chrono Trigger").game,
+    release: { id: "r1", platform: { slug: "snes", name: "SNES", shortName: "SNES" }, region: { code: "ntsc-uc", label: "NTSC-U/C" }, editionName: null, variantName: null, identifiers: { productCode: "SNS-ACTE-USA", barcode: null } },
+  };
+  const list = toSuggestions([game("1", "Super Mario World"), game("2", "Mario Paint"), release]);
+  const covers = new Map([["1", "/media/igdb/cover_big/abc.jpg"], ["5", "/media/igdb/cover_big/ct.jpg"]]);
+  assert.deepEqual(
+    withCovers(list, covers).map((s) => [s.title, s.kind, s.platform, s.image]),
+    [
+      ["Chrono Trigger", "release", "snes", null],
+      ["Super Mario World", "game", "snes", "/media/igdb/cover_big/abc.jpg"],
+      ["Mario Paint", "game", "snes", null],
+    ],
   );
 });
 

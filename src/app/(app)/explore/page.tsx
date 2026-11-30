@@ -1,4 +1,4 @@
-import { ChevronDown, Layers, PlugZap, Search, SearchX, TimerReset } from "lucide-react";
+import { PlugZap, Search, SearchX, TimerReset } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -10,12 +10,11 @@ import { coverFitsPlatform } from "@/features/catalog/provider-images";
 import { getProviderMetadata } from "@/features/catalog/provider-metadata";
 import { SystemChips as SystemChipRow } from "@/components/explore/system-chips";
 import { HomeContainer, SectionHeading } from "@/components/home/home-parts";
-import { ConsoleArt } from "@/components/shelf/console-art";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getMostPlatformGames, getPlatformMakers } from "@/features/catalog/discover";
+import { getPlatformMakers } from "@/features/catalog/discover";
 import { searchFallbacks } from "@/features/catalog/fallback";
 import { listCatalogPlatforms, searchCatalog } from "@/features/catalog/queries";
 import type { CatalogPlatform, SearchResult } from "@/features/catalog/types";
@@ -139,33 +138,19 @@ function SystemChips({ platforms, params }: { platforms: CatalogPlatform[]; para
 // Landing
 // ---------------------------------------------------------------------------
 
-/** On a phone, systems as compact rows; from 640px, the Systems page's own tiles. */
+/**
+ * UX-1: every system with published games, as the Systems page's own tiles at every width (one a
+ * row on a phone, as on the Systems page and Home). Which systems, and their counts, come from the catalog's own data
+ * (list_catalog_platforms); a system without published games isn't shown.
+ */
 function BrowseBySystem({ platforms, makers }: { platforms: CatalogPlatform[]; makers: Record<string, string> }) {
   const systems = platforms.filter((p) => p.gameCount > 0).sort((a, b) => b.gameCount - a.gameCount || a.name.localeCompare(b.name, "en"));
   const games = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "game" : "games"}`;
+  if (!systems.length) return null;
   return (
     <section aria-labelledby="explore-systems" className="mt-8">
       <SectionHeading id="explore-systems" title="Browse by System" />
-      <ul className="flex flex-col gap-2 sm:hidden">
-        {systems.map((p) => {
-          const kind = consoleFor(p.slug);
-          return (
-            <li key={p.slug}>
-              <Link
-                href={`/explore?platform=${p.slug}`}
-                className="flex min-h-16 items-center gap-3 rounded-xl border border-white/[0.08] bg-[#141319] px-3 py-2 outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring"
-              >
-                {kind ? <ConsoleArt kind={kind} sizes="72px" className="h-11 w-16 shrink-0" /> : <Layers aria-hidden="true" className="mx-4 size-6 shrink-0 text-muted-foreground" />}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{p.name}</span>
-                  <span className="block text-xs text-muted-foreground">{games(p.gameCount)}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <ul className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3" data-explore-systems="">
         {systems.map((p) => (
           <li key={p.slug}>
             <SystemTile
@@ -180,66 +165,16 @@ function BrowseBySystem({ platforms, makers }: { platforms: CatalogPlatform[]; m
           </li>
         ))}
       </ul>
-      <AllPlatforms platforms={platforms} />
     </section>
   );
 }
 
-/** Every platform the catalog supports, by family: the systems without games yet included. */
-function AllPlatforms({ platforms }: { platforms: CatalogPlatform[] }) {
-  const families = [...new Set(platforms.map((p) => p.family))].sort((a, b) => a.localeCompare(b, "en"));
-  return (
-    <details className="group mt-4 rounded-xl border border-white/[0.08] [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring">
-        All supported platforms <span className="font-normal text-muted-foreground">({platforms.length})</span>
-        <ChevronDown aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-      </summary>
-      <div className="grid gap-x-8 gap-y-5 border-t border-white/[0.07] p-4 sm:grid-cols-2 lg:grid-cols-3">
-        {families.map((family) => (
-          <div key={family}>
-            <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">{family}</h3>
-            <ul className="flex flex-col gap-0.5">
-              {platforms
-                .filter((p) => p.family === family)
-                .sort((a, b) => a.name.localeCompare(b.name, "en"))
-                .map((p) => (
-                  <li key={p.slug}>
-                    <Link href={`/explore?platform=${p.slug}`} className="flex items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-sm outline-none hover:bg-white/5 focus-visible:ring-3 focus-visible:ring-ring">
-                      <span>{p.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{p.gameCount ? p.gameCount.toLocaleString("en") : "no games yet"}</span>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-async function MostSystems({ intent }: { intent: Intent }) {
-  const games = await getMostPlatformGames(8);
-  if (!games?.length) return null;
-  const params: ExploreParams = { query: "", platform: null, cursor: null };
-  const context = await cardContext(games, params, intent);
-  return (
-    <section aria-labelledby="explore-most" className="mt-10">
-      <SectionHeading id="explore-most" title="On the Most Systems" />
-      <p className="-mt-1.5 mb-4 text-sm text-muted-foreground">Games the catalog records on the most systems: a good place to start a collection.</p>
-      <GameGrid items={games} context={context} label="Games on the most systems" />
-    </section>
-  );
-}
-
-async function Landing({ platforms, intent }: { platforms: CatalogPlatform[]; intent: Intent }) {
+/** The landing: the systems to browse, and the way to add a game the catalog doesn't have. */
+async function Landing({ platforms }: { platforms: CatalogPlatform[] }) {
   const makers = await getPlatformMakers();
   return (
     <>
       <BrowseBySystem platforms={platforms} makers={makers} />
-      <Suspense fallback={<GridSkeleton />}>
-        <MostSystems intent={intent} />
-      </Suspense>
       <MissingGame query="" platform={null} />
     </>
   );
@@ -418,7 +353,7 @@ async function ExploreView({ searchParams }: { searchParams: PageProps<"/explore
         </div>
       </div>
       {landing ? (
-        <Landing platforms={platforms.data} intent={intent} />
+        <Landing platforms={platforms.data} />
       ) : (
         <>
           <div className="mt-4">

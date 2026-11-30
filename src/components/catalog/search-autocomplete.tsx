@@ -1,11 +1,14 @@
 "use client";
 
-import { Loader2, Lock, Search } from "lucide-react";
+import { Gamepad2, Loader2, Lock, Search } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { ConsoleArt } from "@/components/shelf/console-art";
 import { Input } from "@/components/ui/input";
 import { latestOnly, type Suggestion, suggestQuery } from "@/features/catalog/suggest";
+import { consoleFor } from "@/features/shelf/copies";
 import { cn } from "@/lib/utils";
 
 /** How long typing must pause before suggestions are asked for. */
@@ -57,6 +60,8 @@ export function SearchAutocomplete({
   // The query the listed suggestions answer: a choice is only taken from the current list.
   const [itemsFor, setItemsFor] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
+  // UX-1: suggestions whose cover the image route refused; they show the console instead.
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [order] = useState(latestOnly);
   const abort = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -250,18 +255,27 @@ export function SearchAutocomplete({
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(item)}
-              className={cn("flex cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2 text-left", i === active ? "bg-primary/18" : "hover:bg-white/5")}
+              className={cn("flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left", i === active ? "bg-primary/18" : "hover:bg-white/5")}
             >
-              <span className="text-sm font-medium text-foreground">
-                <Highlight text={item.title} query={query ?? ""} />
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {[item.year, item.platforms.join(" · ")].filter(Boolean).join(" · ")}
-                {item.note ? <span className="block truncate">{item.note}</span> : null}
+              <SuggestionArt item={item} failed={failed.has(item.key)} onFail={() => setFailed((f) => new Set(f).add(item.key))} />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm font-medium text-foreground">
+                  <Highlight text={item.title} query={query ?? ""} />
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {[item.year, item.platforms.join(" · ")].filter(Boolean).join(" · ")}
+                  {item.note ? <span className="block truncate">{item.note}</span> : null}
+                </span>
               </span>
             </li>
           ))
         )}
+        {/* M18a: IGDB's covers are credited wherever they're shown. */}
+        {items.some((item) => item.image && !failed.has(item.key)) ? (
+          <li role="presentation" className="px-2 pt-1.5 pb-0.5 text-[0.7rem] text-muted-foreground" data-igdb-credit="">
+            Cover art: IGDB.com. General game artwork, not a specific release.
+          </li>
+        ) : null}
         {privateOffer ? (
           <li
             id={`${id}-option-${items.length}`}
@@ -285,6 +299,27 @@ export function SearchAutocomplete({
         ) : null}
       </ul>
     </div>
+  );
+}
+
+/**
+ * UX-1: a suggestion's picture. The game's cleared cover where the server added one; otherwise,
+ * or when the image route refuses it (a withdrawal), the console of its platform as on Explore's
+ * cards: it shows the system, never claims to be the game's artwork. Decorative: the title is text.
+ */
+function SuggestionArt({ item, failed, onFail }: { item: Suggestion; failed: boolean; onFail: () => void }) {
+  const kind = item.platform ? consoleFor(item.platform) : null;
+  if (item.image && !failed) {
+    return (
+      <span className="relative aspect-[264/374] w-10 shrink-0 overflow-hidden rounded-md bg-black/40 ring-1 ring-white/10" data-cover="igdb">
+        <Image src={item.image} unoptimized alt="" fill sizes="40px" className="object-cover" onError={onFail} />
+      </span>
+    );
+  }
+  return (
+    <span aria-hidden="true" className="flex aspect-[264/374] w-10 shrink-0 items-center justify-center rounded-md bg-white/[0.04] ring-1 ring-white/[0.06]" data-cover="none">
+      {kind ? <ConsoleArt kind={kind} sizes="40px" className="h-7 w-9" /> : <Gamepad2 className="size-5 text-white/25" />}
+    </span>
   );
 }
 
