@@ -232,6 +232,11 @@ export const AUDIT_ACTIONS: readonly { value: string; label: string }[] = [
   { value: "catalog_release_merged", label: "Release merged" },
   { value: "catalog_source_confirmed", label: "Source match confirmed" },
   { value: "catalog_source_rejected", label: "Source match rejected" },
+  { value: "catalog_pairing_withdrawn", label: "Platform withdrawn" },
+  { value: "catalog_pairing_restored", label: "Platform restored to review" },
+  { value: "catalog_game_excluded", label: "Game excluded" },
+  { value: "catalog_game_exclusion_restored", label: "Game exclusion restored" },
+  { value: "catalog_relation_removed", label: "Relation removed" },
 ];
 
 export function auditActionLabel(action: string): string {

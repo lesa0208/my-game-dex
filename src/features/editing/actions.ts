@@ -233,6 +233,26 @@ export async function setRelation(_state: EditState, formData: FormData): Promis
   done(`${gamePath(g.id)}/edit`, "relation_saved", g.status === "published");
 }
 
+/** Removes one of the game's relations to another game (CI-3): the reverse of setRelation. */
+export async function removeRelation(_state: EditState, formData: FormData): Promise<EditState> {
+  const read = (name: string) => field(formData, name);
+  const reason = readReason(read);
+  if ("error" in reason) return { status: "error", message: reason.error };
+  const [relation, target] = field(formData, "relation_key").split(":");
+  if (!UUID.test(target ?? "") || !["remake_of", "remaster_of", "contains"].includes(relation ?? "")) return { status: "error", message: editErrorMessage("record unavailable") };
+  const supabase = await signedIn();
+  if (!supabase) return UNAVAILABLE;
+  const current = await currentGame(formData);
+  if ("state" in current) return current.state;
+  const g = current.game;
+  if (!g.relations.some((r) => r.direction === "outgoing" && r.relation === relation && r.game.id === target)) return { status: "error", message: editErrorMessage("record changed") };
+  const { data, error } = await supabase.rpc("remove_game_relation", { p_source: g.id, p_target: target, p_relation: relation, p_reason: reason.value });
+  const problem = failed(error, `${gamePath(g.id)}/edit`);
+  if (problem) return problem;
+  if (data === false) return UNCHANGED;
+  done(`${gamePath(g.id)}/edit`, "relation_removed", g.status === "published");
+}
+
 /** Adds a platform the game came out on, in review until a release on it is published. */
 export async function addPlatform(_state: EditState, formData: FormData): Promise<EditState> {
   const read = (name: string) => field(formData, name);
@@ -504,6 +524,7 @@ export async function editGameFromForm(formData: FormData) { await plain(editGam
 export async function addAliasFromForm(formData: FormData) { await plain(addAlias, formData); }
 export async function removeAliasFromForm(formData: FormData) { await plain(removeAlias, formData); }
 export async function setRelationFromForm(formData: FormData) { await plain(setRelation, formData); }
+export async function removeRelationFromForm(formData: FormData) { await plain(removeRelation, formData); }
 export async function addPlatformFromForm(formData: FormData) { await plain(addPlatform, formData); }
 export async function createReleaseFromForm(formData: FormData) { await plain(createRelease, formData); }
 export async function editReleaseFromForm(formData: FormData) { await plain(editRelease, formData); }

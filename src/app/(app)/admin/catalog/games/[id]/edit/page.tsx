@@ -22,6 +22,8 @@ import {
   editGameFromForm,
   removeAlias,
   removeAliasFromForm,
+  removeRelation,
+  removeRelationFromForm,
   setLock,
   setLockFromForm,
   setRelation,
@@ -214,6 +216,25 @@ async function EditGameView({ params, searchParams }: { params: PageProps<"/admi
                   <ReasonField id="set-relation" />
                 </EditForm>
               )}
+              {!gated && g.relations.some((r) => r.direction === "outgoing") ? (
+                <div className="mt-4">
+                  <EditForm id="remove-relation" recordId={g.id} action={removeRelation} plain={removeRelationFromForm} submit="Remove the relation" pending="Removing…">
+                    <Hidden id={g.id} revision={g.revision} />
+                    <Field id="remove-relation-key" label="Relation to remove">
+                      <select id="remove-relation-key" name="relation_key" className={adminSelect}>
+                        {g.relations
+                          .filter((r) => r.direction === "outgoing")
+                          .map((r) => (
+                            <option key={`${r.relation}:${r.game.id}`} value={`${r.relation}:${r.game.id}`}>
+                              {`${RELATIONS.find((x) => x.value === r.relation)?.label ?? r.relation} ${r.game.title}`}
+                            </option>
+                          ))}
+                      </select>
+                    </Field>
+                    <ReasonField id="remove-relation" />
+                  </EditForm>
+                </div>
+              ) : null}
             </RecordSection>
 
             <RecordSection id="edit-platforms" title="Platforms">

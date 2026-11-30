@@ -29,6 +29,12 @@ const NOTICES: Record<string, string> = {
   evidence_accepted: "The evidence is accepted for this revision.",
   evidence_rejected: "The evidence is rejected.",
   evidence_withdrawn: "The evidence is withdrawn.",
+  // Catalog corrections (CI-4)
+  relation_removed: "The relation is removed.",
+  pairing_withdrawn: "The platform is withdrawn from the game. Another editor can restore it to review.",
+  pairing_restored: "The platform is back in review. It's published again once verified and published by another editor.",
+  game_excluded: "The game is excluded from the catalog. Nothing was deleted, and another administrator can restore it.",
+  game_restored: "The game is restored as it was before its exclusion.",
 };
 
 /** What an editing action just did, after its redirect. Unknown values show nothing. */
