@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { apicalypseString, createIgdbClient, IgdbError } from "./lib/igdb-client.mjs";
 import { describeIgdbConfig, loadIgdbCredentials, parseEnvFile } from "./lib/igdb-config.mjs";
-import { checkCandidate, decide, gameType, normalizeTitle, toPayload } from "./lib/igdb-match.mjs";
+import { checkCandidate, decide, decideReviewed, reviewedMappingsBySlug, gameType, normalizeTitle, toPayload } from "./lib/igdb-match.mjs";
 
 const ID = "abcdefghijklmnopqrstuvwxyz0123";
 const SECRET = "ZYXWVUTSRQPONMLKJIHGFEDCBA9876";
@@ -251,6 +251,63 @@ test("platforms the catalog lists but IGDB doesn't are noted, not hidden", () =>
   const c = checkCandidate(game({ platforms: ["nes", "snes"] }), record());
   assert.deepEqual(c.platforms_not_on_igdb, ["nes"]);
   assert.equal(decide(game({ platforms: ["nes", "snes"] }), [record()]).notes.platforms_not_on_igdb[0], "nes");
+});
+
+test("IGDB's Family Computer and Super Famicom count as our NES and SNES, noted; its Famicom Disk System doesn't", () => {
+  const sfc = decide(game(), [record({ platforms: [{ id: 58, name: "Super Famicom" }] })]);
+  assert.equal(sfc.decision, "matched");
+  assert.deepEqual(sfc.notes.shared_platforms, []);
+  assert.deepEqual(sfc.notes.regional_platforms, ["snes"]);
+  assert.equal(sfc.notes.platforms_not_on_igdb, undefined);
+  const fc = checkCandidate(game({ platforms: ["nes", "game-boy"] }), record({ platforms: [{ id: 99 }] }));
+  assert.deepEqual([fc.checks.platforms, fc.regional_platforms, fc.platforms_not_on_igdb], [true, ["nes"], ["game-boy"]]);
+  // Where IGDB lists both the NES and the Famicom, the NES is shared outright, not regional.
+  assert.equal(checkCandidate(game({ platforms: ["nes"] }), record({ platforms: [{ id: 18 }, { id: 99 }] })).regional_platforms, undefined);
+  // Never across consoles, and never the Disk System as the NES.
+  assert.equal(decide(game(), [record({ platforms: [{ id: 99 }] })]).decision, "review", "a Famicom game isn't a SNES game");
+  assert.equal(decide(game({ platforms: ["nes"] }), [record({ platforms: [{ id: 51 }] })]).decision, "review", "the Disk System isn't the NES");
+  assert.equal(decide(game({ platforms: ["nes"] }), [record({ platforms: [{ id: 58 }] })]).decision, "review", "a Super Famicom game isn't an NES game");
+});
+
+test("a reviewed mapping attaches the editor's IGDB entry (tier B, basis noted); Wikidata's original stays held", () => {
+  const nes = game({ id: "g9", slug: "sky-ace", title: "Sky Ace", aliases: [], platforms: ["nes"], first_release_date: "1984-12-01", wikidata_igdb: ["sky-ace"] });
+  const original = record({ id: 300, slug: "sky-ace", name: "Sky Ace", platforms: [{ id: 52, name: "Arcade" }], first_release_date: Date.UTC(1984, 11, 1) / 1000 });
+  const port = record({ id: 301, slug: "sky-ace--1", name: "Sky Ace", game_type: { type: "Port" }, platforms: [{ id: 99 }, { id: 18 }], first_release_date: Date.UTC(1987, 0, 1) / 1000 });
+  const mapping = { slug: "sky-ace", game_id: "g9", igdb_id: "301", igdb_slug: "sky-ace--1", basis: "IGDB lists it among the original's ports; NES; same title and publisher" };
+  assert.equal(decide(nes, [original]).decision, "review", "Wikidata's arcade original has no platform in common");
+  const d = decideReviewed(nes, port, mapping, [original]);
+  assert.deepEqual([d.decision, d.tier, d.igdb_id, d.notes.matcher, d.notes.igdb_type], ["matched", "B", "301", "reviewed-1", "port"]);
+  assert.equal(d.notes.checks.date_noted, false, "years apart: noted, not a refusal, for a port");
+  assert.deepEqual(d.notes.wikidata_anchors, ["sky-ace"]);
+  assert.ok(d.candidates.some((c) => c.igdb_id === "300" && c.checks.anchor), "the original stays a candidate, staged held");
+  // Still checked: never a remake or compilation, another console, another title, game or id, or no basis.
+  const refused = (rec, m = mapping, g = nes) => decideReviewed(g, rec, m, [original]).decision;
+  assert.equal(refused({ ...port, game_type: { type: "Remake" } }), "review");
+  assert.equal(refused({ ...port, game_type: { type: "Bundle" } }), "review");
+  assert.equal(refused({ ...port, platforms: [{ id: 33 }] }), "review");
+  assert.equal(refused({ ...port, name: "Sky Ace Deluxe" }), "review");
+  assert.equal(refused({ ...port, slug: "sky-ace--2" }), "review");
+  assert.equal(refused(port, { ...mapping, game_id: "other" }), "review");
+  assert.equal(refused(port, { ...mapping, basis: " " }), "review");
+  assert.equal(refused(null), "review");
+  assert.equal(refused(port, mapping, { ...nes, linked: "999" }), "review");
+  // The exact game is required: a missing, empty or non-text game_id is refused, not skipped.
+  for (const game_id of [undefined, "", null, 9]) assert.equal(refused(port, { ...mapping, game_id }), "review", `game_id ${JSON.stringify(game_id)}`);
+  assert.equal(refused(port, { ...mapping, slug: "other-game" }), "review");
+  // The basis is a text: numbers, objects and blank text don't count.
+  for (const basis of [undefined, null, 5, { why: "x" }, ["x"], "  "]) assert.equal(refused(port, { ...mapping, basis }), "review", `basis ${JSON.stringify(basis)}`);
+  assert.equal(d.notes.basis, mapping.basis);
+});
+
+test("reviewed mappings file: each names its exact game, an IGDB id and slug and a basis text; no game or IGDB id twice", () => {
+  const ok = { slug: "sky-ace", game_id: "11111111-2222-4333-8444-555555555555", igdb_id: "301", igdb_slug: "sky-ace--1", basis: "IGDB port of the original" };
+  assert.equal(reviewedMappingsBySlug([ok]).get("sky-ace").igdb_id, "301");
+  assert.throws(() => reviewedMappingsBySlug(null), /no mappings/);
+  for (const bad of [{ game_id: undefined }, { game_id: "" }, { game_id: "g9" }, { basis: 5 }, { basis: " " }, { igdb_id: "30a" }, { igdb_slug: "" }, { slug: "" }]) {
+    assert.throws(() => reviewedMappingsBySlug([{ ...ok, ...bad }]), /invalid mapping/, JSON.stringify(bad));
+  }
+  assert.throws(() => reviewedMappingsBySlug([ok, { ...ok, igdb_id: "302", igdb_slug: "x" }]), /listed twice/);
+  assert.throws(() => reviewedMappingsBySlug([ok, { ...ok, slug: "sky-ace-2", game_id: "11111111-2222-4333-8444-555555555556" }]), /two games/);
 });
 
 test("the stored payload: bounded, dated, companies split by role, only valid image ids", () => {

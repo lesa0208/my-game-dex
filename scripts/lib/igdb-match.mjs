@@ -5,7 +5,8 @@
  *   - anchor: the IGDB game is one Wikidata states for this identity (P5794, IGDB game ID);
  *   - title: IGDB's name, or one of its alternative or localized names, is the game's title or
  *     one of its aliases (normalized: case, accents, punctuation, a leading "The");
- *   - platforms: at least one of the game's platforms is one of IGDB's for it;
+ *   - platforms: at least one of the game's platforms is one of IGDB's for it (IGDB's Family
+ *     Computer and Super Famicom count as our NES and SNES: REGIONAL_PLATFORM_IDS);
  *   - date: the first release years differ by at most one, when both are known;
  *   - type: IGDB calls it a main game (or an expanded game), not a remake, remaster, port,
  *     bundle, expansion, DLC, mod, episode, season, pack, update or fork.
@@ -40,6 +41,15 @@ export const PLATFORM_NAMES = {
   8: "PlayStation 2",
   32: "Sega Saturn",
 };
+/**
+ * IGDB's Japanese platforms for the same consoles, which the catalog files under its NES and SNES
+ * (it has no Family Computer or Super Famicom platform). For the platforms check only: they never
+ * become a catalog platform, and the cover rule (provider-images.ts) keeps its own map. IGDB's
+ * Famicom Disk System (51) is deliberately absent: the catalog has its own Famicom Disk System,
+ * which is not the NES.
+ */
+export const REGIONAL_PLATFORM_IDS = { nes: [99], snes: [58] };
+export const REGIONAL_PLATFORM_NAMES = { 99: "Family Computer", 58: "Super Famicom" };
 
 // IGDB's deprecated numeric category, for records without game_type.
 const CATEGORY = ["main_game", "dlc_addon", "expansion", "bundle", "standalone_expansion", "mod", "episode", "season", "remake", "remaster", "expanded_game", "port", "fork", "pack", "update"];
@@ -87,7 +97,10 @@ export function checkCandidate(game, record) {
   const ourPlatforms = (game.platforms ?? []).map((slug) => ({ slug, id: PLATFORM_IDS[slug] ?? null }));
   const theirPlatforms = new Set((record.platforms ?? []).map((p) => (typeof p === "object" ? p.id : p)));
   const shared = ourPlatforms.filter((p) => p.id && theirPlatforms.has(p.id)).map((p) => p.slug);
-  const notOnIgdb = ourPlatforms.filter((p) => !p.id || !theirPlatforms.has(p.id)).map((p) => p.slug);
+  // Shared only through IGDB's Japanese platform (Family Computer, Super Famicom): counted for the
+  // check, and noted, since the cover rule won't show IGDB's cover on that page.
+  const regional = ourPlatforms.filter((p) => !shared.includes(p.slug) && (REGIONAL_PLATFORM_IDS[p.slug] ?? []).some((id) => theirPlatforms.has(id))).map((p) => p.slug);
+  const notOnIgdb = ourPlatforms.filter((p) => !shared.includes(p.slug) && !regional.includes(p.slug)).map((p) => p.slug);
   const ourYear = yearOf(game.first_release_date);
   const theirDate = igdbDate(record.first_release_date);
   const theirYear = yearOf(theirDate);
@@ -96,7 +109,7 @@ export function checkCandidate(game, record) {
   const checks = {
     anchor: anchored,
     title: Boolean(titleHit),
-    platforms: shared.length > 0,
+    platforms: shared.length + regional.length > 0,
     date: ourYear == null || theirYear == null ? null : Math.abs(ourYear - theirYear) <= 1,
     type: type == null ? null : ACCEPTED_TYPES.has(type),
   };
@@ -107,6 +120,7 @@ export function checkCandidate(game, record) {
     type,
     checks,
     shared_platforms: shared,
+    ...(regional.length ? { regional_platforms: regional } : {}),
     platforms_not_on_igdb: notOnIgdb,
     our_year: ourYear,
     igdb_date: theirDate,
@@ -177,6 +191,7 @@ export function decide(game, records) {
       anchors,
       checks: chosen.checks,
       shared_platforms: chosen.shared_platforms,
+      ...(chosen.regional_platforms ? { regional_platforms: chosen.regional_platforms } : {}),
       ...(chosen.platforms_not_on_igdb.length ? { platforms_not_on_igdb: chosen.platforms_not_on_igdb } : {}),
       ...(others.length ? { other_anchors: others.map((c) => ({ igdb_id: c.igdb_id, slug: c.slug, why_not: failures(c) })) } : {}),
       igdb_first_release: chosen.igdb_date,
@@ -188,6 +203,71 @@ export function decide(game, records) {
     return { ...base, decision: "review", tier: null, igdb_id: null, confidence: "ambiguous", reasons: [`${passing.length} IGDB games pass every check: ${passing.map((c) => c.slug).join(", ")}`] };
   }
   return { ...base, decision: "review", tier: null, igdb_id: null, confidence: "low", reasons: anchored.flatMap((c) => failures(c).map((f) => `${c.slug}: ${f}`)) };
+}
+
+const REVIEWED_TYPES = new Set(["main_game", "expanded_game", "port"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A reviewed-mappings list, checked and keyed by slug. Each mapping names its game exactly (slug and
+ * game_id), one IGDB id and slug, and a basis text; no game and no IGDB id appears twice.
+ * Throws on the first problem.
+ */
+export function reviewedMappingsBySlug(list) {
+  if (!Array.isArray(list)) throw new Error("no mappings array");
+  const out = new Map();
+  const ids = new Set();
+  for (const m of list) {
+    const valid = typeof m?.slug === "string" && m.slug !== "" && typeof m.game_id === "string" && UUID.test(m.game_id)
+      && /^\d+$/.test(String(m.igdb_id ?? "")) && typeof m.igdb_slug === "string" && m.igdb_slug !== ""
+      && typeof m.basis === "string" && m.basis.trim() !== "";
+    if (!valid) throw new Error(`invalid mapping ${JSON.stringify(m?.slug)}: slug, game_id, igdb_id, igdb_slug and a basis text are required`);
+    if (out.has(m.slug)) throw new Error(`${m.slug} is listed twice`);
+    if (ids.has(String(m.igdb_id))) throw new Error(`IGDB ${m.igdb_id} is listed for two games`);
+    out.set(m.slug, m);
+    ids.add(String(m.igdb_id));
+  }
+  return out;
+}
+
+/**
+ * An editor-reviewed mapping (tier B): the IGDB entry an editor chose for the game when Wikidata
+ * names another version of it (an arcade or computer original, while the catalog game is the
+ * console port). Still checked: the same game, IGDB id and slug, the title, a platform in common,
+ * and a main game, expanded game or port (never a remake, compilation or expansion). The date
+ * isn't a check here (a port often ships years after the original); it is noted. Wikidata's own
+ * entries stay candidates, held. mapping: { slug, game_id, igdb_id, igdb_slug, basis }.
+ */
+export function decideReviewed(game, record, mapping, anchorRecords = []) {
+  const anchors = [...new Set(game.wikidata_igdb ?? [])];
+  const held = anchorRecords.filter((r) => String(r.id) !== String(mapping.igdb_id)).map((r) => checkCandidate(game, r));
+  const c = record ? { ...checkCandidate({ ...game, wikidata_igdb: [record.slug] }, record), reviewed: true } : null;
+  const base = { game: game.slug, title: game.title, anchors, candidates: [...(c ? [c] : []), ...held], notes: {} };
+  const reasons = [];
+  if (!record) reasons.push(`reviewed IGDB entry ${mapping.igdb_id} not fetched`);
+  // The exact catalog game: its slug and its id, both required.
+  if (mapping.slug !== game.slug || typeof mapping.game_id !== "string" || !mapping.game_id || mapping.game_id !== game.id) reasons.push("the reviewed mapping doesn't name this exact game (slug and game_id)");
+  if (typeof mapping.basis !== "string" || !mapping.basis.trim()) reasons.push("the reviewed mapping states no basis (a non-empty text)");
+  if (game.linked && game.linked !== String(mapping.igdb_id)) reasons.push(`already linked to IGDB ${game.linked}`);
+  if (c) {
+    if (c.igdb_id !== String(mapping.igdb_id) || c.slug !== mapping.igdb_slug) reasons.push(`IGDB entry ${c.igdb_id} ${c.slug} isn't the reviewed ${mapping.igdb_id} ${mapping.igdb_slug}`);
+    if (!c.checks.title) reasons.push(`title differs ("${c.name}")`);
+    if (!c.checks.platforms) reasons.push("no platform in common");
+    if (!REVIEWED_TYPES.has(c.type)) reasons.push(`IGDB type is ${c.type}`);
+  }
+  if (reasons.length) return { ...base, decision: "review", tier: null, igdb_id: null, confidence: "none", reasons: reasons.map((r) => `reviewed mapping: ${r}`) };
+  const notes = {
+    matcher: "reviewed-1",
+    basis: mapping.basis.trim().slice(0, 600),
+    checks: { title: true, platforms: true, type: true, date_noted: c.checks.date },
+    igdb_type: c.type,
+    shared_platforms: c.shared_platforms,
+    ...(c.regional_platforms ? { regional_platforms: c.regional_platforms } : {}),
+    ...(c.platforms_not_on_igdb.length ? { platforms_not_on_igdb: c.platforms_not_on_igdb } : {}),
+    igdb_first_release: c.igdb_date,
+    wikidata_anchors: anchors,
+  };
+  return { ...base, decision: "matched", tier: "B", igdb_id: c.igdb_id, confidence: "reviewed", reasons: [], notes };
 }
 
 /** IGDB's record as the catalog keeps it: the fields M18a uses, bounded, with the time it was fetched. */

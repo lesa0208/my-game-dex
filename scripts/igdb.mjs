@@ -20,6 +20,9 @@
  *        --basis-file <same file> --reason "<why>" [--out <dir>] [--snapshot <igdb.json>] [--dry-run]
  *        Reads the games (catalog_importer), fetches their IGDB candidates (or reuses a snapshot),
  *        decides each match, writes the report, then stages every record and attaches the matched.
+ *        [--reviewed <mappings.json>]: for the games it lists, the IGDB entry an editor chose
+ *        (tier B, its basis kept in the match notes) instead of the one Wikidata names; still
+ *        checked for title, platform and type (decideReviewed). The file stays outside the repository.
  *   MGD_STACK=demo node scripts/igdb.mjs resume --run <id> --out <dir> --basis-file <same file>
  *   MGD_STACK=demo node scripts/igdb.mjs report --run <id>
  *
@@ -41,7 +44,7 @@ import pg from "pg";
 import { outsideRepo } from "./catalog-import.mjs";
 import { apicalypseString, createIgdbClient, IgdbError } from "./lib/igdb-client.mjs";
 import { describeIgdbConfig, loadIgdbCredentials } from "./lib/igdb-config.mjs";
-import { decide, GAME_FIELDS, PLATFORM_IDS, PLATFORM_NAMES, toPayload } from "./lib/igdb-match.mjs";
+import { decide, decideReviewed, reviewedMappingsBySlug, GAME_FIELDS, PLATFORM_IDS, PLATFORM_NAMES, REGIONAL_PLATFORM_IDS, REGIONAL_PLATFORM_NAMES, toPayload } from "./lib/igdb-match.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROVIDER = "igdb";
@@ -160,10 +163,14 @@ async function searchFor(igdb, game) {
 }
 
 async function checkPlatforms(igdb) {
-  const ids = Object.values(PLATFORM_IDS);
-  const rows = await igdb.query("platforms", `fields id,name,slug,abbreviation; where id = (${ids.join(",")}); limit 50;`);
+  // Our platforms, then IGDB's Japanese platforms the check counts as them.
+  const expected = [
+    ...Object.entries(PLATFORM_IDS).map(([slug, id]) => [slug, id, PLATFORM_NAMES[id]]),
+    ...Object.entries(REGIONAL_PLATFORM_IDS).flatMap(([slug, ids]) => ids.map((id) => [`${slug} (JP)`, id, REGIONAL_PLATFORM_NAMES[id]])),
+  ];
+  const rows = await igdb.query("platforms", `fields id,name,slug,abbreviation; where id = (${expected.map(([, id]) => id).join(",")}); limit 50;`);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  return Object.entries(PLATFORM_IDS).map(([slug, id]) => ({ slug, id, expected: PLATFORM_NAMES[id], igdb: byId.get(id)?.name ?? null, ok: byId.get(id)?.name === PLATFORM_NAMES[id] }));
+  return expected.map(([slug, id, name]) => ({ slug, id, expected: name, igdb: byId.get(id)?.name ?? null, ok: byId.get(id)?.name === name }));
 }
 
 // ---- commands --------------------------------------------------------------------
@@ -255,12 +262,27 @@ function chosenSlugs(o) {
   return fail("--batch or --games is required.");
 }
 
+/** --reviewed <file>: editor-reviewed mappings ({ mappings: [{ slug, game_id, igdb_id, igdb_slug, basis }] }), by slug. */
+function reviewedMappings(o) {
+  if (!o.reviewed) return new Map();
+  if (o.reviewed === true) fail("--reviewed needs a file.");
+  const file = resolve(o.reviewed);
+  if (!outsideRepo(file)) fail("Keep the reviewed mappings outside the repository: they cite IGDB entries.");
+  const list = JSON.parse(readFileSync(file, "utf8")).mappings;
+  try {
+    return reviewedMappingsBySlug(list);
+  } catch (error) {
+    return fail(`--reviewed: ${error.message}`);
+  }
+}
+
 /** Our games, the IGDB snapshot, and each decision. Writes candidates.json, igdb.json, decisions.json and report.md. */
 async function prepare(db, o, dir, slugs) {
   const { rows } = await db.query("select catalog_import.enrichment_candidates($1, $2) as c", [PROVIDER, slugs]);
   const games = rows[0].c;
   writeFileSync(join(dir, "candidates.json"), JSON.stringify({ read_at: new Date().toISOString(), requested: slugs, games }, null, 2));
   const missing = slugs.filter((s) => !games.some((g) => g.slug === s));
+  const reviewed = reviewedMappings(o);
 
   let snapshot;
   const snapshotFile = o.snapshot && o.snapshot !== true ? resolve(o.snapshot) : join(dir, "igdb.json");
@@ -271,7 +293,7 @@ async function prepare(db, o, dir, slugs) {
     const igdb = client(credentialsOrFail());
     const platforms = await checkPlatforms(igdb);
     if (platforms.some((p) => !p.ok)) fail(`The platform map doesn't match IGDB: ${JSON.stringify(platforms.filter((p) => !p.ok))}`);
-    const anchored = await gamesBySlug(igdb, games.flatMap((g) => g.wikidata_igdb ?? []));
+    const anchored = await gamesBySlug(igdb, [...games.flatMap((g) => g.wikidata_igdb ?? []), ...[...reviewed.values()].map((m) => m.igdb_slug)]);
     const searched = {};
     for (const g of games.filter((g) => !(g.wikidata_igdb ?? []).length)) searched[g.slug] = await searchFor(igdb, g);
     snapshot = { fetched_at: new Date().toISOString(), source: "IGDB API v4", platforms, anchored, searched, stats: igdb.stats };
@@ -279,6 +301,8 @@ async function prepare(db, o, dir, slugs) {
   }
   const decisions = games.map((g) => {
     const records = [...snapshot.anchored.filter((r) => (g.wikidata_igdb ?? []).includes(r.slug)), ...(snapshot.searched?.[g.slug] ?? [])];
+    const mapping = reviewed.get(g.slug);
+    if (mapping) return { ...decideReviewed(g, snapshot.anchored.find((r) => String(r.id) === String(mapping.igdb_id)), mapping, records), game_id: g.id };
     return { ...decide(g, records), game_id: g.id };
   });
   writeFileSync(join(dir, "decisions.json"), JSON.stringify({ decided_at: new Date().toISOString(), missing, decisions }, null, 2));
