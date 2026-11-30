@@ -157,7 +157,7 @@ try {
 
   section("Adding it");
   await desk.selectOption('main select[name="region"]', "pal");
-  await desk.locator("main summary").filter({ hasText: "Condition, purchase and notes" }).click();
+  await desk.locator("main summary").filter({ hasText: "Additional details" }).click();
   await desk.selectOption("main #completeness", "complete");
   await desk.fill("main #notes", "Found at a retro fair");
   await desk.fill("main #purchase_price", "30");

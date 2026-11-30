@@ -261,18 +261,19 @@ try {
   check("and no empty Editions section (UX-2): the hero's Add to Collection is the way to add", (await desk.locator("[data-physical-releases]").count()) === 0);
   await desk.locator("main [data-action=add]").click();
   const dialog = desk.getByRole("dialog");
-  await eventually(async () => (await dialog.getByRole("radio").count()) > 0);
-  check("the quick add opens with the page's system chosen, and an edition choice", (await dialog.locator("label:has(input:checked)", { hasText: "Super Nintendo" }).count()) === 1 && (await dialog.getByText("Edition").count()) >= 1 && (await dialog.getByRole("link", { name: "Step by step" }).count()) === 1);
-  await dialog.locator("label").filter({ hasText: /^NTSC-U\/C$/ }).click();
-  await dialog.locator("label").filter({ hasText: /^Another edition$/ }).click();
+  await eventually(async () => (await dialog.locator("[data-quick-add-game]").count()) > 0);
+  // UX-3: the game's only system is chosen; the demo has no editions, so no region or edition is offered.
+  check("the quick add opens on the game's system, with no invented region or edition", (await dialog.locator("[data-quick-add-game]").innerText()).includes("Super Nintendo") && (await dialog.locator("[data-quick-add-regions], [data-quick-add-region], [data-quick-add-editions]").count()) === 0 && (await dialog.getByRole("link", { name: "Step by step" }).count()) === 1);
+  // The collector's own record, collapsed: the region as printed on their copy, and its edition.
+  await dialog.locator("summary", { hasText: "Additional details" }).click();
+  await dialog.locator("[data-own-region] select").selectOption({ label: "NTSC-U/C" });
   await dialog.locator('input[name="edition_name"]').fill("Player's Choice");
-  await dialog.locator("summary", { hasText: "Condition, completeness and purchase" }).click();
   await dialog.locator('select[name="completeness"]').selectOption("complete");
   await dialog.locator('select[name="overall_condition"]').selectOption("very_good");
   await shoot(desk, "08-quick-add-dialog-desktop-1440");
   await dialog.getByRole("button", { name: "Add to collection" }).click();
   check("added from the hero", await eventually(async () => (await dialog.locator("[data-quick-add-done]").count()) === 1));
-  check("stored as recorded: SNES, NTSC-U/C, Player's Choice, no release", psql(`select p.slug || '|' || c.claimed_region_code || '|' || coalesce(c.claimed_edition_name, '') || '|' || (c.release_id is null) from public.collection_items c join public.platforms p on p.id = c.claimed_platform_id where c.owner_id = '${kimId}';`) === "snes|ntsc-uc|Player's Choice|true");
+  check("stored as recorded: SNES, NTSC-U/C, Player's Choice, no release", psql(`select p.slug || '|' || coalesce(c.claimed_region_code, '') || '|' || coalesce(c.claimed_edition_name, '') || '|' || (c.release_id is null) from public.collection_items c join public.platforms p on p.id = c.claimed_platform_id where c.owner_id = '${kimId}';`) === "snes|ntsc-uc|Player's Choice|true");
   await desk.keyboard.press("Escape");
   const panel = desk.locator('[data-my-copy-panel="owned"]');
   check("the hero says it's owned once, in Your copies", await eventually(async () => (await desk.locator("[data-owned]").textContent().catch(() => "")).includes("Owned: Yes") && (await panel.count()) === 1 && (await desk.locator("[data-owned]").count()) === 1));

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef } from "react";
 
 import { AddedConfirmation, addedMessage, type AddedPlatform, NextGameSearch } from "@/components/collection/added-next";
-import { CopyFields, EMPTY_COPY } from "@/components/collection/copy-fields";
+import { AddCopyFields } from "@/components/collection/add-copy-fields";
 import { Button } from "@/components/ui/button";
 import { addCopy, addCopyFromForm, type AddCopyState } from "@/features/collection/actions";
 import { keepingIdOnFailure } from "@/features/collection/retry";
@@ -21,7 +21,7 @@ function countText(count: number | null) {
 const addCopyFromPage = keepingIdOnFailure(addCopy);
 
 /**
- * The add action for one release, with optional details collapsed underneath.
+ * The add action for one release: completeness and overall condition, the rest collapsed (UX-3).
  *
  * The copy's id comes from the server render and is reused for any repeat of the same
  * submission, so a double click or retry can't add two copies. With JavaScript the
@@ -77,12 +77,14 @@ export function AddCopyForm({
           const data = new FormData(event.currentTarget);
           startTransition(() => action(data));
         }}
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         aria-describedby="add-copy-count"
       >
         <input type="hidden" name="item_id" value={state.itemId} />
         <input type="hidden" name="release_id" value={releaseId} />
         <input type="hidden" name="components" value={JSON.stringify(components.map(({ kind, label }) => ({ kind, label })))} />
+
+        <AddCopyFields mediumLabel={mediumLabel} pieces={components} currencies={currencies} defaultCurrency={defaultCurrency} maxDate={maxDate} />
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" className="h-10" aria-disabled={pending || undefined}>
@@ -115,21 +117,6 @@ export function AddCopyForm({
             </p>
           ) : null}
         </div>
-
-        <details className="rounded-lg border">
-          <summary className="flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-sm font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
-            More details <span className="ml-1 font-normal text-muted-foreground">(optional)</span>
-          </summary>
-          <div className="flex flex-col gap-5 border-t p-3">
-            <CopyFields
-              values={{ ...EMPTY_COPY, currency: defaultCurrency }}
-              mediumLabel={mediumLabel}
-              pieces={components.map((c) => ({ ...c, value: "" }))}
-              currencies={currencies}
-              maxDate={maxDate}
-            />
-          </div>
-        </details>
       </form>
       {added ? <NextGameSearch platform={platform} /> : null}
     </div>

@@ -340,15 +340,18 @@ try {
     await press("Enter");
     await keys.waitForURL(/\/games\/comet-rally/);
     // M17b: on the game's page, the hero's Add to Collection opens the quick add, with the
-    // search's platform chosen; the arrow keys pick the verified release, and Add adds it.
+    // search's platform chosen; its only verified edition is chosen already (UX-3), the arrow
+    // keys would pick another, and Add adds it.
     // A person sees the page before moving on (a freshly started server renders its first game page slowly).
     await keys.locator("#game-title:visible").waitFor({ timeout: 30000 });
     const toQuick = await tabTo("to the hero's Add", () => document.activeElement?.matches("[data-action=add]") ?? false, 8);
     await press("Enter");
     const dialog = keys.getByRole("dialog");
     await eventually(async () => (await dialog.getByRole("radio").count()) > 0);
-    const toRelease = await tabTo("into the release choice", () => document.activeElement?.matches('input[type="radio"][name$="-release"]') ?? false, 20);
-    await press("ArrowDown");
+    const toRelease = await tabTo("into the release choice", () => document.activeElement?.matches('input[type="radio"][name$="-edition"]') ?? false, 20);
+    // The focused radio is the chosen one: the edition when it's the only one, else "Not sure",
+    // the last, from which the arrow key goes round to the first edition.
+    if (await keys.evaluate(() => document.activeElement?.value === "")) await press("ArrowDown");
     const toAdd = await tabTo("then to Add", () => document.activeElement?.textContent?.trim() === "Add to collection", 25);
     const focusVisible = await keys.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== "none" || getComputedStyle(document.activeElement).boxShadow !== "none");
     await press("Enter");
@@ -393,7 +396,7 @@ try {
     await audit(phone, "game page, just added");
 
     const details = actions(phone, "another copy with its details, on a phone");
-    await details.click(phone.locator("main summary").filter({ hasText: "More details" }).first(), false);
+    await details.click(phone.locator("main summary").filter({ hasText: "Additional details" }).first(), false);
     await phone.selectOption("#completeness", "complete");
     await phone.selectOption("#overall_condition", "very_good");
     await phone.fill("#purchase_price", "12.50");

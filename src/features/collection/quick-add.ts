@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentViewer } from "@/features/account/queries";
+import { getProviderMetadata, igdbImageUrl } from "@/features/catalog/provider-metadata";
 import { getReleasePicker } from "@/features/catalog/queries";
 import { getSubmissionOptions } from "@/features/submissions/queries";
 import { getGameWishPlatforms } from "@/features/wishlist/queries";
@@ -37,8 +38,15 @@ export type QuickAddOptions =
       status: "ready";
       game: { id: string; slug: string; title: string };
       platforms: { id: string; slug: string; name: string; shortName: string }[];
-      /** M17b: every other platform, for a copy on one the catalog doesn't list for this game (M12a). */
-      otherPlatforms: { id: string; slug: string; name: string; shortName: string }[];
+      /**
+       * UX-3: the game's cover where the provider's media are cleared (the same gate as the game
+       * page), with the provider's platforms: shown only on a platform it fits (coverFitsPlatform).
+       */
+      cover: { url: string; platformIds: number[] } | null;
+      /**
+       * Every region, for the collector's own record of a copy when the catalog has no release
+       * on its platform (collapsed, never chosen for them): the M12a unidentified copy's region.
+       */
       regions: { code: string; label: string }[];
       releases: QuickAddRelease[];
       /** The collector's counted copies of the game, when known. */
@@ -58,16 +66,22 @@ export async function loadQuickAdd(gameSlug: string): Promise<QuickAddOptions> {
   const [picker, options] = await Promise.all([getReleasePicker(gameSlug, null, null, null), getSubmissionOptions()]);
   if (!picker.ok || !picker.data || !options) return { status: "unavailable" };
   const game = picker.data.game;
-  const [pairings, ownership, currency] = await Promise.all([getGameWishPlatforms(game.id), getMyGameOwnership(game.id), getMyDefaultCurrency()]);
+  const [pairings, ownership, currency, metadata] = await Promise.all([
+    getGameWishPlatforms(game.id),
+    getMyGameOwnership(game.id),
+    getMyDefaultCurrency(),
+    getProviderMetadata([game.id]).catch(() => null),
+  ]);
+  const provider = metadata?.get(game.id) ?? null;
   if (!pairings) return { status: "unavailable" };
 
   return {
     status: "ready",
     game: { id: game.id, slug: game.slug, title: game.title },
-    // The game's published platforms: the ones an unidentified copy may name (M12a).
+    // The game's published platforms only (UX-3): a copy on another platform is added step by step.
     platforms: pairings,
-    otherPlatforms: options.platforms.filter((p) => !pairings.some((q) => q.slug === p.slug)).map((p) => ({ id: p.id, slug: p.slug, name: p.name, shortName: p.shortName })),
     regions: options.regions.filter((r) => r.code !== "unknown"),
+    cover: provider?.cover ? { url: igdbImageUrl(provider.cover, "cover_big"), platformIds: [...provider.platformIds] } : null,
     releases: picker.data.releases.map((r) => ({
       id: r.id,
       platform: r.platform.slug,

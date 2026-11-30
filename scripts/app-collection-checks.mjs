@@ -95,7 +95,7 @@ async function quickAdd() {
   const form = addForm(first.html);
   check("the page shows the add form", Boolean(form) && /^[0-9a-f]{8}-[0-9a-f]{4}-7/.test(form?.hidden.item_id ?? "") && form.hidden.release_id === published);
   check("with the current count", first.html.includes("Not in your collection yet"));
-  check("and the optional details collapsed", /<details\b(?![^>]*\bopen)[^>]*>/.test(first.html) && first.html.includes("More details"));
+  check("and the optional details collapsed", /<details\b(?![^>]*\bopen)[^>]*>/.test(first.html) && first.html.includes("Additional details"));
 
   const added = await owner.browser.submit(page(published), form, {});
   check("the form posts to the server action without JavaScript", Object.keys(form.hidden).some((name) => name.startsWith("$ACTION_")));

@@ -318,19 +318,19 @@ try {
   const sonicCard = desk.locator('[data-game-card="Sonic the Hedgehog"]').first();
   await sonicCard.locator("[data-action=add]").click();
   const dialog = desk.getByRole("dialog");
-  await eventually(async () => (await dialog.getByRole("radio").count()) > 0);
+  await eventually(async () => (await dialog.locator("[data-quick-add-game]").count()) > 0);
   check("the quick add opens as a dialog with the game's platforms", (await dialog.getByRole("heading", { name: "Add Sonic the Hedgehog" }).count()) === 1);
   check("nothing is added before Add", psql(`select count(*) from public.collection_items where owner_id = '${patId}';`) === "0");
   const platformRadios = await dialog.locator('fieldset:has(legend:text("Platform")) input[type=radio]').count();
   if (platformRadios > 1) await dialog.locator("label", { hasText: "Mega Drive" }).first().click();
-  await dialog.locator("label", { hasText: /^PAL$/ }).click();
-  check("region offers Not sure", (await dialog.locator("label", { hasText: "Not sure" }).count()) >= 1);
-  check("optional details stay collapsed", (await dialog.locator("details").first().getAttribute("open")) === null);
+  // UX-3: the demo has no releases, so no region or edition is offered (none is invented).
+  check("no region or edition is offered without a release that has it", (await dialog.locator("[data-quick-add-regions], [data-quick-add-region], [data-quick-add-editions]").count()) === 0);
+  check("completeness and overall condition are in view; additional details stay collapsed", (await dialog.locator("#completeness:visible, #overall_condition:visible").count()) === 2 && (await dialog.locator("details[data-additional-details]").getAttribute("open")) === null);
   await shoot(desk, "09-quick-add-dialog-desktop-1440");
   await dialog.getByRole("button", { name: "Add to collection" }).click();
   check("added, with a confirmation", await eventually(async () => (await dialog.locator("[data-quick-add-done]").count()) === 1));
   const row = psql(`select p.slug || '|' || coalesce(c.claimed_region_code, 'null') || '|' || (c.release_id is null)::text from public.collection_items c join public.platforms p on p.id = c.claimed_platform_id where c.owner_id = '${patId}';`);
-  check("one copy, on the Mega Drive, PAL, not linked to a release", row === "mega-drive|pal|true", row);
+  check("one copy, on the Mega Drive, region not recorded, not linked to a release", row === "mega-drive|null|true", row);
   await shoot(desk, "10-quick-add-done-desktop-1440");
   await desk.keyboard.press("Escape");
   check("the result now says it's in the collection", await eventually(async () => (await sonicCard.innerText()).includes("In your collection")));
@@ -379,7 +379,7 @@ try {
   await shoot(phone, "14-search-mario-mobile-390");
   await axe(phone, "results, signed in, 390");
   await phone.locator("[data-game-card] [data-action=add]").first().click();
-  await eventually(async () => (await phone.getByRole("dialog").getByRole("radio").count()) > 0);
+  await eventually(async () => (await phone.getByRole("dialog").locator("[data-quick-add-game]").count()) > 0);
   const sheet = await phone.getByRole("dialog").boundingBox();
   check("on a phone the quick add rises as a sheet", sheet && sheet.y + sheet.height >= PHONE.height - 2, JSON.stringify(sheet));
   await shoot(phone, "15-quick-add-mobile-390");

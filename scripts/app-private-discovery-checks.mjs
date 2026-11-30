@@ -206,7 +206,7 @@ try {
   await shot(desk, "2-prefilled-desktop");
   const before = seen.length;
   await form.locator('select[name="region"]').selectOption("pal");
-  await form.locator("summary").filter({ hasText: "Condition, purchase and notes" }).click();
+  await form.locator("summary").filter({ hasText: "Additional details" }).click();
   await form.locator('textarea[name="notes"]').fill(NOTE);
   await form.getByRole("button", { name: "Add a Private Game" }).click();
   await desk.waitForURL((u) => /^\/collection\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 15000 });

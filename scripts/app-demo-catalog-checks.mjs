@@ -145,7 +145,6 @@ try {
 
   // M17b: adding is the quick add (from a result or the game's page), not steps on the page.
   const dialogOf = (page) => page.getByRole("dialog");
-  const choice = (page, text) => dialogOf(page).locator("label").filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }).first();
   const addInDialog = (page) => dialogOf(page).getByRole("button", { name: "Add to collection" });
   const added = (page) => dialogOf(page).locator("[data-quick-add-done]").waitFor({ timeout: 15000 });
 
@@ -159,25 +158,25 @@ try {
     await act.press("Enter");
     const card = desk.locator('[data-game-card="Mario Kart 64"]').first();
     await act.click(card.locator("[data-action=add]"), false);
+    // UX-3: regions and editions come only from the catalog's releases, and the demo has none.
     check(
-      "its platform is chosen, and every region is one click away",
-      await eventually(async () => (await dialogOf(desk).locator("label:has(input:checked)", { hasText: "Nintendo 64" }).count()) === 1 && (await choice(desk, "PAL").count()) === 1 && (await choice(desk, "Not sure").count()) === 1),
+      "its platform is chosen, and no region is offered without a release that has it",
+      await eventually(async () => (await dialogOf(desk).locator("[data-quick-add-game]").innerText().catch(() => "")).includes("Nintendo 64")) &&
+        (await dialogOf(desk).locator("[data-quick-add-regions], [data-quick-add-region]").count()) === 0,
     );
-    check("nothing is offered as a release: the catalog has none", (await dialogOf(desk).getByText("Is your copy one of these verified releases?").count()) === 0);
-    await act.click(choice(desk, "PAL"), false);
-    check("the edition starts as not sure", (await dialogOf(desk).locator("fieldset").nth(2).locator("label:has(input:checked)").innerText()).includes("Not sure"));
+    check("nothing is offered as an edition: the catalog has none", (await dialogOf(desk).locator("[data-quick-add-editions]").count()) === 0);
     await audit(desk, "quick add, ready to add");
     await act.click(addInDialog(desk), false);
     await added(desk);
     const { count, seconds } = act.done();
-    check("added: five actions from the search box (type, Enter, Add, PAL, Add), without opening the game", count === 5, `${count} actions, ${seconds.toFixed(1)} s`);
-    check("stored as the collector's own copy: Nintendo 64, PAL, no release, no edition", JSON.stringify(copiesOf(alex.id)) === JSON.stringify(["nintendo-64:pal:Mario Kart 64"]) &&
+    check("added: four actions from the search box (type, Enter, Add, Add), without opening the game", count === 4, `${count} actions, ${seconds.toFixed(1)} s`);
+    check("stored as the collector's own copy: Nintendo 64, region not recorded, no release, no edition", JSON.stringify(copiesOf(alex.id)) === JSON.stringify(["nintendo-64:not sure:Mario Kart 64"]) &&
       psql(`select count(*) from public.collection_items where owner_id = '${alex.id}' and release_id is null and claimed_edition_kind is null and claimed_edition_name is null;`) === "1");
     await desk.keyboard.press("Escape");
     check("the result shows it owned at once", await eventually(async () => (await card.innerText()).includes("In your collection")));
     const second = actions(desk, "a second copy");
     await second.click(card.locator("[data-action=add]"), false);
-    await eventually(async () => (await dialogOf(desk).getByRole("radio").count()) > 0);
+    await eventually(async () => (await dialogOf(desk).locator("[data-quick-add-game]").count()) > 0);
     await second.click(addInDialog(desk), false);
     await added(desk);
     check("a second copy is two more clicks (Add another, Add)", second.done().count === 2 && copiesOf(alex.id).length === 2);
@@ -185,7 +184,7 @@ try {
 
   section("The next Nintendo 64 game, from the confirmation");
   {
-    const act = actions(desk, "N64, the next game, NTSC-U/C");
+    const act = actions(desk, "N64, the next game");
     await act.click(dialogOf(desk).getByRole("button", { name: "Add another game" }), false);
     check("Add another game goes back to the search, still on the Nintendo 64", await eventually(async () => (await desk.evaluate(() => document.activeElement?.matches('main input[name="q"]') ?? false))) && (await desk.locator("#catalog-platform").inputValue()) === "nintendo-64");
     await act.type(desk.locator('main input[name="q"]:visible'), "ocarina of time");
@@ -194,11 +193,10 @@ try {
     const shown = await eventually(async () => (await card.count()) === 1);
     check("the next game's result stays on the Nintendo 64", shown && (await card.locator("h3 a").getAttribute("href"))?.endsWith("?platform=nintendo-64") === true, `${desk.url()} | ${(await mainText(desk)).slice(0, 240)}`);
     await act.click(card.locator("[data-action=add]"), false);
-    await act.click(choice(desk, "NTSC-U/C"), false);
     await act.click(addInDialog(desk), false);
     await added(desk);
     const { count } = act.done();
-    check("added: six actions from the confirmation (Add another game, type, Enter, Add, region, Add)", count === 6, `${count} actions`);
+    check("added: five actions from the confirmation (Add another game, type, Enter, Add, Add)", count === 5, `${count} actions`);
     await dialogOf(desk).getByRole("link", { name: "See it on your N64 shelf" }).click();
     await desk.waitForURL(/\/collection\/systems\/nintendo-64/);
     check("the Nintendo 64 shelf shows both games", await eventually(async () => (await mainText(desk)).includes("Mario Kart 64") && (await mainText(desk)).includes("Ocarina of Time")));
@@ -222,33 +220,31 @@ try {
         (await platforms.locator("input:checked").count()) === 0,
     );
     await act.click(platforms.locator("label", { hasText: "Mega Drive" }), false);
-    await act.click(choice(desk, "PAL"), false);
     await act.click(addInDialog(desk), false);
     await added(desk);
     const { count } = act.done();
-    check("added: six actions (type, Enter, Add, platform, region, Add)", count === 6, `${count} actions`);
-    check("on the Mega Drive", copiesOf(alex.id).at(-1) === "mega-drive:pal:Sonic the Hedgehog");
+    check("added: five actions (type, Enter, Add, platform, Add)", count === 5, `${count} actions`);
+    check("on the Mega Drive, region not recorded", copiesOf(alex.id).at(-1) === "mega-drive:not sure:Sonic the Hedgehog");
     await desk.keyboard.press("Escape");
   }
 
-  section("On a phone: Game Boy, region not sure");
+  section("On a phone: Game Boy, no region offered");
   {
     const phone = await signedInPage(origin, alex, PHONE);
-    const act = actions(phone, "Game Boy, Pokémon Yellow, region not sure, on a phone");
+    const act = actions(phone, "Game Boy, Pokémon Yellow, on a phone");
     await phone.goto(`${origin}/explore?platform=game-boy`, { waitUntil: "networkidle" });
     await act.type(phone.locator('main input[name="q"]:visible'), "pokemon yellow");
     await act.press("Enter");
     await audit(phone, "search results");
     await act.click(phone.locator('[data-game-card="Pokémon Yellow"] [data-action=add]').first(), false);
-    await eventually(async () => (await dialogOf(phone).getByRole("radio").count()) > 0);
-    const region = await dialogOf(phone).locator("fieldset").nth(1).boundingBox();
-    check("the region step is on the phone's first screen of the sheet", (region?.y ?? Infinity) < PHONE.height, `at ${Math.round(region?.y ?? -1)} px`);
-    await act.click(choice(phone, "Not sure"), false);
+    await eventually(async () => (await dialogOf(phone).locator("[data-quick-add-game]").count()) > 0);
+    const button = await addInDialog(phone).boundingBox();
+    check("Add to collection is on the phone's first screen of the sheet", (button?.y ?? Infinity) + (button?.height ?? 0) <= PHONE.height, `at ${Math.round(button?.y ?? -1)} px`);
     await audit(phone, "quick add sheet, ready to add");
     await act.click(addInDialog(phone), false);
     await added(phone);
     const { count } = act.done();
-    check("added: five actions on a phone", count <= 6, `${count} actions`);
+    check("added: four actions on a phone", count <= 4, `${count} actions`);
     check("on the Game Boy, region not sure", copiesOf(alex.id).at(-1) === "game-boy:not sure:Pokémon Yellow");
     await phone.goto(`${origin}/collection/systems`, { waitUntil: "networkidle" });
     const systems = await mainText(phone);

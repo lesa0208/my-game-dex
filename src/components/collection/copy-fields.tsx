@@ -60,7 +60,7 @@ export function Field({ id, label, hint, children }: { id: string; label: string
   );
 }
 
-function Grade({ id, label, absent, value }: { id: string; label: string; absent: boolean; value: string | null }) {
+export function Grade({ id, label, absent, value }: { id: string; label: string; absent: boolean; value: string | null }) {
   return (
     <Field id={id} label={label}>
       <select id={id} name={id} defaultValue={value ?? ""} className={selectClassName}>
