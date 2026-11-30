@@ -208,6 +208,16 @@ export function eventSummary(event: Pick<HistoryEvent, "action" | "details">, re
       return "Excluded the release";
     case "catalog_exclusion_restored":
       return "Restored the release from exclusion";
+    case "catalog_pairing_withdrawn":
+      return "Withdrew a platform from the game";
+    case "catalog_pairing_restored":
+      return "Restored a withdrawn platform to review";
+    case "catalog_game_excluded":
+      return "Excluded the game from the catalog";
+    case "catalog_game_exclusion_restored":
+      return "Restored the game from exclusion";
+    case "catalog_relation_removed":
+      return "Removed a related game";
     case "catalog_release_merged":
       if (recordId && d.target_id === recordId) return "Merged another release into this one";
       return "Merged this release into another";

@@ -144,6 +144,10 @@ insert into approved_function_grants values
   ('get_game_provider_metadata(uuid[])', 'service_role'), ('provider_image_allowed(text,text)', 'service_role'),
   -- Catalog data completion: the stored Wikidata developers, publishers and genres (ids) of published games, app server only (20270101100000).
   ('get_game_wikidata_facts(uuid[])', 'service_role'),
+  -- Catalog Integrity (20270102100100): whole-game exclusion and restoration, relation removal, the staff corrections read. Each checks the caller itself.
+  ('get_game_exclusion_preview(uuid)', 'authenticated'), ('exclude_game(uuid,text,text,text,boolean)', 'authenticated'),
+  ('restore_game_exclusion(uuid,integer,text)', 'authenticated'), ('remove_game_relation(uuid,uuid,game_relation_type,text)', 'authenticated'),
+  ('get_game_corrections(uuid)', 'authenticated'),
   -- M6b: the collection functions. Each is SECURITY INVOKER, so RLS applies.
   ('add_collection_item(uuid,uuid,jsonb)', 'authenticated'), ('update_collection_item(uuid,jsonb)', 'authenticated'),
   ('remove_collection_item(uuid)', 'authenticated'), ('get_my_collection(text,text,text,text,text,integer,text)', 'authenticated'),

@@ -225,6 +225,8 @@ export function editErrorMessage(message: unknown): string {
       return "Some values aren't valid. Check them and try again.";
     case "alias repeats the title":
       return "That's already the game's title.";
+    case "a game is published only with a published physical release":
+      return "That would leave a published game with nothing keeping it listed, so it can't be removed yet.";
     case "only a compilation can contain other games":
       return "Only a compilation can contain other games.";
     case "a game that contains others must stay a compilation":

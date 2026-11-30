@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 
 import { AdminFrame, AdminShell, linkClass, param } from "@/components/admin/admin-frame";
 import { IdentityPublication } from "@/components/admin/identity-publication";
+import { CorrectionsSection } from "@/components/corrections/corrections-section";
+import { getGameCorrections } from "@/features/corrections/queries";
 import { PairingEvidenceList } from "@/components/admin/pairing-evidence";
 import { Facts, HistoryList, RecordSection, StatusBadge } from "@/components/admin/records";
 import { editable, EditNotice, ReviewPanel } from "@/components/admin/review-panel";
@@ -75,7 +77,14 @@ async function GameRecordView({ params, searchParams }: { params: PageProps<"/ad
   // Catalog editors only (D8); staff signed in without their authenticator verify first.
   const { access } = await requireAdminSection(UUID.test(id) ? `/admin/catalog/games/${id}` : "/admin/catalog/search", "editor");
   const before = param(search.before);
-  const [outcome, history, evidence, sourceOutcome, enrichment] = await Promise.all([getGameRecord(id), getRecordHistory("game", id, before), getGamePairingEvidence(id), getGameSourceFacts(id), getGameEnrichment(id)]);
+  const [outcome, history, evidence, sourceOutcome, enrichment, corrections] = await Promise.all([
+    getGameRecord(id),
+    getRecordHistory("game", id, before),
+    getGamePairingEvidence(id),
+    getGameSourceFacts(id),
+    getGameEnrichment(id),
+    getGameCorrections(id),
+  ]);
   if (!outcome.ok) {
     if (outcome.reason === "refused") notFound();
     return (
@@ -313,6 +322,14 @@ async function GameRecordView({ params, searchParams }: { params: PageProps<"/ad
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">It isn&apos;t paired with a platform yet.</p>
+          )}
+        </RecordSection>
+
+        <RecordSection id="game-corrections" title="Catalog corrections">
+          {corrections.ok ? (
+            <CorrectionsSection corrections={corrections.data} access={access} path={path} />
+          ) : (
+            <p className="text-sm text-muted-foreground">The corrections can&apos;t be loaded right now.</p>
           )}
         </RecordSection>
 
