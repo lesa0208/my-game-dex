@@ -10,7 +10,7 @@ import { GameGallery } from "@/components/games/game-gallery";
 import { GameArtwork, GameHeroInfo, GameIdentity, type HeroDescription, HeroBackdrop } from "@/components/games/game-hero";
 import { OverviewTab } from "@/components/games/game-overview";
 import { PlatformUnidentified, ReleaseOwned } from "@/components/games/release-ownership";
-import { HeroActions, HeroActionsSkeleton, MyCopiesVisitor, MyCopyPanel, ReleasesEmptyAction } from "@/components/games/game-sections";
+import { HeroActions, HeroActionsSkeleton, MyCopiesVisitor, MyCopyPanel } from "@/components/games/game-sections";
 import { type GameTab, GameTabs } from "@/components/games/game-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Breadcrumbs } from "@/components/shelf/shelf-parts";
@@ -81,7 +81,12 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   // The system the page shows: the one asked for, else the game's earliest system by the
   // platform's own release year (its other systems are a click away). A release asked for
   // decides its region, for the artwork.
-  const earliest = [...overview.platforms].sort((a, b) => (years[a.slug] ?? 9999) - (years[b.slug] ?? 9999))[0]?.slug ?? null;
+  // UX-2: with no system asked for, the earliest one where the game's IGDB cover may be shown
+  // (coverFitsPlatform, unchanged), so a page opens on its artwork where it has some; else the
+  // earliest. The cover is still never shown on a system IGDB doesn't list.
+  const byYear = [...overview.platforms].sort((a, b) => (years[a.slug] ?? 9999) - (years[b.slug] ?? 9999));
+  const withArtwork = provider?.cover ? byYear.find((p) => coverFitsPlatform(provider.platformIds, p.slug)) : undefined;
+  const earliest = (withArtwork ?? byYear[0])?.slug ?? null;
   const platformSlug = overview.platforms.some((p) => p.slug === picker.selection.platform) ? picker.selection.platform : earliest;
   const platform = overview.platforms.find((p) => p.slug === platformSlug) ?? null;
   // M18a: IGDB's images (cover, screenshots) are the game's, not a platform's: shown only on a
@@ -114,19 +119,18 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
 
   const tabs: GameTab[] = [
     { id: "overview", label: "Overview", content: <OverviewTab game={picker.game} overview={overview} summary={summary} provider={provider} wikidata={wikidata} credits={credits} /> },
+    // UX-2: "Editions", only when the game has published physical editions. The tab keeps its id,
+    // so links to #releases still open it.
+    ...(overview.releaseCount
+      ? [
     {
       id: "releases",
-      label: "Physical Releases",
+      label: "Editions",
       count: overview.releaseCount,
       content: (
         <PhysicalReleases
           slug={picker.game.slug}
           overview={overview}
-          emptyAction={
-            <Suspense fallback={null}>
-              <ReleasesEmptyAction game={game} platform={platformSlug} returnPath={here} />
-            </Suspense>
-          }
           renderOwned={(release) => (
             <Suspense fallback={null}>
               <ReleaseOwned gameId={picker.game.id} releaseId={release.id} />
@@ -145,6 +149,8 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
         />
       ),
     },
+        ]
+      : []),
     {
       id: "my-copies",
       label: "My Copies",

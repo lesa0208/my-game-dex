@@ -7,7 +7,7 @@ import { ConsoleArt } from "@/components/shelf/console-art";
 import { shellFor } from "@/components/shelf/media-shells";
 import { CREDIT_SOURCE_DOT, CREDIT_SOURCE_NAME } from "@/components/games/credit-source";
 import type { Credit, CreditSource } from "@/features/catalog/credits";
-import { gameKindLabel, releaseCountLabel } from "@/features/catalog/format";
+import { gameKindLabel } from "@/features/catalog/format";
 import { coverSize, igdbImageUrl, type ProviderImage } from "@/features/catalog/provider-images";
 import type { ReleasePicker } from "@/features/catalog/types";
 import { type GameImage, imageCaption, LICENSE_LABELS } from "@/features/media/game-images";
@@ -290,8 +290,8 @@ export function GameIdentity({
 export function GameHeroInfo({ overview, publisher, description }: { overview: Overview; publisher: string | null; description: HeroDescription | null }) {
   const facts = [
     publisher ? { label: "Publisher", value: publisher } : null,
-    // Only a real count: a game with none says so in Physical Releases, not as a lone "None yet".
-    overview.releaseCount ? { label: "Verified releases", value: releaseCountLabel(overview.releaseCount).replace(/ releases?$/, "") } : null,
+    // Only a real count: a game with none shows no Editions at all, not a lone "None yet" (UX-2).
+    overview.releaseCount ? { label: overview.releaseCount === 1 ? "Edition" : "Editions", value: overview.releaseCount.toLocaleString("en") } : null,
   ].filter((f) => f !== null);
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">

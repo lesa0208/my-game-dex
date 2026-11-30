@@ -794,8 +794,8 @@ async function inBrowser() {
   await page.locator('#add-wish button[type="submit"]').click();
   await page.locator('#add-wish [role="status"]').getByText("Already on your wishlist.").waitFor({ timeout: 10000 });
   check("with JavaScript, adding it again says it's already there, and links to it", wishes(kb) === 1 && (await page.locator('#add-wish [role="status"] a').getAttribute("href"))?.startsWith(WISHLIST));
-  // The releases, each with “Want this release”, are in the Physical Releases tab.
-  await page.getByRole("tab", { name: /Physical Releases/ }).click();
+  // The releases, each with “Want this release”, are in the Editions tab (UX-2).
+  await page.getByRole("tab", { name: /Editions/ }).click();
   const want = page.getByRole("button", { name: /Want this release: Neon Drift Racing, PS1/ }).first();
   await want.focus();
   await page.keyboard.press("Enter");

@@ -26,11 +26,17 @@ import { chromium } from "playwright-core";
 import { footprint } from "./lib/footprint.mjs";
 import { projectId, stackName, stackStatus } from "./lib/stack.mjs";
 
-if (stackName !== "demo" || projectId !== "my-game-dex-demo") {
-  console.error("Refusing: run on the demo stack (MGD_STACK=demo).");
+// UX-2: GAME_SIGNED_OUT_ONLY=1 runs the visitor and Gallery sections alone (no accounts, nothing
+// written), which may also be on a restored copy of the demo in the scratch stack, served by a
+// review build at DEMO_ORIGIN. Sign-up confirmation is set up for the demo stack only.
+const SIGNED_OUT_ONLY = process.env.GAME_SIGNED_OUT_ONLY === "1";
+const onCopy = SIGNED_OUT_ONLY && stackName === "scratch" && projectId === "my-game-dex-scratch" && Boolean(process.env.DEMO_ORIGIN);
+if (!onCopy && (stackName !== "demo" || projectId !== "my-game-dex-demo")) {
+  console.error("Refusing: run on the demo stack (MGD_STACK=demo), or signed out only on a copy (GAME_SIGNED_OUT_ONLY=1 MGD_STACK=scratch DEMO_ORIGIN=…).");
   process.exit(2);
 }
 const ORIGIN = process.env.DEMO_ORIGIN ?? "http://127.0.0.6:3006";
+const DB_CONTAINER = onCopy ? "supabase_db_my-game-dex-scratch" : "supabase_db_my-game-dex-demo";
 const status = stackStatus({ label: "the game page checks" });
 const MAILPIT = status.MAILPIT_URL ?? status.INBUCKET_URL ?? "http://127.0.0.1:59324";
 const API = status.API_URL;
@@ -39,7 +45,7 @@ const SHOTS = process.env.GAME_SCREENSHOTS ?? join(homedir(), ".my-game-dex", "d
 mkdirSync(SHOTS, { recursive: true });
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const { execFileSync } = await import("node:child_process");
-const psql = (sql) => execFileSync("docker", ["exec", "-i", "supabase_db_my-game-dex-demo", "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8" }).trim();
+const psql = (sql) => execFileSync("docker", ["exec", "-i", DB_CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql, encoding: "utf8" }).trim();
 
 const results = { passed: 0, failed: 0 };
 function check(name, ok, detail = "") {
@@ -159,11 +165,12 @@ try {
   check("the backdrop is the cover's own wash, the cover being authorized for the SNES", (await guest.locator("[data-hero-backdrop]").getAttribute("data-hero-backdrop")) === "artwork");
   check("a meta line: the catalog's year, then IGDB's developer and genre, marked as IGDB's", await guest.locator("[data-hero-meta]").evaluate((p) => p.textContent.startsWith("1990") && p.textContent.includes("(from IGDB)")));
   check("a description preview from IGDB, credited, with Read more", (await guest.locator('[data-hero-description="igdb"]').count()) === 1 && (await guest.locator('[data-hero-description="igdb"]').innerText()).includes("Description from IGDB.com"));
-  check("the hero's facts: no lone \"None yet\" with no verified release; the year in the meta line, the full date left to Overview", await guest.locator("[data-hero]").innerText().then((t) => !t.includes("None yet") && !t.includes("Verified releases") && !/First released/.test(t)));
+  check("the hero's facts: no lone \"None yet\" with no verified release; the year in the meta line, the full date left to Overview", await guest.locator("[data-hero]").innerText().then((t) => !t.includes("None yet") && !t.includes("Verified releases") && !/\bEditions?\b/.test(t) && !/First released/.test(t)));
   check("each fact said once: the first release date appears once, in Overview's catalog details", smw.split("November 21, 1990").length === 2 && (await guest.locator("[data-catalog-facts]").innerText()).includes("November 21, 1990") && !smw.includes("Release Information"));
   // Game Details 2.0, Phase 2: no sidebar; the tabs take the page's width.
   check("no Game Details sidebar: the tabs span the content width", (await guest.locator("[data-game-facts]").count()) === 0 && (await guest.evaluate(() => { const tabs = document.querySelector("[data-game-tabs]").getBoundingClientRect(); const hero = document.querySelector("[data-hero]").getBoundingClientRect(); return Math.abs(tabs.width - hero.width) < 2; })));
-  check("Overview's Platforms: each system by its full name, with its verified releases", await (async () => { const t = await guest.locator("[data-game-platforms]").innerText(); return t.includes("Super Nintendo Entertainment System") && t.includes("Game Boy Advance") && !t.includes("No verified release yet") && (await guest.locator("[data-platforms-unverified]").innerText()).includes("No physical release verified on these platforms yet"); })());
+  // UX-2: with no published edition, Overview's Platforms names the systems and says nothing about releases.
+  check("Overview's Platforms: each system by its full name, and no release wording without editions", await (async () => { const t = await guest.locator("[data-game-platforms]").innerText(); return t.includes("Super Nintendo Entertainment System") && t.includes("Game Boy Advance") && !/release|edition/i.test(t) && (await guest.locator("[data-platforms-unverified]").count()) === 0; })());
   check("the catalog's details and IGDB's side by side, each under its own source heading", (await guest.locator("[data-catalog-facts] h3").innerText()).includes("My Game Dex catalog") && (await guest.locator("[data-provider-facts=igdb] h3").innerText()).includes("From IGDB") && (await guest.locator("[data-catalog-facts]").evaluate((c) => c.getBoundingClientRect().top)) === (await guest.locator("[data-provider-facts=igdb]").evaluate((c) => c.getBoundingClientRect().top)));
   check("IGDB's facts say they're about the game, verifying no release, and link to IGDB.com", await guest.locator("[data-provider-facts=igdb]").innerText().then((t) => t.includes("don't verify any physical release") && t.includes("Game data from IGDB.com")) && (await guest.locator("[data-provider-facts=igdb] [data-igdb-credit] a").getAttribute("href")).startsWith("https://www.igdb.com/games/"));
   const pubs = guest.locator("[data-provider-facts=igdb] details").first();
@@ -172,7 +179,7 @@ try {
   await guest.keyboard.press("Enter");
   check("which the keyboard opens, to the full list", (await pubs.getAttribute("open")) !== null && (await pubs.locator("li").count()) === 4 && (await pubs.locator("summary").innerText()).includes("Show fewer"));
   await guest.keyboard.press("Enter");
-  check("real tabs: Overview, Physical Releases, My Copies, and Gallery for IGDB's screenshots", JSON.stringify((await tabNames(guest)).map((t) => t.replace(/\s*\(\d+\)$/, ""))) === JSON.stringify(["Overview", "Physical Releases", "My Copies", "Gallery"]));
+  check("real tabs: Overview, My Copies, and Gallery for IGDB's screenshots; no Editions tab without editions (UX-2)", JSON.stringify((await tabNames(guest)).map((t) => t.replace(/\s*\(\d+\)$/, ""))) === JSON.stringify(["Overview", "My Copies", "Gallery"]));
   check("Overview shows; the other tabs' content doesn't", JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-overview"]));
   check("Overview: About the Game with IGDB's full description, credited; Other titles among the catalog's details", smw.includes("About the Game") && smw.includes("Description from IGDB.com") && !smw.includes("No description yet.") && (await guest.locator('[data-catalog-facts] ul[aria-label="Other titles"] li').count()) >= 1);
   await guest.locator("[data-hero-description] a", { hasText: "Read more" }).click();
@@ -187,8 +194,9 @@ try {
   check("a game without IGDB data (Tetris, held): the plain cartridge shape, not a made-up label", (await heroImage(empty)) === "none" && !tetris.includes("Artwork not available") && tetris.includes("No artwork for this game yet.") && tetris.includes("Shown: a neutral GB cartridge, without a label.") && (await empty.locator("[data-neutral-shell]").count()) === 1);
   check("its label recess carries no words at all", (await empty.locator("[data-neutral-shell]").innerText()).trim() === "");
   check("and its backdrop stays the generic light, with no description preview invented", (await empty.locator("[data-hero-backdrop]").getAttribute("data-hero-backdrop")) === "generic" && (await empty.locator("[data-hero-description]").count()) === 0);
-  check("and its tabs: Overview, Physical Releases, My Copies; no Gallery without images", JSON.stringify((await tabNames(empty)).map((t) => t.replace(/\s*\(\d+\)$/, ""))) === JSON.stringify(["Overview", "Physical Releases", "My Copies"]));
-  check("and a quiet line for the missing description; nothing from IGDB", tetris.includes("No description yet.") && !tetris.includes("IGDB") && (await empty.locator("[data-provider-facts]").count()) === 0);
+  check("and its tabs: Overview, My Copies; no Gallery without images, no Editions without editions", JSON.stringify((await tabNames(empty)).map((t) => t.replace(/\s*\(\d+\)$/, ""))) === JSON.stringify(["Overview", "My Copies"]));
+  // UX-2: no empty About the Game; the systems stand alone.
+  check("no About the Game without a description, and nothing from IGDB", !tetris.includes("About the Game") && !tetris.includes("No description yet.") && (await empty.locator('[data-game-platforms][data-summary="none"]').count()) === 1 && !tetris.includes("IGDB") && (await empty.locator("[data-provider-facts]").count()) === 0);
   check("and only the catalog's details, said as the catalog's", (await empty.locator("[data-catalog-facts]").count()) === 1);
   await empty.close();
   check("a visitor sees no My Copy panel and no sign-up card in the hero, nothing of anyone's", (await guest.locator("[data-my-copy-panel]").count()) === 0 && !(await guest.locator("[data-hero]").innerText()).includes("Create Account") && !smw.includes("Owned:"));
@@ -199,17 +207,14 @@ try {
   await guest.locator("[data-game-tabs]").screenshot({ path: join(SHOTS, "04-overview-tab-desktop-1440.png") });
   await axe(guest, "game page, visitor, 1440");
 
-  await guest.getByRole("tab", { name: /Physical Releases/ }).click();
-  check("choosing a tab shows its content, and the address names it", JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-releases"]) && new URL(guest.url()).hash === "#releases");
-  const emptyReleases = await guest.locator('[data-panel="releases"]').innerText();
-  check("Physical Releases says briefly, once, that none is verified yet", emptyReleases.split("No verified physical release recorded yet").length === 2 && emptyReleases.includes("You can still add your copy") && !emptyReleases.includes("none of its editions"));
-  check("and a visitor can sign in to add their copy from there", (await guest.locator("[data-releases-empty]").getByRole("link", { name: "Sign in to add" }).count()) === 1);
-  await guest.locator("[data-game-tabs]").screenshot({ path: join(SHOTS, "05-physical-releases-tab-desktop-1440.png") });
-  await guest.getByRole("tab", { name: /Physical Releases/ }).focus();
-  await guest.keyboard.press("ArrowRight");
-  check("the arrow keys move between the tabs", await eventually(async () => JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-my-copies"]), 3000), JSON.stringify(await shownPanel(guest)));
+  await guest.getByRole("tab", { name: /My Copies/ }).click();
+  check("choosing a tab shows its content, and the address names it", JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-my-copies"]) && new URL(guest.url()).hash === "#my-copies");
+  await guest.getByRole("tab", { name: /My Copies/ }).focus();
+  await guest.keyboard.press("ArrowLeft");
+  check("the arrow keys move between the tabs", await eventually(async () => JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-overview"]), 3000), JSON.stringify(await shownPanel(guest)));
+  // UX-2: no Editions tab without editions; an old #releases link opens Overview, not an empty tab.
   await guest.goto(`${ORIGIN}/games/super-mario-world#releases`, { waitUntil: "networkidle" });
-  check("a tab can be linked: #releases opens Physical Releases", await eventually(async () => JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-releases"]), 5000));
+  check("an old #releases link, with no editions, opens Overview", await eventually(async () => JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-overview"]), 5000) && (await guest.locator("[data-physical-releases]").count()) === 0);
 
   await guest.goto(`${ORIGIN}/games/space-invaders`, { waitUntil: "networkidle" });
   check("a game on seven systems: seven to choose, opening on its earliest (NES)", (await guest.locator('nav[aria-label="Game platform"] a').count()) === 7 && (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [aria-hidden]').innerText()) === "NES");
@@ -238,6 +243,7 @@ try {
   await phoneGuest.context().close();
   await guest.context().close();
 
+  if (!SIGNED_OUT_ONLY) {
   section("2. A collector who owns the game");
   const kim = email("kim");
   made.push(kim);
@@ -252,7 +258,7 @@ try {
   check("opened from Explore, the game's page renders for a signed-in collector", await eventually(async () => (await desk.locator("#game-title:visible").count()) === 1 && (await desk.locator("main [data-action=add]:visible").count()) >= 1, 15000), `${desk.url()} :: ${(await mainText(desk)).slice(0, 160)}`);
   await desk.goto(`${ORIGIN}/games/super-mario-world`, { waitUntil: "networkidle" });
   check("not owned yet: no My Copy panel, only the hero's Add to Collection and Wishlist", await eventually(async () => (await desk.locator("main [data-action=add]").count()) >= 1) && (await desk.locator("[data-my-copy-panel]").count()) === 0 && (await desk.locator("[data-hero] [data-action=add-copy]").count()) === 0);
-  check("and Physical Releases, with none verified, still offers to add a copy", (await desk.locator("[data-releases-empty] [data-action=add-copy]").count()) === 1);
+  check("and no empty Editions section (UX-2): the hero's Add to Collection is the way to add", (await desk.locator("[data-physical-releases]").count()) === 0);
   await desk.locator("main [data-action=add]").click();
   const dialog = desk.getByRole("dialog");
   await eventually(async () => (await dialog.getByRole("radio").count()) > 0);
@@ -317,6 +323,7 @@ try {
   check("sees none of the first collector's copy or wish", !theirs.includes("Owned:") && !theirs.includes("Player's Choice") && (await other.locator("[data-wished]").count()) === 0);
   await other.context().close();
   await desk.context().close();
+  }
 
   // Game Details 2.0, Phase 3: the Gallery, on Chrono Trigger's eight IGDB screenshots (16:9, 8:7
   // and 6:5 originals). Images whole, from the app's route only; an accessible viewer.

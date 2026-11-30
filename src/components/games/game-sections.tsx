@@ -1,4 +1,4 @@
-import { Eye, Library, LogIn, Pencil } from "lucide-react";
+import { Eye, Library, Pencil } from "lucide-react";
 import Link from "next/link";
 
 import { ResultActions } from "@/components/explore/result-actions";
@@ -11,7 +11,6 @@ import { getExploreContext } from "@/features/explore/context";
 import type { ShelfItem } from "@/features/shelf/browse";
 import { getMyCopiesOfGame } from "@/features/shelf/collection";
 
-import { AddCopyButton } from "./add-copy-button";
 import { HeroMore } from "./hero-more";
 
 // M17b: the game page's dashboard parts. The catalog's facts are public; everything about
@@ -180,24 +179,4 @@ export async function MyCopiesVisitor({ returnPath }: { returnPath: string }) {
       </span>
     </p>
   );
-}
-
-/**
- * Physical Releases with none verified: the way to still add a copy (kept without a
- * release): the quick add for a collector, Sign In for a visitor.
- */
-export async function ReleasesEmptyAction({ game, platform, returnPath }: { game: { id: string; slug: string; title: string }; platform: string | null; returnPath: string }) {
-  const viewer = await getCurrentViewer().catch(() => null);
-  if (!viewer) {
-    return (
-      <Button asChild variant="outline" size="lg" className="h-10">
-        <Link href={signInHref(returnPath)}>
-          <LogIn aria-hidden="true" />
-          Sign in to add
-        </Link>
-      </Button>
-    );
-  }
-  if (!viewer.handle || !viewer.isActive) return null;
-  return <AddCopyButton game={game} platform={platform} className="w-auto px-4" />;
 }

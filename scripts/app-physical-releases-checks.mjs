@@ -228,7 +228,9 @@ try {
     await releasesTab(desk, GAMES.vale);
     const group = desk.locator('[data-release-group="snes"]:visible');
     check("the SNES group lists all 7 releases, each its own card, none merged", (await group.locator("[data-release-card]").count()) === 7);
-    check("headings nest: Physical releases (h2), the platform (h3), each release (h4)", (await desk.getByRole("heading", { level: 2, name: "Physical releases" }).count()) === 1 && (await group.getByRole("heading", { level: 3 }).innerText()).startsWith("Super Nintendo") && (await group.getByRole("heading", { level: 4 }).count()) === 7);
+    check("headings nest: Editions (h2), the platform (h3), each release (h4)", (await desk.getByRole("heading", { level: 2, name: "Editions" }).count()) === 1 && (await group.getByRole("heading", { level: 3 }).innerText()).startsWith("Super Nintendo") && (await group.getByRole("heading", { level: 4 }).count()) === 7);
+    // UX-2: the tab is "Editions", with its count; the address keeps #releases.
+    check("the tab is Editions, with its count", (await desk.getByRole("tab", { name: /^Editions\s*\(?\d+/ }).count()) === 1 && (await desk.getByRole("tab", { name: /Physical Releases/ }).count()) === 0);
     check("each card is named by its platform and region", (await card(desk, ids.us).getAttribute("aria-labelledby")) && (await card(desk, ids.us).getByRole("heading", { level: 4 }).innerText()).replace(/\s+/g, " ") === "SNES NTSC-U/C");
     check("regions as recorded: NTSC-U/C, PAL and NTSC-J cards", (await card(desk, ids.eu).getByRole("heading").innerText()).includes("PAL") && (await card(desk, ids.jp).getByRole("heading").innerText()).includes("NTSC-J"));
     check("North America: the neutral North American Game Pak; Europe and Japan: the PAL / Super Famicom cartridge", (await media(desk, ids.us)) === "shell:snes-cart:NTSC-U" && (await media(desk, ids.eu)) === "shell:snes-cart:PAL" && (await media(desk, ids.jp)) === "shell:snes-cart:NTSC-J");
