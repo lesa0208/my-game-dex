@@ -61,7 +61,7 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
     <>
       <Breadcrumbs
         items={[
-          { label: "My Collection", href: "/collection" },
+          { label: "My Collection", href: "/home" },
           { label: "Systems", href: "/collection/systems" },
           { label: system.shortName },
         ]}

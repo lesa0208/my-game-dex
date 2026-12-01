@@ -11,7 +11,23 @@ import { cn } from "@/lib/utils";
  * keyboard focus of its link (the `group`); screen readers and touch users get the full
  * title from the link's text and the game page it opens.
  */
-export function ShelfCaption({ title, favorite, privateGame = false }: { title: string; favorite: boolean; /** M19: a private game's copy, marked with a lock. */ privateGame?: boolean }) {
+export function ShelfCaption({
+  title,
+  favorite,
+  privateGame = false,
+  detail,
+}: {
+  title: string;
+  favorite: boolean;
+  /** M19: a private game's copy, marked with a lock. */
+  privateGame?: boolean;
+  /**
+   * UX-5: one short line under the title that tells copies of the same game apart (their region
+   * and completeness). Undefined: no line. A string, even empty: the line is there, so every
+   * caption on the shelf keeps the same height.
+   */
+  detail?: string;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
 
@@ -37,12 +53,19 @@ export function ShelfCaption({ title, favorite, privateGame = false }: { title: 
     <span className="relative mt-2.5 block w-full">
       <span
         ref={ref}
+        data-shelf-caption=""
         className="line-clamp-2 min-h-[2lh] w-full text-center text-[0.72rem] leading-snug font-medium text-balance break-words text-stone-200 transition-colors group-hover:text-white sm:text-xs"
       >
         {text}
         {favorite ? <span className="sr-only"> (favorite)</span> : null}
         {privateGame ? <span className="sr-only"> (private game, only you can see it)</span> : null}
+        {detail ? <span className="sr-only">, {detail}</span> : null}
       </span>
+      {detail !== undefined ? (
+        <span aria-hidden="true" className="block min-h-[1lh] truncate text-center text-[0.68rem] leading-snug text-stone-400 sm:text-[0.7rem]" data-shelf-detail="">
+          {detail}
+        </span>
+      ) : null}
       {cut ? (
         // The full title, laid over the clipped one; decorative, as the text above is complete.
         <span

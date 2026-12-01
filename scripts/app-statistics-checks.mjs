@@ -279,7 +279,8 @@ async function navigation() {
   // The same collection summary My Collection shows: 13 copies on the same 5 systems.
   check("My Collection's total and platforms agree with the statistics (13 copies on 5)", has(plain(collection.html), "13 copies Physical copies on 5 platforms") && has(people.ownerText, "13 Physical copies") && has(people.ownerText, "5 Systems"));
   const page = await o.browser.get(STATS);
-  check("Statistics links back to My Collection", resolveSegments(page.html).includes('href="/collection"'));
+  // UX-5: My Collection is the collection's overview (/home), where its breadcrumb leads.
+  check("Statistics links back to My Collection", /href="\/home"[^>]*>My Collection</.test(resolveSegments(page.html)));
   const shelf = await o.browser.get("/collection/systems/snes");
   check("a system's shelf opens from its statistics row", shelf.response.status === 200 && has(plain(shelf.html), "Super Nintendo"));
   const mobileNav = readFileSync(join(root, "src", "config", "navigation.ts"), "utf8");
@@ -397,7 +398,8 @@ async function inBrowser() {
   await page.waitForURL(/\/collection\/statistics$/);
   check("and the back button returns to the statistics", page.url().endsWith(STATS));
   const active = await page.locator('nav[aria-label="Main"] a[aria-current="page"]').evaluateAll((links) => links.filter((a) => a.offsetParent !== null).map((a) => a.getAttribute("href")));
-  check("on Statistics, the sidebar marks My Collection", JSON.stringify(active) === JSON.stringify(["/collection"]), active.join(" "));
+  // UX-5: for a signed-in collector, My Collection opens the overview (/home) and stands for /collection/...
+  check("on Statistics, the sidebar marks My Collection", JSON.stringify(active) === JSON.stringify(["/home"]), active.join(" "));
   await context.close();
 
   if (screenshots) {

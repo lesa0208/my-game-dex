@@ -271,7 +271,10 @@ export default function CollectionPage({ searchParams }: PageProps<"/collection"
       <CollectionViews current="games" className="mb-4" />
       <div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">My Collection</h1>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">All Games</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">Every copy in your collection</p>
+          </div>
           <div className="flex flex-wrap gap-2">
             {/* The shelf preview on sample data, only while seed data is enabled. */}
             {isShelfPreviewEnabled ? (

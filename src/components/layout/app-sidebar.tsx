@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { LogoMark, LogoWordmark } from "@/components/layout/logo";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
+import { ViewerSidebarNav } from "@/components/layout/viewer-nav";
 import { siteConfig } from "@/config/site";
 
 /** Icon rail on tablet (md), full sidebar on desktop (lg and up). */
@@ -18,7 +20,10 @@ export function AppSidebar() {
       </Link>
 
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
-        <SidebarNav />
+        {/* Visitors' navigation first; a signed-in collector's streams in with their session. */}
+        <Suspense fallback={<SidebarNav />}>
+          <ViewerSidebarNav />
+        </Suspense>
       </div>
 
       <p className="hidden px-3 py-5 text-xs leading-relaxed text-muted-foreground lg:block">

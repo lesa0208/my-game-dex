@@ -19,6 +19,8 @@ export type NavigationItem = {
   icon: LucideIcon;
   /** Shown in the five-slot bottom navigation on mobile. */
   inMobileNav: boolean;
+  /** Other paths this item stands for (UX-5: My Collection's overview also covers /collection). */
+  covers?: readonly string[];
 };
 
 export const navigationItems: readonly NavigationItem[] = [
@@ -51,6 +53,19 @@ export const navigationItems: readonly NavigationItem[] = [
   { label: "Settings", href: "/settings", icon: Settings, inMobileNav: false },
 ];
 
+/**
+ * UX-5: for a signed-in collector, Home is their collection's overview, so one item, My
+ * Collection, opens it (/home) and stands for every collection view (/collection/...); the
+ * separate Home and My Collection items would lead to the same collection. Visitors keep the
+ * navigation as it was: Home is the public landing page there.
+ */
+export function navigationFor(signedIn: boolean): readonly NavigationItem[] {
+  if (!signedIn) return navigationItems;
+  return navigationItems
+    .filter((item) => item.href !== "/collection")
+    .map((item) => (item.href === "/home" ? { label: "My Collection", shortLabel: "Collection", href: "/home", icon: Library, inMobileNav: true, covers: ["/collection"] } : item));
+}
+
 export function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -61,5 +76,6 @@ export function isActivePath(pathname: string, href: string) {
  * bar has no Wishlist), the parent still matches.
  */
 export function activeHref(pathname: string, items: readonly NavigationItem[]): string | null {
-  return items.filter((item) => isActivePath(pathname, item.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+  const depth = (item: NavigationItem) => Math.max(-1, ...[item.href, ...(item.covers ?? [])].filter((path) => isActivePath(pathname, path)).map((path) => path.length));
+  return items.filter((item) => depth(item) >= 0).sort((a, b) => depth(b) - depth(a))[0]?.href ?? null;
 }

@@ -604,9 +604,11 @@ async function navigation() {
   const collection = await owner.browser.get("/collection");
   check("My Collection links to the wishlist", collection.html.includes(`href="${WISHLIST}"`));
   const list = await owner.browser.get(WISHLIST);
-  const mobile = /<nav aria-label="Main" class="fixed[\s\S]*?<\/nav>/.exec(list.html)?.[0] ?? "";
+  // UX-5: the page streams the visitors' navigation first, then the signed-in collector's; the last is theirs.
+  const mobile = [...list.html.matchAll(/<nav aria-label="Main" class="fixed[\s\S]*?<\/nav>/g)].at(-1)?.[0] ?? "";
   const navLinks = [...mobile.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-  check("the mobile bottom navigation is unchanged: five items, no wishlist", JSON.stringify(navLinks) === JSON.stringify(["/home", "/explore", "/collection", "/community", "/profile"]), navLinks.join(" "));
+  // UX-5: for a signed-in collector, My Collection opens the overview (/home); Home and /collection aren't separate items.
+  check("the mobile bottom navigation: My Collection, Explore, Community, Profile, no wishlist", JSON.stringify(navLinks) === JSON.stringify(["/home", "/explore", "/community", "/profile"]), navLinks.join(" "));
   const sidebar = list.html.replace(mobile, "");
   check("the desktop sidebar has a Wishlist item", /<a[^>]*href="\/collection\/wishlist"[^>]*aria-label="Wishlist"/.test(sidebar) || /aria-label="Wishlist"[^>]*href="\/collection\/wishlist"/.test(sidebar));
   check("the wishlist links back to My Collection", list.html.includes('href="/collection"'));

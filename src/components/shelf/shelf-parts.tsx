@@ -27,7 +27,16 @@ const SHOW: Record<Breakpoint, [string, string]> = {
  * Empty bays that complete a shelf's last row, so every board spans the cabinet. `columns`
  * is the grid's column count from each breakpoint up, matching its grid-cols classes.
  */
-export function ShelfFillers({ count, columns }: { count: number; columns: Partial<Record<Breakpoint, number>> }) {
+export function ShelfFillers({
+  count,
+  columns,
+  trailing = null,
+}: {
+  count: number;
+  columns: Partial<Record<Breakpoint, number>>;
+  /** What stands under the board in the shelf's own bays (UX-5: a caption's room), kept in the empty ones. */
+  trailing?: ReactNode;
+}) {
   const order: Breakpoint[] = ["base", "sm", "md", "lg", "xl"];
   const most = Math.max(...Object.values(columns));
   const slots = Array.from({ length: most - 1 }, (_, i) => {
@@ -46,6 +55,7 @@ export function ShelfFillers({ count, columns }: { count: number; columns: Parti
           <ShelfLight />
           <div className="flex-1" />
           <ShelfBoard />
+          {trailing}
         </li>
       ))}
     </>

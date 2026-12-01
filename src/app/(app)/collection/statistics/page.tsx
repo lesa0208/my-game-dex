@@ -294,7 +294,7 @@ function StatisticsSkeleton() {
 export default function StatisticsPage() {
   return (
     <div className="mx-auto w-full max-w-[1320px] px-4 py-4 md:px-6 md:py-6">
-      <Breadcrumbs items={[{ label: "My Collection", href: "/collection" }, { label: "Statistics" }]} />
+      <Breadcrumbs items={[{ label: "My Collection", href: "/home" }, { label: "Statistics" }]} />
       <Suspense fallback={<StatisticsSkeleton />}>
         <StatisticsView />
       </Suspense>

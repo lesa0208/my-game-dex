@@ -4,19 +4,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { activeHref, navigationItems } from "@/config/navigation";
+import { activeHref, type NavigationItem, navigationFor } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
-const mobileItems = navigationItems.filter((item) => item.inMobileNav);
-
-function MobileNavLinks({ pathname }: { pathname: string | null }) {
+function MobileNavLinks({ pathname, mobileItems }: { pathname: string | null; mobileItems: readonly NavigationItem[] }) {
   const active = pathname === null ? null : activeHref(pathname, mobileItems);
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className={cn("grid", mobileItems.length === 4 ? "grid-cols-4" : "grid-cols-5")}>
         {mobileItems.map(({ href, icon: Icon, label, shortLabel }) => {
           const isActive = active === href;
           return (
@@ -44,18 +42,19 @@ function MobileNavLinks({ pathname }: { pathname: string | null }) {
   );
 }
 
-function ActiveMobileNav() {
-  return <MobileNavLinks pathname={usePathname()} />;
+function ActiveMobileNav({ mobileItems }: { mobileItems: readonly NavigationItem[] }) {
+  return <MobileNavLinks pathname={usePathname()} mobileItems={mobileItems} />;
 }
 
 /**
  * Below a route with a runtime param, such as /games/[slug], the pathname is only
  * known at request time, so the links render without an active item first.
  */
-export function MobileNav() {
+export function MobileNav({ signedIn = false }: { signedIn?: boolean }) {
+  const mobileItems = navigationFor(signedIn).filter((item) => item.inMobileNav);
   return (
-    <Suspense fallback={<MobileNavLinks pathname={null} />}>
-      <ActiveMobileNav />
+    <Suspense fallback={<MobileNavLinks pathname={null} mobileItems={mobileItems} />}>
+      <ActiveMobileNav mobileItems={mobileItems} />
     </Suspense>
   );
 }
