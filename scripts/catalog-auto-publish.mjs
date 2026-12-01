@@ -74,6 +74,8 @@ const REASON_GROUPS = [
   ["conflicting_physical_evidence", (r) => r === "physical_evidence_conflicting" || r === "flag: distribution_non_physical" || r === "critical: physical_eligibility_unsupported"
     || r === "platform_date_outside_era" || r.startsWith("flag: platform_date")],
   ["missing_physical_evidence", (r) => r === "physical_evidence_missing"],
+  ["imprecise_date_or_title", (r) => ["release_date_imprecise", "title_not_english_label", "flag: no_release_date", "flag: year_precision_only", "flag: mul_label_only"].includes(r)],
+  ["awaiting_dated_market_release_decision", (r) => r === "evidence_category_not_enabled: dated_market_release"],
 ];
 
 /** Each held record's first matching group, in the order above; anything else is "other". */
@@ -164,10 +166,12 @@ function cmdHolds(o) {
 async function cmdEvaluate(o) {
   const { psql } = await stackDb(o);
   const evidence = parseEvidence(o.evidence ?? "explicit_physical_format");
-  const text = psql(`begin transaction read only;
+  // Rolled back, never committed: the assessment writes nothing. (Not read only: the rights check
+  // takes a share lock on the provider, as approval does.)
+  const text = psql(`begin;
 select coalesce(json_agg(a), '[]') from private.auto_publication_assess(${lit(uuid(o.run))}::uuid, ${lit(POLICY)}, ${arrayLit(evidence)}) a;
 rollback;`);
-  const rows = JSON.parse(text.split("\n").find((l) => l.startsWith("[")) ?? "[]");
+  const rows = JSON.parse(text.includes("[") ? text.slice(text.indexOf("[")) : "[]");
   const summary = { policy: POLICY, evidence, run: o.run, ...summarize(rows) };
   if (o.out && o.out !== true) {
     if (!outsideRepo(o.out)) fail("Keep evaluations outside the repository.");

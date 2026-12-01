@@ -41,7 +41,8 @@
 --   - physical existence, one of the enabled evidence categories:
 --       explicit_physical_format  a physical distribution format (P437) of this platform's media,
 --                                 or "physical distribution", stated for this platform or for no
---                                 platform in particular;
+--                                 platform in particular; a format made for another platform (its
+--                                 Game Pak or disc) never counts;
 --       dated_market_release      no physical format stated, but a publication date (P577)
 --                                 qualified with this platform AND a place of publication (P291),
 --                                 to the month or day, inside the platform's retail era, and no
@@ -71,7 +72,10 @@ create table private.catalog_distribution_formats (
   format_qid text primary key check (format_qid ~ '^Q[0-9]+$'),
   label text not null,
   class text not null check (class in ('physical', 'non_physical')),
-  media text not null check (media in ('cartridge', 'rom_unspecified', 'optical_disc', 'floppy_disk', 'tape', 'unspecified', 'digital'))
+  media text not null check (media in ('cartridge', 'rom_unspecified', 'optical_disc', 'floppy_disk', 'tape', 'unspecified', 'digital')),
+  -- A format made for one platform (a platform's own Game Pak or disc), by platform slug: evidence only for
+  -- that platform, never for another that shares its medium. Null for a generic format.
+  specific_to text check (specific_to ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
 );
 alter table private.catalog_distribution_formats enable row level security;
 revoke all on table private.catalog_distribution_formats from public, anon, authenticated, service_role, catalog_importer;
@@ -110,6 +114,22 @@ insert into private.catalog_distribution_formats (format_qid, label, class, medi
   ('Q25450609', 'digital game', 'non_physical', 'digital'),
   ('Q30943865', 'Nintendo Switch Online', 'non_physical', 'digital'),
   ('Q54820071', 'digital download', 'non_physical', 'digital');
+
+update private.catalog_distribution_formats f set specific_to = v.slug
+from (values
+  ('Q17048824', 'snes'),
+  ('Q14827909', 'nintendo-64'),
+  ('Q55219460', 'game-boy'),
+  ('Q55219685', 'game-boy-color'),
+  ('Q1190785', 'pc-engine'),
+  ('Q849572', 'dreamcast'),
+  ('Q270309', 'playstation-portable'),
+  ('Q55215790', 'gamecube'),
+  ('Q55215818', 'wii'),
+  -- GameCube and Wii discs alike: never evidence for any other platform.
+  ('Q2270470', 'nintendo-optical-disc')
+) as v (qid, slug)
+where f.format_qid = v.qid;
 
 -- 2. The platforms the policy covers.
 create table private.auto_publication_platforms (
@@ -229,6 +249,7 @@ declare
   v_category text;
   v_evidence jsonb;
   v_applies boolean;
+  v_slug text;
 begin
   perform private.auto_publication_check_policy(p_policy, p_evidence);
   select * into v_run from private.import_runs ir where ir.id = p_run;
@@ -246,6 +267,7 @@ begin
     raise exception 'platform not supported' using errcode = 'P0001';
   end if;
   perform private.require_publication_rights(v_run.provider_code, v_run.terms_sha256);
+  select p.slug into v_slug from public.platforms p where p.id = v_run.platform_id;
 
   -- The platform's active games by key, built once: title key, compact key and main-title key.
   select coalesce(pg_catalog.jsonb_object_agg(k, ids), '{}') into v_title_map from (
@@ -362,7 +384,8 @@ begin
           continue;
         end if;
         v_applies := pg_catalog.jsonb_array_length(coalesce(d -> 'platforms', '[]')) = 0 or coalesce(d -> 'platforms' ? v_platform.wikidata_qid, false);
-        if v_applies and f.class = 'physical' and (f.media = any (v_platform.media) or f.media = 'unspecified') and v_any_physical is null then
+        if v_applies and f.class = 'physical' and (f.media = any (v_platform.media) or f.media = 'unspecified')
+           and (f.specific_to is null or f.specific_to = v_slug) and v_any_physical is null then
           v_any_physical := pg_catalog.jsonb_build_object('format', f.format_qid, 'format_label', f.label, 'medium', f.media,
             'stated_for', case when pg_catalog.jsonb_array_length(coalesce(d -> 'platforms', '[]')) = 0 then 'no platform in particular' else 'this platform' end);
         end if;

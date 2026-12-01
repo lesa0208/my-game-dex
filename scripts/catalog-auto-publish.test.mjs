@@ -79,5 +79,7 @@ test("summary: groups and counts, with already-public pairings apart", () => {
   assert.equal(s.already_published, 1);
   assert.deepEqual(s.held_by_group, { missing_physical_evidence: 1, possible_duplicate: 1, conflicting_physical_evidence: 1 });
   assert.equal(groupOf(["flag: other_instance_of"]), "identity_conflict");
-  assert.equal(groupOf(["release_date_imprecise"]), "other");
+  assert.equal(groupOf(["release_date_imprecise"]), "imprecise_date_or_title");
+  assert.equal(groupOf(["evidence_category_not_enabled: dated_market_release"]), "awaiting_dated_market_release_decision");
+  assert.equal(groupOf(["change_request_open"]), "other");
 });

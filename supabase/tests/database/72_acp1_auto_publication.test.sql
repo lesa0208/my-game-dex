@@ -2,7 +2,7 @@
 -- import functions are called as their owner, as 17_catalog_import and 63 do. Fictional records.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 
 create function pg_temp.u(s text) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000000000' || s)::uuid $$;
 create function pg_temp.claims(p_user uuid) returns jsonb language plpgsql as $mfa$
@@ -111,7 +111,8 @@ select pg_temp.import('main', jsonb_build_array(
   pg_temp.entry('Q9910008', 'Acp Shared Two', pg_temp.sha('main'), '{"distribution": [{"format": "Q633454", "platforms": [], "distributors": []}], "external_ids": {"igdb": ["acp-shared"], "mobygames": [], "mobygames_former": []}}'),
   pg_temp.entry('Q9910009', 'Acp Held At Staging', pg_temp.sha('main'), '{"distribution": [{"format": "Q17048824", "platforms": [], "distributors": []}]}', '[]', 'Editorial hold (automated duplicate check): test'),
   pg_temp.entry('Q9910010', 'Acp Year Only', pg_temp.sha('main'), '{"distribution": [{"format": "Q17048824", "platforms": [], "distributors": []}]}', '["year_precision_only"]'),
-  pg_temp.entry('Q9910011', 'Acp Unknown Format', pg_temp.sha('main'), '{"distribution": [{"format": "Q99999999", "platforms": [], "distributors": []}]}')
+  pg_temp.entry('Q9910011', 'Acp Unknown Format', pg_temp.sha('main'), '{"distribution": [{"format": "Q99999999", "platforms": [], "distributors": []}]}'),
+  pg_temp.entry('Q9910012', 'Acp Other Game Pak', pg_temp.sha('main'), '{"distribution": [{"format": "Q55219460", "platforms": [], "distributors": []}]}')
 ));
 
 -- 1. The assessment.
@@ -128,6 +129,7 @@ select ok(pg_temp.reasons('main', 'Q9910007') like '%external_id_shared%' and pg
 select ok(pg_temp.reasons('main', 'Q9910009') like '%held_at_staging%' and pg_temp.reasons('main', 'Q9910009') like '%not_applied%', 'a record held at staging has no game and stays held');
 select ok(pg_temp.reasons('main', 'Q9910010') like '%flag: year_precision_only%', 'an exception flag holds a record');
 select ok(pg_temp.reasons('main', 'Q9910011') like '%distribution_format_unclassified%', 'an unclassified distribution format holds a record');
+select is(pg_temp.reasons('main', 'Q9910012'), 'physical_evidence_missing', 'another platform''s own Game Pak is no evidence for the SNES, though both are cartridges');
 select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-2', array['explicit_physical_format'])$$), 'error: policy unknown', 'an unknown policy version is refused');
 select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-1', array['platform_statement'])$$), 'error: invalid changes', 'an unknown evidence category is refused');
 
@@ -146,7 +148,7 @@ select is((select verification_basis ->> 'confirmed_by' || '/' || (verification_
   'automated_policy/acp-1/explicit_physical_format', 'the basis says the automated policy confirmed it, and how');
 select ok((select verification_basis ->> 'snapshot_sha256' = pg_temp.sha('main') and verification_basis ->> 'import_run_id' = pg_temp.run('main')::text and verified_by is null from public.game_platforms where game_id = pg_temp.game('Q9910001')), 'with the run and its snapshot, and no person as verifier');
 select is((select count(*)::int from private.audit_events where action = 'catalog_record_auto_published' and actor_id is null and metadata ->> 'id' = pg_temp.game('Q9910001')::text), 2, 'the game and the pairing are audited as automated publications, with no actor');
-select is((select count(*)::int from private.auto_publication_decisions where import_run_id = pg_temp.run('main') and decision = 'held'), 10, 'every other record is held with its reasons');
+select is((select count(*)::int from private.auto_publication_decisions where import_run_id = pg_temp.run('main') and decision = 'held'), 11, 'every other record is held with its reasons');
 select is((select count(*)::int from private.auto_publication_decisions where decision = 'held' and cardinality(reasons) = 0), 0, 'no hold without a reason');
 
 -- 3. Idempotent: again, nothing new.
@@ -158,7 +160,7 @@ select is((select count(*)::int from private.audit_events where action = 'catalo
 create temp table result3 as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-1', array['explicit_physical_format', 'dated_market_release'], 100) as r;
 select is((select (r ->> 'published_pairings')::int from result3), 1, 'enabling dated market releases publishes the one such record');
 select is((select decision || '/' || evidence_category from private.auto_publication_decisions where external_id = 'Q9910002'), 'published/dated_market_release', 'recorded with its category');
-select is((select count(*)::int from public.games g where g.id in (pg_temp.game('Q9910003'), pg_temp.game('Q9910004'), pg_temp.game('Q9910005'), pg_temp.game('Q9910006'), pg_temp.game('Q9910007'), pg_temp.game('Q9910008'), pg_temp.game('Q9910010'), pg_temp.game('Q9910011')) and g.status = 'published'), 0, 'no held record is published');
+select is((select count(*)::int from public.games g where g.id in (pg_temp.game('Q9910003'), pg_temp.game('Q9910004'), pg_temp.game('Q9910005'), pg_temp.game('Q9910006'), pg_temp.game('Q9910007'), pg_temp.game('Q9910008'), pg_temp.game('Q9910010'), pg_temp.game('Q9910011'), pg_temp.game('Q9910012')) and g.status = 'published'), 0, 'no held record is published');
 select is((select status::text from public.games where id = pg_temp.game('Q9910099')), 'under_review', 'the earlier same-title game is untouched');
 
 -- 5. What clients see, and can't do.

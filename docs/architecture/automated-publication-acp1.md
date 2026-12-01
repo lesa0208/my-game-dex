@@ -38,7 +38,7 @@ A platform statement (P400) alone is never evidence.
 
 | Category | What it is | Status |
 |---|---|---|
-| `explicit_physical_format` | A physical distribution format (P437) of the platform's medium (for the SNES: a Game Pak, a ROM cartridge, read-only memory), or "physical distribution", stated for this platform or for no platform in particular | Evidence |
+| `explicit_physical_format` | A physical distribution format (P437) of the platform's medium (for the SNES: a Game Pak, a ROM cartridge, read-only memory), or "physical distribution", stated for this platform or for no platform in particular. A format made for another platform (its own Game Pak or disc) never counts | Evidence |
 | `dated_market_release` | No physical format stated, but a publication date (P577) qualified with this platform **and** a place of publication (P291), to the month or day, within the platform's retail era, and no digital format that may apply to the platform | **Needs the product owner's decision**: enabled only with `--evidence …,dated_market_release` |
 | Conflicting | A digital format that may apply to the platform, and no physical one | Held |
 | Missing | Neither of the above | Held |
@@ -67,5 +67,5 @@ Before a record counts, the publication invariant (`check_publication_of`) is ch
 
 ## Tests
 
-- `supabase/tests/database/72_acp1_auto_publication.test.sql` (43 checks). It covers every evidence category and hold, a forged clean assessment, duplicates across Wikidata ids, idempotency, a refused record among good ones, privileges, and withdrawal with a collector's copy.
+- `supabase/tests/database/72_acp1_auto_publication.test.sql` (44 checks). It covers every evidence category and hold, a forged clean assessment, duplicates across Wikidata ids, idempotency, a refused record among good ones, privileges, and withdrawal with a collector's copy.
 - `npm run auto-publish:test` (6 checks): the holds file, the summary, the stack guard, and the seed tables kept equal to `scripts/wikidata-entities.mjs`.
