@@ -111,6 +111,32 @@ async function register(page, address, pass, handle) {
 }
 
 /** Adds a copy as a collector does: Explore's search (UX-7: no header search), the result, then the game's Add to Collection: platform, region, Add. */
+/** UX-7: another copy of a game already owned, from a copy's page: Add another copy, then the step-by-step add on its platform. */
+async function addAnotherCopy(page, { owner, slug, platform, region }) {
+  const ownerCopies = () => psql(`select count(*) from public.collection_items c join public.games g on g.id = c.claimed_game_id where c.owner_id = '${owner}' and g.slug = '${slug}';`);
+  const before = Number(ownerCopies());
+  const id = psql(`select c.id from public.collection_items c join public.games g on g.id = c.claimed_game_id where c.owner_id = '${owner}' and g.slug = '${slug}' order by c.created_at limit 1;`);
+  await page.goto(new URL(`/collection/${id}`, page.url()).href, { waitUntil: "networkidle" });
+  const main = page.locator("main");
+  const another = main.locator("[data-action=add-another-copy]");
+  if ((await another.getAttribute("href")) !== `/games/${slug}/add?platform=${platform}`) return false;
+  await another.click();
+  await page.waitForURL(new RegExp(`/games/${slug}/add`));
+  await page.waitForLoadState("networkidle");
+  await main.getByRole("link", { name: region, exact: true }).first().click();
+  await page.waitForURL((u) => u.searchParams.has("region"));
+  await page.waitForLoadState("networkidle");
+  const addButton = main.getByRole("button", { name: /^(Add to collection|Add without a specific release|Add your copy)$/ }).filter({ visible: true });
+  const unsureEdition = main.locator(":is(section, fieldset, div):has(> :is(h2, h3, legend, p):text-matches('^3\\. Edition')) a", { hasText: /^Not sure/ }).first();
+  if ((await addButton.count()) === 0 && (await unsureEdition.count())) {
+    await unsureEdition.click();
+    await page.waitForLoadState("networkidle");
+  }
+  await addButton.first().waitFor({ timeout: 15000 });
+  await addButton.first().click();
+  return eventually(async () => Number(ownerCopies()) === before + 1);
+}
+
 async function addGame(page, { query, title, platform, region }) {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   await page.goto(new URL("/explore", page.url()).href, { waitUntil: "networkidle" });
@@ -287,11 +313,12 @@ try {
     { query: "tetris", title: "Tetris", platform: "Game Boy", region: "NTSC-J" },
     { query: "ocarina of time", title: "The Legend of Zelda: Ocarina of Time", platform: "Nintendo 64", region: "NTSC-U/C" },
     { query: "pokemon emerald", title: "Pokémon Emerald", platform: "Game Boy Advance", region: "PAL" },
-    // A second copy of a game already owned: the newest copy, but the game stands on the shelf once.
-    { query: "mario kart 64", title: "Mario Kart 64", platform: "Nintendo 64", region: "PAL" },
   ]) {
     check(`${game.title} added`, await addGame(desk, game));
   }
+  // A second copy of a game already owned: the newest copy, but the game stands on the shelf once.
+  // UX-7 (product owner): an owned game's page offers no add; another copy comes from My Collection.
+  check("Mario Kart 64: a second copy, from its copy's page in My Collection", await addAnotherCopy(desk, { owner: alexId, slug: "mario-kart-64", platform: "nintendo-64", region: "PAL" }));
   await goHome(desk, "My Systems");
   const db = psql(
     `select count(distinct claimed_platform_id) || '/' || count(distinct claimed_game_id) || '/' || count(*) from public.collection_items where owner_id = '${alexId}';`,
