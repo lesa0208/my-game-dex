@@ -164,7 +164,8 @@ async function typeSearch(page, text) {
   await page.keyboard.type(text, { delay: 70 });
   await eventually(async () => (await page.locator("[role=listbox]:visible [role=option]").count()) > 0, 8000);
   await page.waitForTimeout(300);
-  return page.locator("[role=listbox]:visible [role=option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggestion")));
+  // UX-7: the list ends with "Add … as a Private Game" (moved here from the header search): not a game suggestion.
+  return page.locator("[role=listbox]:visible [role=option]:not([data-private-game-offer])").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggestion")));
 }
 
 const made = [];
@@ -220,7 +221,7 @@ try {
   check("own titles before other-title matches at the same strength", suggestions.indexOf("Mario Bros.") >= 0 && suggestions.indexOf("Mario Bros.") < Math.max(0, suggestions.indexOf("Super Mario Bros. 2")), suggestions.join(" | "));
   // UX-1: a picture on every suggestion: a cleared cover through the app's own image route, or the console.
   await guest.waitForTimeout(800);
-  const pictures = await guest.locator("[role=listbox]:visible [role=option]").evaluateAll((els) =>
+  const pictures = await guest.locator("[role=listbox]:visible [role=option]:not([data-private-game-offer])").evaluateAll((els) =>
     els.map((e) => ({ cover: e.querySelector("[data-cover]")?.getAttribute("data-cover") ?? null, src: e.querySelector("[data-cover=igdb] img")?.getAttribute("src") ?? null, loaded: e.querySelector("[data-cover=igdb] img")?.complete ?? null })),
   );
   check("every suggestion has a picture: its cover or its console", pictures.length > 0 && pictures.every((p) => p.cover === "igdb" || p.cover === "none"), JSON.stringify(pictures));
