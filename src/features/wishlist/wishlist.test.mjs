@@ -92,7 +92,11 @@ test("refusals get fixed messages, never the database's text", () => {
 test("the list's URL: checked values only, defaults left out", () => {
   assert.deepEqual(readWishlistParams({}), DEFAULT_WISHLIST_PARAMS);
   const params = readWishlistParams({ q: " Star ", platform: "snes", region: "pal", priority: "1", sort: "title", after: "abc_-1" });
-  assert.deepEqual(params, { query: "Star", platform: "snes", region: "pal", priority: 1, sort: "title", cursor: "abc_-1" });
+  assert.deepEqual(params, { query: "Star", platform: "snes", region: "pal", priority: 1, sort: "title", cursor: "abc_-1", view: "shelf" });
+  // UX-6: the shelf is the default view, left out of the URL; the list is kept through it.
+  assert.equal(readWishlistParams({ view: "list" }).view, "list");
+  assert.equal(readWishlistParams({ view: "grid" }).view, "shelf");
+  assert.equal(wishlistHref({ ...DEFAULT_WISHLIST_PARAMS, view: "list", sort: "title" }), "/collection/wishlist?sort=title&view=list");
   assert.deepEqual(readWishlistParams({ platform: "SNES;drop", region: "unknown", priority: "9", sort: "price", after: "a b" }), DEFAULT_WISHLIST_PARAMS);
   assert.equal(wishlistHref(DEFAULT_WISHLIST_PARAMS), "/collection/wishlist");
   assert.equal(wishlistHref({ ...DEFAULT_WISHLIST_PARAMS, sort: "added" }, "removed"), "/collection/wishlist?sort=added&notice=removed");

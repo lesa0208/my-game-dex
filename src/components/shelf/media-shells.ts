@@ -111,6 +111,32 @@ export function isDiscCase(kind: MediaKind) {
 }
 
 /**
+ * Each shell's height on a shelf of mixed systems, relative to the tallest (a Saturn case).
+ * The real items' heights, square-root compressed, so a Game Boy cartridge still reads
+ * clearly beside a disc case while each keeps its own proportions. (M16 Recently Added; UX-6
+ * the wishlist's shelf.)
+ */
+const SHELF_HEIGHT: Record<MediaKind, number> = {
+  "saturn-case": 1,
+  "nes-cart": 0.94,
+  "ps1-case": 0.91,
+  "snes-cart": 0.75,
+  hucard: 0.75,
+  "n64-cart": 0.71,
+  "md-cart": 0.68,
+  "gb-cart": 0.66,
+  "gba-cart": 0.48,
+};
+/** A neutral placeholder (the shell isn't decided by the record): a mid-height box. */
+const PLACEHOLDER_SHAPE = { height: 0.72, aspect: 1.3 };
+
+/** An item's relative height and its width over height on a shelf of mixed systems. */
+export function shelfShape(kind: MediaKind | null) {
+  if (!kind) return PLACEHOLDER_SHAPE;
+  return { height: SHELF_HEIGHT[kind], aspect: frameAspect(kind) };
+}
+
+/**
  * Width over height of a box that holds every shell of this kind at full width, so mixed
  * regional shells stand on one baseline and their captions line up.
  */

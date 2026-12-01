@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { GameMedia } from "./game-media";
-import { isDiscCase } from "./media-shells";
+import { isDiscCase, shelfShape } from "./media-shells";
 import { ShelfBoard, ShelfFillers, ShelfLight } from "./shelf-parts";
 import { ShelfCaption } from "./shelf-caption";
 
@@ -291,15 +291,29 @@ function copyDetail(item: ShelfItem) {
   return [item.region, item.completeness?.short].filter(Boolean).join(" · ") || NOT_RECORDED;
 }
 
-function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
+/**
+ * The shelf itself, without the toolbar (UX-6: also the wishlist's shelf). `frame` is the shell
+ * the shelf is framed for; null for a shelf of mixed systems, where each item stands at its
+ * real size relative to the others (Recently Added's scale).
+ */
+export function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
   // UX-5: when a title stands more than once on the shelf, its copies get a detail line; every
-  // caption then keeps that line's room, so the rows stay level.
+  // caption then keeps that line's room, so the rows stay level. UX-6: items that bring their
+  // own line (the wishlist's) always have it.
   const repeated = useMemo(() => {
     const seen = new Map<string, number>();
     for (const item of items) seen.set(item.title, (seen.get(item.title) ?? 0) + 1);
     return new Set([...seen].filter(([, n]) => n > 1).map(([title]) => title));
   }, [items]);
-  const withDetail = repeated.size > 0;
+  const ownDetail = items.some((item) => item.detail !== undefined);
+  const withDetail = ownDetail || repeated.size > 0;
+  // UX-6: on a mixed shelf, the widest item present fills its bay; the others are drawn at their size relative to it.
+  const widest = frame ? 1 : Math.max(...items.map((item) => shelfShape(item.media?.kind ?? null)).map((s) => s.height * s.aspect));
+  const widthOf = (item: ShelfItem) => {
+    if (frame) return undefined;
+    const s = shelfShape(item.media?.kind ?? null);
+    return `${((s.height * s.aspect) / widest) * 100}%`;
+  };
   return (
     <div className="wood-frame rounded-xl p-1.5 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)] sm:p-2.5">
       <ul className="shelf-wall grid grid-cols-3 overflow-hidden rounded-lg shadow-[inset_0_10px_24px_rgb(0_0_0/0.65)] sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
@@ -314,16 +328,19 @@ function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
               {/* UX-5: the item stands on the board (its contact shadow on the board's top), every
                   item of a row on one line, its title under the board, as on Home's Recently Added. */}
               <span className={cn("relative mt-auto block pt-7", bayInset(frame))}>
-                <span className="relative block w-full transition-transform duration-300 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+                <span
+                  className="relative mx-auto block w-full transition-transform duration-300 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+                  style={widthOf(item) ? { width: widthOf(item) } : undefined}
+                >
                 <GameMedia
                   media={item.media}
                   frame={frame}
                   seed={item.labelSeed}
                   title={item.title}
-                  systemLabel={systemLabel}
+                  systemLabel={item.systemLabel ?? systemLabel}
                   sizes="(min-width: 1280px) 130px, (min-width: 768px) 16vw, 31vw"
                   interactive
-                  blank={item.privateGame}
+                  blank={item.privateGame || item.blank}
                   label={item.label}
                 />
                 </span>
@@ -334,7 +351,9 @@ function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
                   title={item.title}
                   favorite={favorites && item.favorite}
                   privateGame={item.privateGame}
-                  detail={withDetail ? (repeated.has(item.title) ? copyDetail(item) : "") : undefined}
+                  wanted={item.wanted}
+                  detail={withDetail ? (item.detail ?? (repeated.has(item.title) ? copyDetail(item) : "")) : undefined}
+                  detailLabel={item.detailLabel}
                 />
               </span>
             </Link>

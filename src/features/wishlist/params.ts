@@ -19,9 +19,11 @@ export type WishlistParams = {
   priority: 1 | 2 | 3 | null;
   sort: WishlistSort;
   cursor: string | null;
+  /** UX-6: the shelf (the default) or the list; kept through search, filters, pages and an entry's page. */
+  view: "shelf" | "list";
 };
 
-export const DEFAULT_WISHLIST_PARAMS: WishlistParams = { query: "", platform: null, region: null, priority: null, sort: "priority", cursor: null };
+export const DEFAULT_WISHLIST_PARAMS: WishlistParams = { query: "", platform: null, region: null, priority: null, sort: "priority", cursor: null, view: "shelf" };
 
 type Search = Record<string, string | string[] | undefined> | URLSearchParams;
 
@@ -43,6 +45,7 @@ export function readWishlistParams(search: Search): WishlistParams {
     priority: priority === 1 || priority === 2 || priority === 3 ? priority : null,
     sort: WISHLIST_SORTS.find((s) => s.value === sort)?.value ?? "priority",
     cursor: /^[A-Za-z0-9_-]{1,2000}$/.test(cursor) ? cursor : null,
+    view: first(search, "view") === "list" ? "list" : "shelf",
   };
 }
 
@@ -55,6 +58,7 @@ export function wishlistQuery(params: WishlistParams): string {
   if (params.priority) search.set("priority", String(params.priority));
   if (params.sort !== "priority") search.set("sort", params.sort);
   if (params.cursor) search.set("after", params.cursor);
+  if (params.view === "list") search.set("view", "list");
   return search.toString();
 }
 

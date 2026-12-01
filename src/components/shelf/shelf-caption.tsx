@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Star } from "lucide-react";
+import { Heart, Lock, Star } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -15,7 +15,9 @@ export function ShelfCaption({
   title,
   favorite,
   privateGame = false,
+  wanted = false,
   detail,
+  detailLabel,
 }: {
   title: string;
   favorite: boolean;
@@ -27,6 +29,10 @@ export function ShelfCaption({
    * caption on the shelf keeps the same height.
    */
   detail?: string;
+  /** UX-6: what the detail line says in full, for screen readers (it may be cut short on screen). */
+  detailLabel?: string;
+  /** UX-6: a game the collector wants (the wishlist), marked with the wishlist's heart. */
+  wanted?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
@@ -45,6 +51,7 @@ export function ShelfCaption({
     <>
       {favorite ? <Star aria-hidden="true" className="mr-1 inline size-3 shrink-0 -translate-y-px fill-amber-300 text-amber-300" /> : null}
       {privateGame ? <Lock aria-hidden="true" data-private-marker="" className="mr-1 inline size-3 shrink-0 -translate-y-px text-stone-400" /> : null}
+      {wanted ? <Heart aria-hidden="true" data-wanted-marker="" className="mr-1 inline size-3 shrink-0 -translate-y-px fill-current text-primary-text" /> : null}
       {title}
     </>
   );
@@ -59,7 +66,8 @@ export function ShelfCaption({
         {text}
         {favorite ? <span className="sr-only"> (favorite)</span> : null}
         {privateGame ? <span className="sr-only"> (private game, only you can see it)</span> : null}
-        {detail ? <span className="sr-only">, {detail}</span> : null}
+        {wanted ? <span className="sr-only"> (on your wishlist)</span> : null}
+        {detail ? <span className="sr-only">, {detailLabel ?? detail}</span> : null}
       </span>
       {detail !== undefined ? (
         <span aria-hidden="true" className="block min-h-[1lh] truncate text-center text-[0.68rem] leading-snug text-stone-400 sm:text-[0.7rem]" data-shelf-detail="">
