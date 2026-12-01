@@ -1,14 +1,17 @@
-import { Copy, Gamepad2, Info, Layers, Library, PlugZap } from "lucide-react";
+import { Compass, Copy, Disc3, Gamepad2, Info, Layers, Library, PlugZap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CollectionViews } from "@/components/collection/collection-views";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Breadcrumbs, Cabinet, ShelfBoard, ShelfFillers, ShelfLight, ShelfSkeleton, Stat } from "@/components/shelf/shelf-parts";
+import { Cabinet, ShelfBoard, ShelfFillers, ShelfLight, ShelfSkeleton, Stat } from "@/components/shelf/shelf-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { Button } from "@/components/ui/button";
 import { requireViewerWithHandle } from "@/features/account/queries";
+import { gamesBySystem, ownedCount } from "@/features/home/queries";
 import { getMySystems } from "@/features/shelf/collection";
+import { getMyCollectionStatistics } from "@/features/statistics/queries";
 
 export const metadata: Metadata = {
   title: "Systems",
@@ -16,10 +19,14 @@ export const metadata: Metadata = {
 
 const copies = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "copy" : "copies"}`;
 
-/** The signed-in collector's systems: one tile per platform they have copies on. */
+/** The signed-in collector's systems: one tile per platform they have copies on, with their games and copies there. */
 async function SystemsView() {
   await requireViewerWithHandle("/collection/systems");
   const result = await getMySystems();
+  // UX-4: their games per system, from the statistics read of their own copies (null: copies only).
+  const statistics = result.ok && result.data.total > 0 ? await getMyCollectionStatistics() : null;
+  const games = statistics ? gamesBySystem(statistics) : null;
+  const totalGames = statistics?.ok ? statistics.data.games : null;
   if (!result.ok) {
     return (
       <div className="mt-6">
@@ -73,9 +80,10 @@ async function SystemsView() {
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 lg:flex lg:gap-8">
+          <dl className="grid grid-cols-3 gap-x-6 gap-y-3 lg:flex lg:gap-8">
             {[
               { icon: Layers, value: systems.length.toLocaleString("en"), label: "Systems" },
+              ...(totalGames === null ? [] : [{ icon: Disc3, value: totalGames.toLocaleString("en"), label: "Games" }]),
               { icon: Copy, value: total.toLocaleString("en"), label: "Copies" },
             ].map((stat) => (
               <div key={stat.label}>
@@ -117,7 +125,7 @@ async function SystemsView() {
                     maker={system.maker}
                     console={system.console}
                     accent={system.accent}
-                    count={copies(system.copies)}
+                    count={ownedCount(system.copies, games?.[system.slug])}
                     fullName={system.name}
                   />
                 </div>
@@ -127,6 +135,13 @@ async function SystemsView() {
             <ShelfFillers count={systems.length} columns={{ base: 1, sm: 2, xl: 3 }} />
           </ul>
         </Cabinet>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Collecting for another system?{" "}
+          <Link href="/explore" className="inline-flex items-center gap-1 font-medium text-primary-text underline underline-offset-4">
+            <Compass aria-hidden="true" className="size-4" />
+            Browse every system in Explore
+          </Link>
+        </p>
       </section>
     </>
   );
@@ -135,7 +150,7 @@ async function SystemsView() {
 export default function SystemsPage() {
   return (
     <div className="mx-auto w-full max-w-[1320px] px-4 py-4 md:px-6 md:py-6">
-      <Breadcrumbs items={[{ label: "My Collection", href: "/collection" }, { label: "Systems" }]} />
+      <CollectionViews current="systems" />
       <Suspense fallback={<ShelfSkeleton />}>
         <SystemsView />
       </Suspense>

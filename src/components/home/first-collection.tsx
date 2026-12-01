@@ -1,4 +1,4 @@
-import { Compass, Disc3, Layers, Search } from "lucide-react";
+import { Compass, Disc3, Layers, Lock, Search } from "lucide-react";
 import Link from "next/link";
 
 import { Cabinet } from "@/components/shelf/shelf-parts";
@@ -68,6 +68,14 @@ function FirstCollectionPanel() {
               </Link>
             </Button>
           </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            A game that isn&apos;t in the catalog?{" "}
+            <Link href="/collection/private/new" className="inline-flex items-center gap-1 font-medium text-primary-text underline underline-offset-4">
+              <Lock aria-hidden="true" className="size-3.5" />
+              Add it as a private game
+            </Link>
+            , which only you can see.
+          </p>
         </div>
         <figure>
           <Cabinet>
