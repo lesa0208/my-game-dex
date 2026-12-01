@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Heart, Loader2, LogIn, Plus } from "lucide-react";
+import { Check, CircleCheck, Heart, Loader2, LogIn, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
@@ -8,7 +8,7 @@ import { useCallback, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { uuidv7 } from "@/features/collection/uuid";
-import { addWish } from "@/features/wishlist/actions";
+import { addWish, removeWishNow } from "@/features/wishlist/actions";
 import { cn } from "@/lib/utils";
 
 import { QuickAddDialog } from "./quick-add-dialog";
@@ -24,8 +24,16 @@ export type ExploreViewer = "signed_out" | "needs_handle" | "inactive" | "ready"
  *   back to this result with the dialog open (`?add=`), where the copy still waits for
  *   the collector to press Add.
  * - Wishlist adds the game at "any version" (W1's game level: no platform, region or
- *   edition assumed). Once wanted at any level it says so and links to the entry, where
- *   it can be narrowed. Signed out, it comes back here asking to confirm (`?wish=`).
+ *   edition assumed). Signed out, it comes back here asking to confirm (`?wish=`).
+ *
+ * UX-7 (product owner):
+ * - Once the collector owns the game here (`owned`: on the page's platform, or the game on a
+ *   card), the main action says "In your collection" and opens their copies in My Collection;
+ *   it never adds another copy (more copies are added from My Collection).
+ * - Wishlist is a toggle: wanted (at any level), it shows the filled heart, and pressing it
+ *   removes that one entry. When the collector wants the game more than once (`wishCount`),
+ *   which to remove isn't for the button to guess: it opens the game's wishlist panel, where
+ *   each entry is listed. Owning a game never removes a wish.
  */
 export function ResultActions({
   game,
@@ -33,14 +41,21 @@ export function ResultActions({
   presetPlatform,
   owned,
   wishId,
+  wishCount = wishId ? 1 : 0,
+  ownedHref,
   returnPath,
   autoOpen,
 }: {
   game: { id: string; slug: string; title: string };
   viewer: ExploreViewer;
   presetPlatform: string | null;
+  /** Copies the collector owns here: on the page's platform (Game Details), or of the game (a card). */
   owned: number;
   wishId: string | null;
+  /** How many wishes the collector has for the game, at every level. */
+  wishCount?: number;
+  /** Where "In your collection" leads: their copies in My Collection. */
+  ownedHref?: string;
   /** This page, to come back to after signing in. */
   returnPath: string;
   /** Opened by a return from signing in. */
@@ -49,12 +64,17 @@ export function ResultActions({
   const router = useRouter();
   const [adding, setAdding] = useState(autoOpen === "add" && viewer === "ready");
   const [confirmWish, setConfirmWish] = useState(autoOpen === "wish" && viewer === "ready" && !wishId);
-  const [wish, setWish] = useState<{ id: string | null; status: "none" | "saving" | "saved" | "error"; message: string | null }>({
+  const [wish, setWish] = useState<{ id: string | null; status: "none" | "saving" | "saved" | "removing" | "removed" | "error"; message: string | null; failed?: boolean }>({
     id: wishId,
     status: wishId ? "saved" : "none",
     message: null,
   });
   const [, startTransition] = useTransition();
+  // Added here: owned at once, before the page's own read catches up.
+  const [justAdded, setJustAdded] = useState(false);
+  const ownedHere = owned > 0 || justAdded;
+  // Wanted more than once: the panel lists them. A wish just added here is the only one.
+  const [several, setSeveral] = useState(wishCount > 1);
 
   // A wish the page reads as saved (after a refresh) is shown as saved.
   const [shownWishId, setShownWishId] = useState(wishId);
@@ -63,8 +83,39 @@ export function ResultActions({
     // The same entry just saved here keeps its confirmation.
     if (wishId) setWish((w) => (w.id === wishId && w.status === "saved" ? w : { id: wishId, status: "saved", message: null }));
   }
+  const [shownCount, setShownCount] = useState(wishCount);
+  if (shownCount !== wishCount) {
+    setShownCount(wishCount);
+    setSeveral(wishCount > 1);
+    if (!wishId) setWish((w) => (w.status === "saved" ? { id: null, status: "none", message: null } : w));
+  }
 
-  const onAdded = useCallback(() => router.refresh(), [router]);
+  // Owned here at once only when the copy went on this page's platform (or the card has none).
+  const onAdded = useCallback(
+    (_copies: number | null, platform: string | null) => {
+      if (!presetPlatform || platform === presetPlatform) setJustAdded(true);
+      router.refresh();
+    },
+    [router, presetPlatform],
+  );
+
+  function removeWish() {
+    const id = wish.id;
+    if (!id) return;
+    setWish((w) => ({ ...w, status: "removing", message: null }));
+    startTransition(async () => {
+      try {
+        const result = await removeWishNow(id);
+        if (result.status === "removed" || result.status === "already") {
+          setWish({ id: null, status: "removed", message: result.message });
+          router.refresh();
+        } else setWish({ id, status: "saved", message: result.message, failed: true });
+      } catch {
+        // Not confirmed: the button keeps saying what the page last knew.
+        setWish({ id, status: "saved", message: "We couldn't confirm the wish was removed. Try again.", failed: true });
+      }
+    });
+  }
 
   function saveWish() {
     setWish((w) => ({ ...w, status: "saving", message: null }));
@@ -75,7 +126,10 @@ export function ResultActions({
     startTransition(async () => {
       try {
         const result = await addWish({ status: "idle", message: null, itemId: "", wishId: null }, data);
-        if (result.status === "added" || result.status === "already") setWish({ id: result.wishId, status: "saved", message: result.message });
+        if (result.status === "added" || result.status === "already") {
+          setWish({ id: result.wishId, status: "saved", message: result.message });
+          setSeveral(false);
+        }
         else setWish({ id: null, status: "error", message: result.message ?? "The game couldn't be added to your wishlist. Try again." });
       } catch {
         setWish({ id: null, status: "error", message: "We couldn't confirm the wish was saved. Try again: it won't be added twice." });
@@ -93,10 +147,17 @@ export function ResultActions({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        {viewer === "ready" ? (
+        {viewer === "ready" && ownedHere ? (
+          <Button asChild variant="secondary" size="lg" className="h-10 text-primary-text" data-action="owned" data-owned-state="">
+            <Link href={ownedHref ?? `/collection?q=${encodeURIComponent(game.title)}`} aria-label={`In your collection: see your copies of ${game.title}`}>
+              <CircleCheck aria-hidden="true" />
+              In your collection
+            </Link>
+          </Button>
+        ) : viewer === "ready" ? (
           <Button type="button" size="lg" className="h-10" onClick={() => setAdding(true)} data-action="add">
             <Plus aria-hidden="true" />
-            {owned ? "Add another" : "Add to Collection"}
+            Add to Collection
           </Button>
         ) : viewer === "inactive" ? (
           <Button type="button" size="lg" className="h-10" disabled title="Your account can't add copies right now">
@@ -112,12 +173,29 @@ export function ResultActions({
           </Button>
         )}
 
-        {wish.status === "saved" && wish.id ? (
-          <Button asChild variant="secondary" size="lg" className="h-10 text-primary-text" data-action="wish" data-wished="">
-            <Link href={`/collection/wishlist/${wish.id}`} aria-label={`Wishlisted: ${game.title}. Open the entry to refine it`}>
+        {(wish.status === "saved" || wish.status === "removing") && wish.id && several ? (
+          // Wanted more than once: the game's wishlist panel lists each, to choose from.
+          <Button asChild variant="secondary" size="lg" className="h-10 text-primary-text" data-action="wish" data-wished="" data-wish-choose="">
+            <Link href={`/games/${game.slug}#my-copies`} aria-label={`Wishlisted: ${game.title}, ${wishCount} wishes. Choose which to change or remove`}>
               <Heart aria-hidden="true" className="fill-current" />
               <span className="max-[359px]:sr-only">Wishlisted</span>
             </Link>
+          </Button>
+        ) : (wish.status === "saved" || wish.status === "removing") && wish.id && viewer === "ready" ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="h-10 text-primary-text"
+            onClick={() => wish.status !== "removing" && removeWish()}
+            aria-pressed="true"
+            aria-disabled={wish.status === "removing" || undefined}
+            aria-label={`Wishlisted: ${game.title}. Press to remove it from your wishlist`}
+            data-action="wish"
+            data-wished=""
+          >
+            {wish.status === "removing" ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Heart aria-hidden="true" className="fill-current" />}
+            <span className="max-[359px]:sr-only">Wishlisted</span>
           </Button>
         ) : viewer === "ready" ? (
           <Button
@@ -125,7 +203,8 @@ export function ResultActions({
             variant="secondary"
             size="lg"
             className="h-10"
-            onClick={saveWish}
+            onClick={() => wish.status !== "saving" && saveWish()}
+            aria-pressed="false"
             aria-disabled={wish.status === "saving" || undefined}
             aria-label={`Wishlist: add ${game.title}`}
             data-action="wish"
@@ -142,8 +221,22 @@ export function ResultActions({
           </Button>
         )}
       </div>
-      <p aria-live="polite" className={cn("min-h-4 text-xs", wish.status === "error" ? "text-destructive" : "text-muted-foreground")}>
-        {wish.status === "error" ? wish.message : wish.status === "saved" && wish.message ? `${wish.message} Any version, for now: open it to choose a platform or region.` : ""}
+      <p aria-live="polite" className={cn("min-h-4 text-xs", wish.status === "error" || wish.failed ? "text-destructive" : "text-muted-foreground")}>
+        {wish.status === "error" || wish.failed
+          ? wish.message
+          : wish.status === "removed"
+            ? wish.message
+            : wish.status === "saved" && wish.message && wish.id ? (
+                <>
+                  {wish.message} Any version, for now:{" "}
+                  <Link href={`/collection/wishlist/${wish.id}`} className="text-primary-text underline underline-offset-4">
+                    choose a platform or region
+                  </Link>
+                  .
+                </>
+              ) : (
+                ""
+              )}
       </p>
 
       {viewer === "ready" ? (

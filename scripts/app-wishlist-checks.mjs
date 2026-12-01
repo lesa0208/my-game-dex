@@ -141,7 +141,7 @@ async function addFromGame(user, slug, fields) {
   return { form, result };
 }
 
-/** A release's "Want this release" form on the game page. */
+/** A release's "Want this edition" form on the game page. */
 function wantForm(html, releaseId) {
   return forms(html).find((f) => f.hidden.level === "release" && f.hidden.release_id === releaseId) ?? null;
 }
@@ -275,7 +275,7 @@ async function emptyAndAdding() {
 
   const page = await owner.browser.get(gamePath(F.starfall.slug));
   const want = wantForm(page.html, F.eu);
-  check("each published release has its own “Want this release”", Boolean(want) && [F.us, F.jp, F.ce].every((id) => wantForm(page.html, id)));
+  check("each published release has its own “Want this edition”", Boolean(want) && [F.us, F.jp, F.ce].every((id) => wantForm(page.html, id)));
   check("kept apart from adding a copy: it carries no copy details", want?.names.length === 0 && !("components" in (want?.hidden ?? {})));
   await owner.browser.submit(gamePath(F.starfall.slug), want, {});
   const exact = findWish(owner, `release_id = ${sql(F.eu)}`);
@@ -336,12 +336,12 @@ async function ownership() {
     const start = list.html.indexOf(`aria-labelledby="wish-${id}"`);
     return plain(list.html.slice(start, list.html.indexOf("</article>", start)));
   };
-  check("an exact release counts only copies of that release", entry(people.exact).includes("You own 3 copies of this release"), entry(people.exact).slice(0, 200));
+  check("an exact release counts only copies of that release", entry(people.exact).includes("You own 3 copies of this edition"), entry(people.exact).slice(0, 200));
   check("with no minimum, every copy counts", !entry(people.exact).includes("meet your minimum"));
   check("a region wish with a minimum: unknown completeness and loose copies don't meet it", entry(people.regionWish).includes("You own 3 copies that match") && entry(people.regionWish).includes("1 of them meets your minimum (Complete in box)") && entry(people.regionWish).includes("no completeness recorded don't count"));
   check("any version counts every copy of the game", entry(people.anyId).includes("You own 4 copies that match"));
   check("a region the collector owns nothing from shows no match", entry(people.korea).includes("You don't own a matching copy yet"));
-  check("owning the game isn't owning the wanted edition", entry(people.ceWish).includes("You don't own this release yet"));
+  check("owning the game isn't owning the wanted edition", entry(people.ceWish).includes("You don't own this edition yet"));
   check("a sealed copy meets a lower minimum", (await rpc(owner, "update_wishlist_item", { p_item: people.platformWish, p_changes: { completeness: "complete" } })).status === 200);
   const again = plain((await owner.browser.get(asList(WISHLIST))).html);
   check("so two of the four SNES copies meet “complete in box”", again.includes("2 of them meet your minimum (Complete in box)"));
@@ -393,9 +393,12 @@ async function wishlistPage() {
   check("each wish links to its page and to the game", ids.every((id) => page.html.includes(`href="/collection/wishlist/${id}?view=list"`)) && page.html.includes(`href="/games/${F.starfall.slug}"`));
   check("the exact release shows its format and product code", text.includes("SNSP-ZSFP-EUR"));
   check("the note is shown, to its owner", text.includes("Any copy will do"));
-  check("only an exact release is drawn as media; preferences are placeholders", (() => {
+  // UX-7 (product owner): the list draws each wish as its shelf does (one rule): an exact release in its own
+  // shell, a platform and region in that platform's shell for the region, any version as the placeholder; every
+  // recess blank without an approved label, so a preference is never drawn as a release.
+  check("each wish is drawn as on the shelf: exact release and region wish in their shells (blank), any version the placeholder", (() => {
     const article = (id) => page.html.slice(page.html.indexOf(`aria-labelledby="wish-${id}"`), page.html.indexOf("</article>", page.html.indexOf(`aria-labelledby="wish-${id}"`)));
-    return /data-media="snes-cart/.test(article(people.exact)) && /data-media="placeholder"/.test(article(people.regionWish)) && !/data-media="snes-cart/.test(article(people.regionWish)) && /data-media="placeholder"/.test(article(people.anyId));
+    return /data-media="snes-cart:PAL"/.test(article(people.exact)) && /data-media="snes-cart:PAL"/.test(article(people.regionWish)) && /data-label="blank"/.test(article(people.regionWish)) && /data-media="placeholder"/.test(article(people.anyId)) && !page.html.includes('data-label="generated"');
   })());
 
   const search = await owner.browser.get(asList(`${WISHLIST}?q=neon`));
@@ -643,7 +646,8 @@ async function navigation() {
   const mobile = [...list.html.matchAll(/<nav aria-label="Main" class="fixed[\s\S]*?<\/nav>/g)].at(-1)?.[0] ?? "";
   const navLinks = [...mobile.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
   // UX-5: for a signed-in collector, My Collection opens the overview (/home); Home and /collection aren't separate items.
-  check("the mobile bottom navigation: My Collection, Explore, Community, Profile, no wishlist", JSON.stringify(navLinks) === JSON.stringify(["/home", "/explore", "/community", "/profile"]), navLinks.join(" "));
+  // UX-7 (product owner): Community, Notifications and Messages leave the navigation; Wishlist joins the phone bar.
+  check("the mobile bottom navigation: My Collection, Explore, Wishlist, Profile", JSON.stringify(navLinks) === JSON.stringify(["/home", "/explore", "/collection/wishlist", "/profile"]), navLinks.join(" "));
   const sidebar = list.html.replace(mobile, "");
   check("the desktop sidebar has a Wishlist item", /<a[^>]*href="\/collection\/wishlist"[^>]*aria-label="Wishlist"/.test(sidebar) || /aria-label="Wishlist"[^>]*href="\/collection\/wishlist"/.test(sidebar));
   check("the wishlist links back to My Collection, its overview", /href="\/home"[^>]*>My Collection</.test(list.html));
@@ -832,13 +836,21 @@ async function inBrowser() {
   await page.locator('#add-wish button[type="submit"]').click();
   await page.locator('#add-wish [role="status"]').getByText("Already on your wishlist.").waitFor({ timeout: 10000 });
   check("with JavaScript, adding it again says it's already there, and links to it", wishes(kb) === 1 && (await page.locator('#add-wish [role="status"] a').getAttribute("href"))?.startsWith(WISHLIST));
-  // The releases, each with “Want this release”, are in the Editions tab (UX-2).
+  // The releases, each with “Want this edition”, are in the Editions tab (UX-2).
   await page.getByRole("tab", { name: /Editions/ }).click();
-  const want = page.getByRole("button", { name: /Want this release: Neon Drift Racing, PS1/ }).first();
+  const want = page.getByRole("button", { name: /Want this edition: Neon Drift Racing, PS1/ }).first();
   await want.focus();
   await page.keyboard.press("Enter");
   await page.getByText("Added to your wishlist", { exact: true }).first().waitFor({ timeout: 10000 });
-  check("keyboard: “Want this release” adds the exact release, and becomes a link to it", wishes(kb) === 2);
+  check("keyboard: “Want this edition” adds the exact release", wishes(kb) === 2);
+  // UX-7: a toggle. Wanted, it shows the filled heart; pressing it removes exactly that edition's wish.
+  const wanted = page.getByRole("button", { name: /On your wishlist: Neon Drift Racing, PS1/ }).first();
+  await wanted.waitFor({ timeout: 10000 });
+  check("keyboard: once wanted, the same control is pressed (the filled heart)", (await wanted.getAttribute("aria-pressed")) === "true");
+  await wanted.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /Want this edition: Neon Drift Racing, PS1/ }).first().waitFor({ timeout: 10000 });
+  check("keyboard: pressing it again removes that wish only, and says so", wishes(kb) === 1 && Boolean(findWish(kb, `game_id = ${sql(F.neon.id)} and platform_id is not null`)) && (await page.getByText("Removed from your wishlist").count()) >= 1);
 
   // The browser's own navigation: wishlist → game → back → wish page.
   await page.goto(`http://127.0.0.1:${PORT}${asList(WISHLIST)}`, { waitUntil: "networkidle" });

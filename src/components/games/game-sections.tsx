@@ -18,9 +18,14 @@ import { HeroMore } from "./hero-more";
 // the collector recorded is shown: nothing is filled in.
 
 /**
- * The hero's actions: Add to Collection (Add another, once owned) and Wishlist (the controls on an
- * Explore result: a quick add with the page's platform chosen, a game-level wish), and a
- * "More" menu leading to the wishlist's options (the My Copies tab) and the step-by-step add.
+ * The hero's actions: Add to Collection and Wishlist (the controls on an Explore result: a quick
+ * add with the page's platform chosen, a game-level wish), and a "More" menu leading to the
+ * wishlist's options (the My Copies tab) and the step-by-step add.
+ *
+ * UX-7 (product owner): owned on the page's platform, the main action says "In your collection"
+ * and opens those copies in My Collection (more copies are added there); owned only on another
+ * platform, it still offers to add this one and says where the game is owned. The Wishlist
+ * button toggles (removing the one entry, or opening the panel when there are several).
  */
 export async function HeroActions({
   game,
@@ -33,16 +38,38 @@ export async function HeroActions({
   returnPath: string;
   autoOpen: "add" | "wish" | null;
 }) {
-  const { viewer, owned, wished } = await getExploreContext([game.id]);
+  const { viewer, owned, wished, wishCounts } = await getExploreContext([game.id]);
   const copies = owned.get(game.id) ?? 0;
+  // The page's platform decides: copies on it, by the game's ownership by platform.
+  const ownership = platform && copies ? await getMyGameOwnership(game.id).catch(() => null) : null;
+  const onPlatform = ownership ? ownership.entries.filter((e) => e.platform.slug === platform) : [];
+  const here = !platform ? copies : ownership ? onPlatform.reduce((sum, e) => sum + e.count, 0) : copies;
+  const elsewhere = platform && ownership && !here ? [...new Set(ownership.entries.map((e) => e.platform.short_name))] : [];
+  const ownedHref = `/collection?q=${encodeURIComponent(game.title)}${platform && here ? `&platform=${encodeURIComponent(platform)}` : ""}`;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex max-w-lg items-start gap-2">
         <div className="min-w-0 flex-1">
-          <ResultActions game={game} viewer={viewer} presetPlatform={platform} owned={copies} wishId={wished.get(game.id) ?? null} returnPath={returnPath} autoOpen={autoOpen} />
+          <ResultActions
+            game={game}
+            viewer={viewer}
+            presetPlatform={platform}
+            owned={here}
+            wishId={wished.get(game.id) ?? null}
+            wishCount={wishCounts.get(game.id) ?? 0}
+            ownedHref={ownedHref}
+            returnPath={returnPath}
+            autoOpen={autoOpen}
+          />
         </div>
-        <HeroMore stepByStepHref={`/games/${game.slug}/add${platform ? `?platform=${encodeURIComponent(platform)}` : ""}`} title={game.title} />
+        <HeroMore stepByStepHref={here ? null : `/games/${game.slug}/add${platform ? `?platform=${encodeURIComponent(platform)}` : ""}`} title={game.title} />
       </div>
+      {elsewhere.length ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-owned-elsewhere="">
+          <Library aria-hidden="true" className="size-3.5" />
+          In your collection on {elsewhere.join(", ")}.
+        </p>
+      ) : null}
     </div>
   );
 }

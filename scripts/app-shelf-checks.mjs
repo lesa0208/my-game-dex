@@ -318,7 +318,8 @@ async function small() {
   const hucardAt = pceShelf.indexOf(`href="/collection/${ids.pce}"`);
   const hucardMedia = /<div[^>]*data-media="([^"]+)"[^>]*data-label="([^"]+)"/.exec(pceShelf.slice(hucardAt))?.slice(1) ?? [];
   check("with its label area left blank: no generated label on a HuCard", hucardAt >= 0 && hucardMedia.join() === "hucard:NTSC-J,blank", hucardMedia.join());
-  check("other platforms' copies keep their labels as before", ps.html.replace(heroOf(ps.html), "").includes('data-label="generated"'));
+  // UX-7 (product owner): no generated label art on any shell; the recess is blank without an approved label.
+  check("other platforms' copies: their original shell, the recess blank (no generated label)", ps.html.replace(heroOf(ps.html), "").includes('data-label="blank"') && !ps.html.includes('data-label="generated"'));
   const gamecube = await user.browser.get("/collection/systems/gamecube");
   check("a platform with no copies yet is an empty shelf", gamecube.response.status === 200 && plain(gamecube.html).includes("This shelf is waiting for its first game"));
 

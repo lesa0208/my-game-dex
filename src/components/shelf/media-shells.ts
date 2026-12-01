@@ -28,11 +28,6 @@ export type Shell = {
   radius: string;
   /** A disc case: the insert sits behind clear plastic, so it gets a stronger sheen. */
   isCase: boolean;
-  /**
-   * Whether a copy may be drawn with a generated placeholder label. The HuCard and the SNES
-   * cartridge may not: their label area stays blank until the release's approved artwork exists.
-   */
-  generatedLabel: boolean;
   /** A blank label's tone: the dark recess of most shells, or the HuCard's light, unprinted label area. */
   blankTone: "dark" | "light";
 };
@@ -65,15 +60,9 @@ const RADIUS: Record<ShellKey, string> = {
 
 const CASE_KEYS: ReadonlySet<ShellKey> = new Set(["playstation", "saturn"]);
 
-/**
- * Shells never drawn with a generated label: the HuCard, and (after the label pilot) the SNES
- * cartridge, whose label recess is blank unless the release's approved label is printed in it.
- */
-const NO_GENERATED_LABEL: ReadonlySet<ShellKey> = new Set(["hucard", "snes-ntsc-u", "snes-pal"]);
-
 function shell(key: ShellKey): Shell {
   const card = key === "hucard";
-  return { image: IMAGES[key], label: manifest.media[key].label, radius: RADIUS[key], isCase: CASE_KEYS.has(key), generatedLabel: !NO_GENERATED_LABEL.has(key), blankTone: card ? "light" : "dark" };
+  return { image: IMAGES[key], label: manifest.media[key].label, radius: RADIUS[key], isCase: CASE_KEYS.has(key), blankTone: card ? "light" : "dark" };
 }
 
 const KEYS: Record<MediaKind, readonly ShellKey[]> = {

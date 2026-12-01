@@ -39,8 +39,8 @@ test("completeness is a minimum, ranked as the database ranks it", () => {
 
 test("ownership: copies of the exact release, or matching ones; unknown completeness doesn't meet a minimum", () => {
   assert.equal(ownedLine(item()).headline, "You don't own a matching copy yet");
-  assert.equal(ownedLine(item({ kind: "release" })).headline, "You don't own this release yet");
-  assert.equal(ownedLine(item({ kind: "release", owned: { copies: 2, meeting_completeness: 2 } })).headline, "You own 2 copies of this release");
+  assert.equal(ownedLine(item({ kind: "release" })).headline, "You don't own this edition yet");
+  assert.equal(ownedLine(item({ kind: "release", owned: { copies: 2, meeting_completeness: 2 } })).headline, "You own 2 copies of this edition");
   const partial = ownedLine(item({ completeness: "complete", owned: { copies: 3, meeting_completeness: 1 } }));
   assert.equal(partial.headline, "You own 3 copies that match");
   assert.match(partial.detail, /^1 of them meets your minimum \(Complete in box\)\. Copies with no completeness recorded don't count\.$/);

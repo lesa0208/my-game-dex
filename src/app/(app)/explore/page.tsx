@@ -108,10 +108,10 @@ function Unavailable() {
 
 async function cardContext(items: SearchResult[], params: ExploreParams, intent: Intent): Promise<CardContext> {
   const ids = items.map((item) => item.game.id);
-  const [{ viewer, owned, wished }, metadata] = await Promise.all([getExploreContext(ids), getProviderMetadata(ids)]);
+  const [{ viewer, owned, wished, wishCounts }, metadata] = await Promise.all([getExploreContext(ids), getProviderMetadata(ids)]);
   // A game-level cover only where it can stand for the game: with a platform chosen, only on one IGDB lists.
   const covers = new Map([...metadata].flatMap(([id, m]) => (m.cover && (!params.platform || coverFitsPlatform(m.platformIds, params.platform)) ? [[id, m.cover] as const] : [])));
-  return { viewer, owned, wished, platform: params.platform, returnPath: exploreHref(params), intent, covers };
+  return { viewer, owned, wished, wishCounts, platform: params.platform, returnPath: exploreHref(params), intent, covers };
 }
 
 /** Systems with games, as quick filters above the results: one tap, no extra Search. */

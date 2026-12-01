@@ -51,14 +51,14 @@ const WISHED_PAGES = 5;
  * own get_my_wishlist (the caller's entries only), a page at a time: no new function.
  * Null when signed out or it can't be read.
  */
-export async function getMyWishedGames(gameIds: readonly string[]): Promise<Map<string, string> | null> {
+export async function getMyWishedGames(gameIds: readonly string[]): Promise<Map<string, { id: string; count: number }> | null> {
   const wanted = new Set(gameIds.filter((id) => UUID.test(id)));
   if (!wanted.size) return new Map();
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims?.sub) return null;
-  const found = new Map<string, string>();
+  const found = new Map<string, { id: string; count: number }>();
   let cursor: string | null = null;
   for (let page = 0; page < WISHED_PAGES; page += 1) {
     const { data, error } = await supabase.rpc("get_my_wishlist", {
@@ -72,7 +72,11 @@ export async function getMyWishedGames(gameIds: readonly string[]): Promise<Map<
     });
     if (error || typeof data !== "object" || data === null || !Array.isArray((data as WishlistPage).items)) return null;
     const list = data as WishlistPage;
-    for (const item of list.items) if (wanted.has(item.game.id) && !found.has(item.game.id)) found.set(item.game.id, item.id);
+    for (const item of list.items) {
+      if (!wanted.has(item.game.id)) continue;
+      const seen = found.get(item.game.id);
+      found.set(item.game.id, seen ? { id: seen.id, count: seen.count + 1 } : { id: item.id, count: 1 });
+    }
     cursor = list.next_cursor;
     if (!cursor) return found;
   }

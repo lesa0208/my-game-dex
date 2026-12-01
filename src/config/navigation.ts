@@ -1,14 +1,11 @@
 import {
-  Bell,
   Compass,
   Heart,
   House,
   Library,
   type LucideIcon,
-  Mail,
   Settings,
   UserRound,
-  Users,
 } from "lucide-react";
 
 export type NavigationItem = {
@@ -33,16 +30,9 @@ export const navigationItems: readonly NavigationItem[] = [
     icon: Library,
     inMobileNav: true,
   },
-  // M12 W2: desktop only; on mobile it is reached from My Collection.
-  { label: "Wishlist", href: "/collection/wishlist", icon: Heart, inMobileNav: false },
-  { label: "Community", href: "/community", icon: Users, inMobileNav: true },
-  {
-    label: "Notifications",
-    href: "/notifications",
-    icon: Bell,
-    inMobileNav: false,
-  },
-  { label: "Messages", href: "/messages", icon: Mail, inMobileNav: false },
+  // UX-7: on the phone bar too (Community, Notifications and Messages are no longer in the
+  // navigation: not part of the product yet; their routes stay).
+  { label: "Wishlist", href: "/collection/wishlist", icon: Heart, inMobileNav: true },
   {
     label: "My Profile",
     shortLabel: "Profile",

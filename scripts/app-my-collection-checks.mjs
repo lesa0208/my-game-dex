@@ -209,7 +209,9 @@ async function listing() {
   check("a filtered list numbers a copy among all copies of its release", loose.includes("Copy 2 of 3") && !loose.includes("Copy 1 of 1"));
   check("each copy shows what tells it apart", text(all).includes("Complete in box · Shelf A") && text(all).includes("Loose (medium only)"));
   check("a copy no longer in the catalog says so", text(all).includes("No longer in the catalog") && text(all).includes("Release no longer available"));
-  check("covers are the catalog placeholder: no artwork is invented", !/<img\b/.test(first.html));
+  // UX-7 (product owner): each copy in its original shell (or the neutral placeholder), its recess blank:
+  // no cover art, no generated label, nothing invented.
+  check("each copy is drawn in its original shell, its recess blank: no artwork is invented", /data-media="/.test(first.html) && !first.html.includes('data-label="generated"') && !first.html.includes('data-label="approved"') && !/images\.igdb\.com/.test(first.html));
 
   return { owner, total, detailed, second, third };
 }

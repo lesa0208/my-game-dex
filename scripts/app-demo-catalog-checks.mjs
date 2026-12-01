@@ -174,12 +174,8 @@ try {
       psql(`select count(*) from public.collection_items where owner_id = '${alex.id}' and release_id is null and claimed_edition_kind is null and claimed_edition_name is null;`) === "1");
     await desk.keyboard.press("Escape");
     check("the result shows it owned at once", await eventually(async () => (await card.innerText()).includes("In your collection")));
-    const second = actions(desk, "a second copy");
-    await second.click(card.locator("[data-action=add]"), false);
-    await eventually(async () => (await dialogOf(desk).locator("[data-quick-add-game]").count()) > 0);
-    await second.click(addInDialog(desk), false);
-    await added(desk);
-    check("a second copy is two more clicks (Add another, Add)", second.done().count === 2 && copiesOf(alex.id).length === 2);
+    // UX-7 (product owner): once owned, the card says so and offers no Add another; more copies are added in My Collection.
+    check("the card offers no Add another: it says In your collection", (await card.locator("[data-action=add]").count()) === 0 && (await card.locator("[data-owned-state]").count()) === 1);
   }
 
   section("The next Nintendo 64 game, from the confirmation");

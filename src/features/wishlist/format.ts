@@ -44,7 +44,7 @@ export const LEVELS: { value: WishlistLevel; label: string; hint: string }[] = [
   { value: "game", label: "Any version", hint: "Any physical release of this game, on any platform" },
   { value: "platform", label: "On a platform", hint: "Any release on the platform you choose" },
   { value: "region", label: "Platform and region", hint: "Any release on that platform from that region, even one the catalog doesn't list yet" },
-  { value: "release", label: "One exact release", hint: "One physical release from the catalog" },
+  { value: "release", label: "One exact edition", hint: "One physical edition from the catalog" },
 ];
 
 /** Which of the four an entry wants. */
@@ -56,7 +56,7 @@ export function levelOf(item: Pick<WishlistItem, "kind" | "platform" | "region">
 }
 
 export function levelLabel(level: WishlistLevel) {
-  return { game: "Any version", platform: "Platform", region: "Platform and region", release: "Exact release" }[level];
+  return { game: "Any version", platform: "Platform", region: "Platform and region", release: "Exact edition" }[level];
 }
 
 const EDITION_KINDS: Record<string, string> = {
@@ -92,7 +92,7 @@ export function targetLine(item: Pick<WishlistItem, "kind" | "platform" | "regio
     case "region":
       return `${platform} · ${region} · any edition`;
     case "release":
-      return [platform, region, editionLine(item.release), item.release?.variant_name].filter(Boolean).join(" · ") || "One exact release";
+      return [platform, region, editionLine(item.release), item.release?.variant_name].filter(Boolean).join(" · ") || "One exact edition";
   }
 }
 
@@ -113,8 +113,8 @@ const copies = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "copy" : "c
  */
 export function ownedLine(item: Pick<WishlistItem, "kind" | "owned" | "completeness">) {
   const { copies: n, meeting_completeness: meeting } = item.owned;
-  const what = item.kind === "release" ? "of this release" : "that match";
-  if (n === 0) return { headline: item.kind === "release" ? "You don't own this release yet" : "You don't own a matching copy yet", detail: null };
+  const what = item.kind === "release" ? "of this edition" : "that match";
+  if (n === 0) return { headline: item.kind === "release" ? "You don't own this edition yet" : "You don't own a matching copy yet", detail: null };
   const headline = `You own ${copies(n)} ${what}`;
   if (!item.completeness) return { headline, detail: null };
   const minimum = MINIMUMS.find((m) => m.value === item.completeness)?.short ?? "";

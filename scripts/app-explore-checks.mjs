@@ -346,7 +346,8 @@ try {
   check("one wish, for any version", wishes() === "1|any", wishes());
   await shoot(desk, "11-wishlist-saved-desktop-1440");
   await desk.reload({ waitUntil: "networkidle" });
-  check("after a reload it still says Wishlisted, linking to the entry", /^\/collection\/wishlist\/[0-9a-f-]{36}$/.test((await zelda.locator("[data-wished]").getAttribute("href")) ?? ""));
+  // UX-7 (product owner): the Wishlist button is a toggle: wanted, it is pressed (and pressing it removes the wish).
+  check("after a reload it still says Wishlisted, as a pressed toggle", (await zelda.locator("[data-wished]").getAttribute("aria-pressed")) === "true");
   check("and no second wish was made", wishes() === "1|any", wishes());
   await desk.goto(`${ORIGIN}/collection/wishlist`, { waitUntil: "networkidle" });
   check("it's on the wishlist page", await eventually(async () => (await mainText(desk)).includes("A Link to the Past")));

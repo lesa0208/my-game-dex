@@ -1,11 +1,12 @@
 import { ShelfView } from "@/components/shelf/shelf-browser";
 import { recessAspect } from "@/components/shelf/media-shells";
 import type { ShelfItem } from "@/features/shelf/browse";
-import { physicalMedia } from "@/features/shelf/copies";
 import { approvedLabelFor } from "@/features/media/registry";
 import { levelOf, minimumLabel, stateNotice, targetLine } from "@/features/wishlist/format";
 import { type WishlistParams, wishHref } from "@/features/wishlist/params";
 import type { WishlistItem } from "@/features/wishlist/types";
+
+import { wishMedia } from "./wish-parts";
 
 // UX-6: the wishlist as a shelf, the collection's shelf (UX-5) drawn with the wanted games.
 // What each wish is drawn as follows what it names, and never more:
@@ -25,12 +26,6 @@ function region(item: WishlistItem) {
   return item.region && item.region.code !== REGION_UNKNOWN ? item.region.code : null;
 }
 
-function media(item: WishlistItem) {
-  if (!item.platform) return null;
-  if (item.kind === "release") return physicalMedia(item.platform.slug, item.release?.format?.code ?? null, region(item));
-  return physicalMedia(item.platform.slug, null, region(item));
-}
-
 /** What the wish wants, short, then its minimum: "SNES · PAL · CIB+", "Any version". A catalog change says so instead. */
 function detail(item: WishlistItem): { text: string; label: string } {
   const notice = stateNotice(item);
@@ -47,7 +42,7 @@ function detail(item: WishlistItem): { text: string; label: string } {
 }
 
 function shelfItem(item: WishlistItem, params: WishlistParams): ShelfItem {
-  const drawn = media(item);
+  const drawn = wishMedia(item);
   const exact = item.kind === "release";
   const label =
     exact && drawn && item.release && item.platform && item.game.slug && region(item)

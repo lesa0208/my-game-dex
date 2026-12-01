@@ -53,7 +53,7 @@ export function QuickAddDialog({
   onOpenChange: (open: boolean) => void;
   game: { slug: string; title: string };
   presetPlatform: string | null;
-  onAdded: (copies: number | null) => void;
+  onAdded: (copies: number | null, platform: string | null) => void;
 }) {
   const [options, setOptions] = useState<QuickAddOptions | null>(null);
 
@@ -110,7 +110,7 @@ function Chip({ name, value, checked, onChange, children }: { name: string; valu
   );
 }
 
-function QuickAddForm({ options, presetPlatform, onAdded, onDone }: { options: Ready; presetPlatform: string | null; onAdded: (copies: number | null) => void; onDone: () => void }) {
+function QuickAddForm({ options, presetPlatform, onAdded, onDone }: { options: Ready; presetPlatform: string | null; onAdded: (copies: number | null, platform: string | null) => void; onDone: () => void }) {
   const id = useId();
   // The page's platform (a platform page, a filtered search, the game page's own platform), or
   // the game's only one. Otherwise the collector chooses.
@@ -144,8 +144,8 @@ function QuickAddForm({ options, presetPlatform, onAdded, onDone }: { options: R
   const shell = platform ? consoleFor(platform) : null;
 
   useEffect(() => {
-    if (added) onAdded(state.count);
-  }, [added, state, onAdded]);
+    if (added) onAdded(state.count, platform);
+  }, [added, state, onAdded, platform]);
 
   if (added) {
     const where = [platformInfo?.shortName, regionLabel ?? "region not recorded"].filter(Boolean).join(" · ");
