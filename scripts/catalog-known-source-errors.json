@@ -1,0 +1,14 @@
+{
+  "format": "mgd-known-source-errors",
+  "version": 1,
+  "about": "Source records known to be wrong for a platform, held at staging by catalog-auto-publish.mjs holds (category \"known source error\"), so they are never applied or published there. Data, not policy: the publication algorithm has no record-specific rule. Each entry names the platform, the source item and why.",
+  "records": [
+    {
+      "platform": "snes",
+      "provider": "wikidata",
+      "external_id": "Q971338",
+      "reason": "Wrong platform: Batman: The Animated Series (1993) is the Game Boy game; the SNES game is The Adventures of Batman & Robin (1994).",
+      "recorded": "2026-12-01"
+    }
+  ]
+}
