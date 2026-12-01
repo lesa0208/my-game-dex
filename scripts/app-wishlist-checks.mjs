@@ -362,8 +362,10 @@ async function shelfView() {
   const bays = shelfBays(page.html);
   const bay = (id) => bays.find((b) => b.id === id)?.bay ?? "";
   check("the shelf is the default view, every wish on it once, each opening its own page", bays.length === wishes(owner) && new Set(bays.map((b) => b.id)).size === bays.length && !/<article aria-labelledby="wish-/.test(page.html), `${bays.length}`);
-  check("Shelf is the current view, List a link away", /aria-current="page"[^>]*>[\s\S]{0,400}Shelf/.test(page.html.slice(page.html.indexOf("data-wishlist-view"))) && page.html.includes(`href="${asList(WISHLIST)}"`));
-  check("one exact release: its own shell, from its format and region", /data-media="snes-cart:PAL"/.test(bay(people.exact)) && !/data-label="blank"/.test(bay(people.exact)));
+  const viewNav = /<nav[^>]*data-wishlist-view[^>]*>([\s\S]*?)<\/nav>/.exec(page.html)?.[1] ?? "";
+  const current = [...viewNav.matchAll(/<a\s[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]).filter((a) => a.includes('aria-current="page"'));
+  check("Shelf is the current view, List a link away", current.length === 1 && plain(current[0]).includes("Shelf") && viewNav.includes(`href="${asList(WISHLIST)}"`), viewNav.slice(0, 300));
+  check("one exact release: its own shell, from its format and region (blank: no approved label, the SNES rule)", /data-media="snes-cart:PAL"/.test(bay(people.exact)) && !/data-label="generated"/.test(bay(people.exact)));
   check("a platform and region: the platform's shell for that region, with a blank label (not a release)", /data-media="snes-cart:PAL"[^>]*data-label="blank"|data-label="blank"[^>]*data-media="snes-cart:PAL"/.test(bay(people.regionWish)) || (/data-media="snes-cart:PAL"/.test(bay(people.regionWish)) && /data-label="blank"/.test(bay(people.regionWish))));
   check("a platform alone (SNES, whose shell needs a region): the placeholder, no region chosen", /data-media="placeholder"/.test(bay(people.platformWish)));
   check("a region the catalog has no shell for (Korea): the placeholder", /data-media="placeholder"/.test(bay(people.korea)));
@@ -371,7 +373,8 @@ async function shelfView() {
   check("every wish is marked as wanted, with the wishlist's heart", bays.every((b) => b.bay.includes("data-wanted-marker")) && bays.every((b) => plain(b.bay).includes("(on your wishlist)")));
   check("nothing on the shelf says a wish is owned, or counts copies", bays.every((b) => !/You own|cop(y|ies)\b|Owned/i.test(plain(b.bay))));
   check("the minimum completeness is kept: SNES · PAL · CIB+", plain(bay(people.regionWish)).includes("SNES · PAL · CIB+") && plain(bay(people.regionWish)).includes("complete in box or better"));
-  check("what each wish names, short: Any version, SNES, SNES · PAL · Exact", plain(bay(people.anyId)).includes("Any version") && /SNES(?! ·)/.test(plain(bay(people.platformWish))) && plain(bay(people.exact)).includes("SNES · PAL · Exact"));
+  // The platform wish asks for complete in box since the ownership checks: "SNES · CIB+", no region.
+  check("what each wish names, short: Any version, SNES · CIB+, SNES · PAL · Exact", plain(bay(people.anyId)).includes("Any version") && /SNES · CIB\+$/.test(plain(bay(people.platformWish)).trim()) && plain(bay(people.exact)).includes("SNES · PAL · Exact"), [bay(people.anyId), bay(people.platformWish), bay(people.exact)].map((b) => plain(b)).join(" | "));
   const filtered = await owner.browser.get(`${WISHLIST}?platform=snes`);
   check("filters work on the shelf, and keep it", shelfBays(filtered.html).length > 0 && !shelfBays(filtered.html).some((b) => b.id === people.anyId) && !/<article aria-labelledby="wish-/.test(filtered.html));
   const listFiltered = await owner.browser.get(asList(`${WISHLIST}?platform=snes`));
@@ -387,7 +390,7 @@ async function wishlistPage() {
   check("it lists every wish, each once", ids.length === wishes(owner) && new Set(ids).size === ids.length, `${ids.length} of ${wishes(owner)}`);
   check("by priority: high first", ids[0] === people.anyId);
   check("it counts them and says they're private", text.includes(`${wishes(owner)} wishes in all`) && text.includes("only you can see your wishlist"));
-  check("each wish links to its page and to the game", ids.every((id) => page.html.includes(`href="/collection/wishlist/${id}"`)) && page.html.includes(`href="/games/${F.starfall.slug}"`));
+  check("each wish links to its page and to the game", ids.every((id) => page.html.includes(`href="/collection/wishlist/${id}?view=list"`)) && page.html.includes(`href="/games/${F.starfall.slug}"`));
   check("the exact release shows its format and product code", text.includes("SNSP-ZSFP-EUR"));
   check("the note is shown, to its owner", text.includes("Any copy will do"));
   check("only an exact release is drawn as media; preferences are placeholders", (() => {
@@ -429,7 +432,7 @@ async function wishlistPage() {
     select private.uuid_v7(), ${sql(pager.id)}, ${sql(F.starfall.id)}, ${sql(F.snes)}, rc.code, 3 from public.region_codes rc where rc.code <> 'unknown';`);
   const total = wishes(pager);
   const seen = [];
-  let path = WISHLIST;
+  let path = asList(WISHLIST);
   let pages = 0;
   for (; pages < 5; pages += 1) {
     const p = await pager.browser.get(path);
@@ -695,7 +698,7 @@ async function performance() {
   let html = "";
   for (let i = 0; i < 3; i += 1) {
     const started = Date.now();
-    html = (await big.browser.get(WISHLIST)).html;
+    html = (await big.browser.get(asList(WISHLIST))).html;
     times.push(Date.now() - started);
   }
   times.sort((a, b) => a - b);
@@ -703,7 +706,7 @@ async function performance() {
   check(`with ${total.toLocaleString("en")} wishes, the page holds one page of them, not all`, listed(html).length === 30 && plain(html).includes(`${total.toLocaleString("en")} wishes in all`));
   check("and loads in under 2 seconds (median)", times[1] < 2000, `${times[1]} ms`);
   const started = Date.now();
-  const filtered = await big.browser.get(`${WISHLIST}?q=tessaly&sort=title`);
+  const filtered = await big.browser.get(asList(`${WISHLIST}?q=tessaly&sort=title`));
   check("a search over all of them, sorted by title, also loads in under 2 seconds", listed(filtered.html).length === 30 && Date.now() - started < 2000, `${Date.now() - started} ms`);
 
   // The export of the same list: three pages of stored rows (read by id, past PostgREST's
