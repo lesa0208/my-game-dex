@@ -117,7 +117,8 @@
     "app:private-games-checks": "node scripts/app-private-games-checks.mjs",
     "app:private-discovery-checks": "node scripts/app-private-discovery-checks.mjs",
     "app:private-catalog-request-checks": "node scripts/app-private-catalog-request-checks.mjs",
-    "app:sign-up-checks": "node scripts/app-sign-up-checks.mjs"
+    "app:sign-up-checks": "node scripts/app-sign-up-checks.mjs",
+    "auto-publish:test": "node --experimental-strip-types --no-warnings --test scripts/catalog-auto-publish.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
