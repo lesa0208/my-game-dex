@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { autoPublicationHolds, groupOf, parseEvidence, stackAllowed, summarize } from "./catalog-auto-publish.mjs";
+import { autoPublicationHolds, groupOf, KNOWN_ERRORS_FILE, parseEvidence, stackAllowed, summarize } from "./catalog-auto-publish.mjs";
 import { DISTRIBUTION_FORMAT_TABLE, EDITORIAL_NOTES, PLATFORM_ERAS, PLATFORM_MEDIA, stagingEntries } from "./wikidata-entities.mjs";
 
 const migration = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20270103100100_acp1_auto_publication.sql"), "utf8");
@@ -65,6 +65,21 @@ test("holds: every duplicate candidate is held at staging, with a reason; nothin
   assert.match(staged.find((e) => e.external_id === "Q2").review_reason, /^Editorial hold \(automated duplicate check\): Possible duplicate/);
 });
 
+test("known source errors: held for their platform only, with their reason; a known error wins over a duplicate hold", () => {
+  const known = JSON.parse(readFileSync(KNOWN_ERRORS_FILE, "utf8"));
+  const batman = known.records.find((e) => e.external_id === "Q971338");
+  assert.equal(batman.platform, "snes");
+  const report = { items: [{ id: "Q971338", outcome: "create", flags: ["title_collision_in_batch"] }, { id: "Q1", outcome: "create", flags: [] }] };
+  const snes = autoPublicationHolds(report, { knownErrors: known, platform: "snes" });
+  assert.deepEqual(snes.records.Q971338, { category: "known source error", hold: true, reason: batman.reason });
+  assert.equal(snes.records.Q1, undefined);
+  assert.equal(autoPublicationHolds(report, { knownErrors: known, platform: "game-boy" }).records.Q971338.category, "automated duplicate check", "the Game Boy is untouched");
+  const entry = (id) => ({ entity_type: "game", external_id: id, payload: { title: id, source: { revision: 1 } }, flags: [] });
+  const staged = stagingEntries({ entries: [entry("Q971338"), entry("Q1")], ids: ["Q971338", "Q1"], snapshotSha256: "a".repeat(64), notes: snes });
+  assert.ok(staged[1].review_reason.length <= 200 && staged.find((e) => e.external_id === "Q971338").review_reason.startsWith("Editorial hold (known source error): Wrong platform"));
+  assert.throws(() => autoPublicationHolds(report, { knownErrors: { format: "x", version: 1 }, platform: "snes" }));
+});
+
 test("summary: groups and counts, with already-public pairings apart", () => {
   const rows = [
     { eligible: true, evidence_category: "explicit_physical_format", pairing_status: "under_review", game_status: "under_review", reasons: [] },
@@ -75,10 +90,14 @@ test("summary: groups and counts, with already-public pairings apart", () => {
     { eligible: false, evidence_category: "explicit_physical_format", pairing_status: "published", game_status: "published", reasons: ["flag: many_platforms"] },
   ];
   const s = summarize(rows);
-  assert.deepEqual(s.eligible, { explicit_physical_format: 1, dated_market_release: 1, new_games: 1, new_pairings_existing_games: 1 });
+  assert.deepEqual(s.eligible, { explicit_physical_format: 1, dated_market_release_inferred: 1, new_games: 1, new_pairings_existing_games: 1 });
   assert.equal(s.already_published, 1);
-  assert.deepEqual(s.held_by_group, { missing_physical_evidence: 1, possible_duplicate: 1, conflicting_physical_evidence: 1 });
-  assert.equal(groupOf(["flag: other_instance_of"]), "identity_conflict");
+  assert.deepEqual(s.held_by_group, { missing_physical_evidence: 1, possible_duplicate: 1, distribution_exception: 1 });
+  assert.equal(groupOf(["flag: other_instance_of"]), "distribution_exception");
+  assert.equal(groupOf(["inferred_evidence_excluded: download service period"]), "distribution_exception");
+  assert.equal(groupOf(["held_at_staging: known source error", "not_applied"]), "known_source_error");
+  assert.equal(groupOf(["critical: conflicting_identifiers"]), "identity_conflict");
+  assert.equal(groupOf(["inferred_evidence_not_permitted_on_platform"]), "missing_physical_evidence");
   assert.equal(groupOf(["release_date_imprecise"]), "imprecise_date_or_title");
   assert.equal(groupOf(["evidence_category_not_enabled: dated_market_release"]), "awaiting_dated_market_release_decision");
   assert.equal(groupOf(["change_request_open"]), "other");

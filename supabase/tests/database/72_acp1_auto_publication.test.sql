@@ -2,7 +2,7 @@
 -- import functions are called as their owner, as 17_catalog_import and 63 do. Fictional records.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(51);
 
 create function pg_temp.u(s text) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000000000' || s)::uuid $$;
 create function pg_temp.claims(p_user uuid) returns jsonb language plpgsql as $mfa$
@@ -70,7 +70,7 @@ create function pg_temp.entry(p_qid text, p_title text, p_sha text, p_source jso
       'risk_assessment', pg_temp.assessment(p_qid, p_sha, p_flags)))
   || case when p_hold is null then '{}'::jsonb else jsonb_build_object('review_reason', p_hold) end
 $f$;
-create function pg_temp.import(p_tag text, p_entries jsonb, p_finish boolean default true) returns void language plpgsql as $f$
+create function pg_temp.import(p_tag text, p_entries jsonb, p_finish boolean default true, p_platform text default 'snes') returns void language plpgsql as $f$
 declare
   v_sha text := md5(p_tag) || md5(p_tag);
   v_run uuid;
@@ -79,7 +79,7 @@ declare
 begin
   -- As the import tool does: as catalog_importer, so the games it creates have the import origin.
   perform set_config('role', 'catalog_importer', true);
-  v_run := catalog_import.start_run('wikidata', 'snes', p_tag || '.json', v_sha, now(), repeat('1', 64), 'ACP-1 test', v_lease);
+  v_run := catalog_import.start_run('wikidata', p_platform, p_tag || '.json', v_sha, now(), repeat('1', 64), 'ACP-1 test', v_lease);
   perform catalog_import.stage_records(v_run, v_lease, p_entries, null);
   for r in select * from catalog_import.pending_records(v_run, v_lease, -1, 500) loop
     perform catalog_import.apply_record(v_run, v_lease, r.provider_record_id, null);
@@ -112,7 +112,10 @@ select pg_temp.import('main', jsonb_build_array(
   pg_temp.entry('Q9910009', 'Acp Held At Staging', pg_temp.sha('main'), '{"distribution": [{"format": "Q17048824", "platforms": [], "distributors": []}]}', '[]', 'Editorial hold (automated duplicate check): test'),
   pg_temp.entry('Q9910010', 'Acp Year Only', pg_temp.sha('main'), '{"distribution": [{"format": "Q17048824", "platforms": [], "distributors": []}]}', '["year_precision_only"]'),
   pg_temp.entry('Q9910011', 'Acp Unknown Format', pg_temp.sha('main'), '{"distribution": [{"format": "Q99999999", "platforms": [], "distributors": []}]}'),
-  pg_temp.entry('Q9910012', 'Acp Other Game Pak', pg_temp.sha('main'), '{"distribution": [{"format": "Q55219460", "platforms": [], "distributors": []}]}')
+  pg_temp.entry('Q9910012', 'Acp Other Game Pak', pg_temp.sha('main'), '{"distribution": [{"format": "Q55219460", "platforms": [], "distributors": []}]}'),
+  pg_temp.entry('Q9910013', 'Acp Broadcast', pg_temp.sha('main'), '{"platforms": ["Q183259", "Q1193565"], "release_dates": [{"value": "1995-06-01", "precision": "day", "places": ["Q17"], "platforms": ["Q183259"]}]}'),
+  pg_temp.entry('Q9910014', 'Acp Download Era', pg_temp.sha('main'), '{"release_dates": [{"value": "1998-04-01", "precision": "day", "places": ["Q17"], "platforms": ["Q183259"]}]}'),
+  jsonb_set(pg_temp.entry('Q9910015', 'Acp Older Game', pg_temp.sha('main'), '{"release_dates": [{"value": "1993-02-01", "precision": "day", "places": ["Q49"], "platforms": ["Q183259"]}]}'), '{payload,first_release_date}', '"1988-05-01"')
 ));
 
 -- 1. The assessment.
@@ -130,6 +133,9 @@ select ok(pg_temp.reasons('main', 'Q9910009') like '%held_at_staging%' and pg_te
 select ok(pg_temp.reasons('main', 'Q9910010') like '%flag: year_precision_only%', 'an exception flag holds a record');
 select ok(pg_temp.reasons('main', 'Q9910011') like '%distribution_format_unclassified%', 'an unclassified distribution format holds a record');
 select is(pg_temp.reasons('main', 'Q9910012'), 'physical_evidence_missing', 'another platform''s own Game Pak is no evidence for the SNES, though both are cartridges');
+select is(pg_temp.reasons('main', 'Q9910013', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: broadcast platform stated', 'no inference for an item that states a broadcast platform (Satellaview)');
+select is(pg_temp.reasons('main', 'Q9910014', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: download service period', 'no inference from a date only in a market and period with a download service (Nintendo Power)');
+select is(pg_temp.reasons('main', 'Q9910015', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: first released before the platform', 'no inference for a game first released before the platform');
 select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-2', array['explicit_physical_format'])$$), 'error: policy unknown', 'an unknown policy version is refused');
 select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-1', array['platform_statement'])$$), 'error: invalid changes', 'an unknown evidence category is refused');
 
@@ -148,7 +154,7 @@ select is((select verification_basis ->> 'confirmed_by' || '/' || (verification_
   'automated_policy/acp-1/explicit_physical_format', 'the basis says the automated policy confirmed it, and how');
 select ok((select verification_basis ->> 'snapshot_sha256' = pg_temp.sha('main') and verification_basis ->> 'import_run_id' = pg_temp.run('main')::text and verified_by is null from public.game_platforms where game_id = pg_temp.game('Q9910001')), 'with the run and its snapshot, and no person as verifier');
 select is((select count(*)::int from private.audit_events where action = 'catalog_record_auto_published' and actor_id is null and metadata ->> 'id' = pg_temp.game('Q9910001')::text), 2, 'the game and the pairing are audited as automated publications, with no actor');
-select is((select count(*)::int from private.auto_publication_decisions where import_run_id = pg_temp.run('main') and decision = 'held'), 11, 'every other record is held with its reasons');
+select is((select count(*)::int from private.auto_publication_decisions where import_run_id = pg_temp.run('main') and decision = 'held'), 14, 'every other record is held with its reasons');
 select is((select count(*)::int from private.auto_publication_decisions where decision = 'held' and cardinality(reasons) = 0), 0, 'no hold without a reason');
 
 -- 3. Idempotent: again, nothing new.
@@ -160,8 +166,15 @@ select is((select count(*)::int from private.audit_events where action = 'catalo
 create temp table result3 as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-1', array['explicit_physical_format', 'dated_market_release'], 100) as r;
 select is((select (r ->> 'published_pairings')::int from result3), 1, 'enabling dated market releases publishes the one such record');
 select is((select decision || '/' || evidence_category from private.auto_publication_decisions where external_id = 'Q9910002'), 'published/dated_market_release', 'recorded with its category');
-select is((select count(*)::int from public.games g where g.id in (pg_temp.game('Q9910003'), pg_temp.game('Q9910004'), pg_temp.game('Q9910005'), pg_temp.game('Q9910006'), pg_temp.game('Q9910007'), pg_temp.game('Q9910008'), pg_temp.game('Q9910010'), pg_temp.game('Q9910011'), pg_temp.game('Q9910012')) and g.status = 'published'), 0, 'no held record is published');
+select is((select verification_basis ->> 'physical_existence' from public.game_platforms where game_id = pg_temp.game('Q9910002')), 'inferred', 'the basis says physical existence was inferred');
+select ok((select verification_basis ->> 'note' like 'Inferred by automated publication policy acp-1, not by a person, and not a stated format%' from public.game_platforms where game_id = pg_temp.game('Q9910002')), 'and its note says so');
+select is((select verification_basis ->> 'physical_existence' from public.game_platforms where game_id = pg_temp.game('Q9910001')), 'explicit', 'an explicit format''s basis says explicit');
+select is((select count(*)::int from public.games g where g.id in (pg_temp.game('Q9910003'), pg_temp.game('Q9910004'), pg_temp.game('Q9910005'), pg_temp.game('Q9910006'), pg_temp.game('Q9910007'), pg_temp.game('Q9910008'), pg_temp.game('Q9910010'), pg_temp.game('Q9910011'), pg_temp.game('Q9910012'), pg_temp.game('Q9910013'), pg_temp.game('Q9910014'), pg_temp.game('Q9910015')) and g.status = 'published'), 0, 'no held record is published');
 select is((select status::text from public.games where id = pg_temp.game('Q9910099')), 'under_review', 'the earlier same-title game is untouched');
+
+-- Another platform: the same dated release is no evidence there.
+select pg_temp.import('nes', jsonb_build_array(pg_temp.entry('Q9910040', 'Acp NES Dated', pg_temp.sha('nes'), '{"platforms": ["Q172742"], "release_dates": [{"value": "1988-03-04", "precision": "day", "places": ["Q49"], "platforms": ["Q172742"]}]}')), true, 'nes');
+select is((select array_to_string(reasons, ',') from private.auto_publication_assess(pg_temp.run('nes'), 'acp-1', array['explicit_physical_format', 'dated_market_release'])), 'inferred_evidence_not_permitted_on_platform', 'inferred evidence is refused on any platform where it isn''t enabled (the NES)');
 
 -- 5. What clients see, and can't do.
 select is(pg_temp.as_user(null, format($$select count(*) from public.games where id = %L$$, pg_temp.game('Q9910001'))), '1', 'a visitor sees the published game');

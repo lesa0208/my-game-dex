@@ -43,12 +43,20 @@
 --                                 or "physical distribution", stated for this platform or for no
 --                                 platform in particular; a format made for another platform (its
 --                                 Game Pak or disc) never counts;
---       dated_market_release      no physical format stated, but a publication date (P577)
---                                 qualified with this platform AND a place of publication (P291),
---                                 to the month or day, inside the platform's retail era, and no
---                                 digital format stated that may apply to this platform.
---     A platform statement (P400) alone is never evidence. A digital format that may apply, with no
---     physical one, is conflicting evidence.
+--       dated_market_release      INFERRED physical existence, only on a platform where it is enabled
+--                                 (the SNES, by the product owner's decision of 2026-12-01; no other
+--                                 platform by default): no physical format stated, but a publication
+--                                 date (P577) qualified with this platform AND a place of publication
+--                                 (P291), to the month or day, inside the platform's retail era, and
+--                                 no digital format stated that may apply to this platform. Never
+--                                 when the item states a broadcast platform (Satellaview), when every
+--                                 such date is in a market and period served by a download service
+--                                 (Japan from 1997-09-30, Nintendo Power), or when the game was first
+--                                 released before the platform launched (a port, remake or
+--                                 compilation appearance needs explicit evidence).
+--     A platform statement (P400) alone is never evidence; nor is an unqualified or unplaced date. A
+--     digital format that may apply, with no physical one, is conflicting evidence. The pairing's
+--     basis says which: physical_existence "explicit" or "inferred". Neither creates a release.
 --
 -- Publication: the game (if not yet published) gets verified_at, a slug and status published; the
 -- pairing gets verified_at, the game's revision, a verification basis and status published. The
@@ -138,7 +146,16 @@ create table private.auto_publication_platforms (
   media text[] not null check (cardinality(media) > 0),
   retail_start date not null,
   retail_end date not null,
-  check (retail_start < retail_end)
+  -- Inferred physical existence (dated_market_release) only where enabled: the SNES, by the product
+  -- owner's decision (2026-12-01). Every other platform needs explicit evidence until decided.
+  inferred_dated_release boolean not null default false,
+  -- Platforms whose statement on an item rules inference out (a broadcast service: Satellaview).
+  inference_excluded_platforms text[] not null default '{}',
+  -- Markets and periods served by a download or flash service, where a dated release alone doesn't
+  -- show a retail cartridge: [{"place": "Q17", "from": "1997-09-30", "service": "Nintendo Power"}].
+  inference_excluded_windows jsonb not null default '[]' check (pg_catalog.jsonb_typeof(inference_excluded_windows) = 'array'),
+  check (retail_start < retail_end),
+  check (inferred_dated_release or (cardinality(inference_excluded_platforms) = 0 and inference_excluded_windows = '[]'::jsonb))
 );
 alter table private.auto_publication_platforms enable row level security;
 revoke all on table private.auto_publication_platforms from public, anon, authenticated, service_role, catalog_importer;
@@ -158,6 +175,15 @@ from (values
   ('playstation-2', 'Q10680', array['optical_disc'], date '2000-03-04', date '2014-12-31')
 ) as v (slug, qid, media, retail_start, retail_end)
 join public.platforms p on p.slug = v.slug;
+
+-- The SNES: inference enabled, with its known non-retail distribution: Satellaview (Q1193565)
+-- broadcasts, and Nintendo Power flash-cartridge downloads in Japan from 1997-09-30.
+update private.auto_publication_platforms ap set
+  inferred_dated_release = true,
+  inference_excluded_platforms = array['Q1193565'],
+  inference_excluded_windows = '[{"place": "Q17", "from": "1997-09-30", "service": "Nintendo Power"}]'
+from public.platforms p
+where p.id = ap.platform_id and p.slug = 'snes';
 
 -- 3. Every decision the policy makes.
 create table private.auto_publication_decisions (
@@ -236,6 +262,7 @@ declare
   v_any_digital boolean;
   v_unclassified boolean;
   v_dated jsonb;
+  v_dated_clean jsonb;
   v_links text[];
   v_keys text[];
   v_compacts text[];
@@ -326,7 +353,7 @@ begin
       v_reasons := v_reasons || 'ignored_at_staging'::text;
     end if;
     if r.review_reason is not null then
-      v_reasons := v_reasons || 'held_at_staging'::text;
+      v_reasons := v_reasons || ('held_at_staging' || coalesce(': ' || pg_catalog.substring(r.review_reason, '^Editorial hold \(([^)]+)\)'), ''));
     end if;
     if r.status not in ('promoted', 'matched') or r.matched_game_id is null then
       v_reasons := v_reasons || 'not_applied'::text;
@@ -352,6 +379,7 @@ begin
     v_any_digital := false;
     v_unclassified := false;
     v_dated := null;
+    v_dated_clean := null;
     if pg_catalog.jsonb_typeof(s) is distinct from 'object' then
       v_reasons := v_reasons || 'source_missing'::text;
     else
@@ -402,6 +430,18 @@ begin
         and pg_catalog.jsonb_array_length(coalesce(x -> 'places', '[]')) > 0
         and x ->> 'precision' in ('day', 'month')
         and (x ->> 'value') between v_platform.retail_start::text and v_platform.retail_end::text
+      order by x ->> 'value'
+      limit 1;
+      select pg_catalog.jsonb_build_object('date', x ->> 'value', 'precision', x ->> 'precision', 'places', x -> 'places') into v_dated_clean
+      from pg_catalog.jsonb_array_elements(coalesce(s -> 'release_dates', '[]')) x
+      where coalesce(x -> 'platforms' ? v_platform.wikidata_qid, false)
+        and pg_catalog.jsonb_array_length(coalesce(x -> 'places', '[]')) > 0
+        and x ->> 'precision' in ('day', 'month')
+        and (x ->> 'value') between v_platform.retail_start::text and v_platform.retail_end::text
+        and exists (
+          select 1 from pg_catalog.jsonb_array_elements_text(x -> 'places') pl
+          where not exists (select 1 from pg_catalog.jsonb_array_elements(v_platform.inference_excluded_windows) w
+                            where w ->> 'place' = pl and (x ->> 'value') >= (w ->> 'from')))
       order by x ->> 'value'
       limit 1;
     end if;
@@ -460,8 +500,19 @@ begin
     elsif v_any_digital then
       v_reasons := v_reasons || 'physical_evidence_conflicting'::text;
     elsif v_dated is not null then
-      v_category := 'dated_market_release';
-      v_evidence := v_dated;
+      -- Inferred existence: only where enabled, and never across a known non-retail distribution.
+      if not v_platform.inferred_dated_release then
+        v_reasons := v_reasons || 'inferred_evidence_not_permitted_on_platform'::text;
+      elsif exists (select 1 from pg_catalog.jsonb_array_elements_text(coalesce(s -> 'platforms', '[]')) pl where pl = any (v_platform.inference_excluded_platforms)) then
+        v_reasons := v_reasons || 'inferred_evidence_excluded: broadcast platform stated'::text;
+      elsif coalesce(r.payload ->> 'first_release_date', '') < v_platform.retail_start::text then
+        v_reasons := v_reasons || 'inferred_evidence_excluded: first released before the platform'::text;
+      elsif v_dated_clean is null then
+        v_reasons := v_reasons || 'inferred_evidence_excluded: download service period'::text;
+      else
+        v_category := 'dated_market_release';
+        v_evidence := v_dated_clean;
+      end if;
     else
       v_reasons := v_reasons || 'physical_evidence_missing'::text;
     end if;
@@ -478,7 +529,9 @@ begin
     reasons := array(select distinct x from pg_catalog.unnest(v_reasons) x order by x);
     eligible := pg_catalog.cardinality(v_reasons) = 0 and v_category is not null;
     evidence_category := v_category;
-    evidence := case when v_evidence is null then null else v_evidence || pg_catalog.jsonb_build_object('category', v_category) end;
+    evidence := case when v_evidence is null then null
+      else v_evidence || pg_catalog.jsonb_build_object('category', v_category,
+        'physical_existence', case v_category when 'explicit_physical_format' then 'explicit' else 'inferred' end) end;
     return next;
   end loop;
 end;
@@ -558,14 +611,15 @@ begin
           || ' states the physical distribution format ' || (a.evidence ->> 'format_label') || ' (' || (a.evidence ->> 'format') || ') for '
           || (a.evidence ->> 'stated_for') || '.'
         else
-          'Confirmed by automated publication policy ' || p_policy || ', not by a person: Wikidata ' || a.external_id
+          'Inferred by automated publication policy ' || p_policy || ', not by a person, and not a stated format: Wikidata ' || a.external_id
           || ' states a release on this platform dated ' || (a.evidence ->> 'date') || ' (' || (a.evidence ->> 'precision') || ') in '
           || (select pg_catalog.string_agg(p, ', ') from pg_catalog.jsonb_array_elements_text(a.evidence -> 'places') p)
           || ', within its retail era, and no digital format.'
         end, 500);
       v_basis := pg_catalog.jsonb_build_object(
         'source', 'wikidata', 'reference', a.external_id, 'physical_eligibility', 'confirmed', 'note', v_note,
-        'confirmed_by', 'automated_policy', 'policy', p_policy, 'evidence_category', a.evidence_category, 'evidence', a.evidence,
+        'confirmed_by', 'automated_policy', 'policy', p_policy, 'evidence_category', a.evidence_category,
+        'physical_existence', a.evidence ->> 'physical_existence', 'evidence', a.evidence,
         'snapshot_sha256', v_run.source_sha256, 'import_run_id', p_run, 'provider_record_id', a.provider_record_id);
 
       update public.game_platforms gp set

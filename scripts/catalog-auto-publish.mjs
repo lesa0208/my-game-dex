@@ -5,9 +5,11 @@
  * only prepares staging holds, asks for the assessment, and calls publication in chunks.
  *
  *   node scripts/catalog-auto-publish.mjs holds --dir <snapshot dir> --platform snes --catalog <catalog export> --out <notes.json>
+ *        [--known-errors <file>]
  *        Pure: the dry run (wikidata-entities.mjs dryRun) against the catalog export, and an
  *        editorial-notes file holding every duplicate candidate (a same-platform title match, a
- *        title collision within the batch, a shared IGDB or MobyGames id), for
+ *        title collision within the batch, a shared IGDB or MobyGames id) and every known source
+ *        error for the platform (scripts/catalog-known-source-errors.json by default), for
  *        catalog-import.mjs import --entities --notes: held records are staged, never applied.
  *   MGD_STACK=scratch node scripts/catalog-auto-publish.mjs evaluate --run <id> [--evidence explicit_physical_format,dated_market_release] [--out <file.json>]
  *        Read only: the policy applied to the run; counts by evidence category and reason.
@@ -29,6 +31,7 @@ import { WIKIDATA_PLATFORMS } from "./catalog-import-sources.mjs";
 import { dryRun, EDITORIAL_NOTES, parseWikidataEntities } from "./wikidata-entities.mjs";
 
 export const POLICY = "acp-1";
+export const KNOWN_ERRORS_FILE = join(dirname(fileURLToPath(import.meta.url)), "catalog-known-source-errors.json");
 export const EVIDENCE_CATEGORIES = ["explicit_physical_format", "dated_market_release"];
 
 const fail = (message) => {
@@ -52,8 +55,8 @@ export function stackAllowed(stackName, projectId, { realDemo = false } = {}) {
   return false;
 }
 
-/** The duplicate candidates of a dry run, as an editorial-notes file that holds them at staging. */
-export function autoPublicationHolds(report) {
+/** The duplicate candidates of a dry run, and the platform's known source errors, as an editorial-notes file that holds them at staging. */
+export function autoPublicationHolds(report, { knownErrors = null, platform = null } = {}) {
   const records = {};
   for (const it of report.items ?? []) {
     const why = [];
@@ -64,16 +67,31 @@ export function autoPublicationHolds(report) {
     if ((it.flags ?? []).includes("external_id_shared_in_batch")) why.push("another record in this batch has the same IGDB or MobyGames id");
     if (why.length && it.outcome !== "held") records[it.id] = { category: "automated duplicate check", hold: true, reason: `Possible duplicate: ${why.join("; ")}.` };
   }
+  // Known source errors: data, held whatever else the record carries (a known error wins).
+  const inReport = new Set((report.items ?? []).filter((it) => it.outcome !== "held").map((it) => it.id));
+  if (knownErrors) {
+    if (knownErrors.format !== "mgd-known-source-errors" || knownErrors.version !== 1) throw new Error("Not a version 1 known-source-errors file.");
+    for (const e of knownErrors.records ?? []) {
+      if (e.platform !== platform || e.provider !== "wikidata" || !inReport.has(e.external_id)) continue;
+      if (!String(e.reason ?? "").trim()) throw new Error(`${e.external_id}: a known source error needs a reason.`);
+      records[e.external_id] = { category: "known source error", hold: true, reason: e.reason.trim() };
+    }
+  }
   return { ...EDITORIAL_NOTES, generated_by: "catalog-auto-publish.mjs holds", records };
 }
 
 const REASON_GROUPS = [
-  ["possible_duplicate", (r) => r === "duplicate_candidate_same_platform" || r === "external_id_shared" || r === "held_at_staging"],
-  ["identity_conflict", (r) => ["wikidata_link_conflict", "source_not_video_game", "source_other_type", "external_ids_multiple", "game_unavailable", "flag: other_instance_of", "flag: external_ids_multiple",
-    "critical: wrong_identity_or_type", "critical: distinct_games_merged", "critical: conflicting_identifiers", "critical: conflicting_duplicate_identities"].includes(r)],
-  ["conflicting_physical_evidence", (r) => r === "physical_evidence_conflicting" || r === "flag: distribution_non_physical" || r === "critical: physical_eligibility_unsupported"
-    || r === "platform_date_outside_era" || r.startsWith("flag: platform_date")],
-  ["missing_physical_evidence", (r) => r === "physical_evidence_missing"],
+  ["known_source_error", (r) => r === "held_at_staging: known source error"],
+  ["possible_duplicate", (r) => r === "duplicate_candidate_same_platform" || r === "external_id_shared" || r === "held_at_staging: automated duplicate check" || r === "held_at_staging"],
+  // Not a retail physical release on this platform: digital, broadcast, download service, a port or
+  // compilation appearance without explicit evidence, a prohibited type (ROM hack, prototype,
+  // cancelled, mod, compilation), or a date outside the platform's era.
+  ["distribution_exception", (r) => r.startsWith("inferred_evidence_excluded") || r === "physical_evidence_conflicting" || r === "flag: distribution_non_physical"
+    || r === "critical: physical_eligibility_unsupported" || r === "flag: other_instance_of" || r === "source_other_type" || r === "source_not_video_game"
+    || r === "critical: wrong_identity_or_type" || r === "platform_date_outside_era" || r.startsWith("flag: platform_date")],
+  ["identity_conflict", (r) => ["wikidata_link_conflict", "external_ids_multiple", "game_unavailable", "flag: external_ids_multiple",
+    "critical: distinct_games_merged", "critical: conflicting_identifiers", "critical: conflicting_duplicate_identities"].includes(r)],
+  ["missing_physical_evidence", (r) => r === "physical_evidence_missing" || r === "inferred_evidence_not_permitted_on_platform"],
   ["imprecise_date_or_title", (r) => ["release_date_imprecise", "title_not_english_label", "flag: no_release_date", "flag: year_precision_only", "flag: mul_label_only"].includes(r)],
   ["awaiting_dated_market_release_decision", (r) => r === "evidence_category_not_enabled: dated_market_release"],
 ];
@@ -96,7 +114,7 @@ export function summarize(rows) {
     already_published: count((r) => r.pairing_status === "published"),
     eligible: {
       explicit_physical_format: count((r) => r.eligible && r.pairing_status !== "published" && r.evidence_category === "explicit_physical_format"),
-      dated_market_release: count((r) => r.eligible && r.pairing_status !== "published" && r.evidence_category === "dated_market_release"),
+      dated_market_release_inferred: count((r) => r.eligible && r.pairing_status !== "published" && r.evidence_category === "dated_market_release"),
       new_games: count((r) => r.eligible && r.pairing_status !== "published" && r.game_status !== "published"),
       new_pairings_existing_games: count((r) => r.eligible && r.pairing_status !== "published" && r.game_status === "published"),
     },
@@ -157,10 +175,13 @@ function cmdHolds(o) {
   const ids = new Set(selection.ids);
   const entries = parseWikidataEntities(readFileSync(join(o.dir, "entities.json"), "utf8"), qid).filter((e) => ids.has(e.external_id));
   const catalog = JSON.parse(readFileSync(o.catalog, "utf8"));
-  const notes = autoPublicationHolds(dryRun({ selection, platformQid: qid, entries, catalog }));
+  const knownErrors = JSON.parse(readFileSync(o["known-errors"] && o["known-errors"] !== true ? o["known-errors"] : KNOWN_ERRORS_FILE, "utf8"));
+  const notes = autoPublicationHolds(dryRun({ selection, platformQid: qid, entries, catalog }), { knownErrors, platform: o.platform });
   mkdirSync(dirname(o.out), { recursive: true });
   writeFileSync(o.out, `${JSON.stringify(notes, null, 2)}\n`);
-  console.log(JSON.stringify({ out: o.out, held: Object.keys(notes.records).length }));
+  const byCategory = {};
+  for (const n of Object.values(notes.records)) byCategory[n.category] = (byCategory[n.category] ?? 0) + 1;
+  console.log(JSON.stringify({ out: o.out, held: Object.keys(notes.records).length, by_category: byCategory }));
 }
 
 async function cmdEvaluate(o) {
