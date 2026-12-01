@@ -53,6 +53,15 @@ export type ShelfItem = {
    * in the shell's label recess. Absent or null: the shell's usual label.
    */
   label?: ShelfLabel | null;
+  /** UX-6: drawn with a blank label (the shell's shape only, no title, no generated art), not marked private. */
+  blank?: boolean;
+  /** UX-6: a game the collector wants (the wishlist), never one they own: marked with the wishlist's heart. */
+  wanted?: boolean;
+  /** UX-6: the short line under its title, and what it says in full to a screen reader. */
+  detail?: string;
+  detailLabel?: string;
+  /** UX-6: the system printed on its label, on a shelf of mixed systems. */
+  systemLabel?: string;
 };
 
 /** An approved release label (labelImageFor in src/features/media/game-images.ts), as the client draws it. */

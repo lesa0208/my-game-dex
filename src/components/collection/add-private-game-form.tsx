@@ -4,7 +4,8 @@ import { CircleAlert, Globe, Lock, Plus } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useActionState, useId, useState } from "react";
 
-import { CopyFields, EMPTY_COPY, Field, selectClassName } from "@/components/collection/copy-fields";
+import { AddCopyFields } from "@/components/collection/add-copy-fields";
+import { Field, selectClassName } from "@/components/collection/copy-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EDITION_KIND_OPTIONS, EDITION_NAME_SUGGESTIONS } from "@/features/collection/details";
@@ -130,7 +131,7 @@ export function AddPrivateGameForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-semibold">
-          Your copy <span className="font-normal text-muted-foreground">(optional)</span>
+          Region and edition <span className="font-normal text-muted-foreground">(optional)</span>
         </legend>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field id={`${id}-region`} label="Region">
@@ -164,14 +165,7 @@ export function AddPrivateGameForm({
         </datalist>
       </fieldset>
 
-      <details className="rounded-lg border">
-        <summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
-          Condition, purchase and notes <span className="ml-1 font-normal text-muted-foreground">(optional)</span>
-        </summary>
-        <div className="flex flex-col gap-5 border-t p-3">
-          <CopyFields values={{ ...EMPTY_COPY, currency: defaultCurrency }} mediumLabel="Game" pieces={[]} currencies={currencies} maxDate={maxDate} />
-        </div>
-      </details>
+      <AddCopyFields mediumLabel="Game" pieces={[]} currencies={currencies} defaultCurrency={defaultCurrency} maxDate={maxDate} />
 
       <p className="flex gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm text-muted-foreground">
         <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

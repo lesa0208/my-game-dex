@@ -178,6 +178,18 @@ export function regionOf(entry: CollectionEntry) {
   return { code: region.code, label: region.label ?? region.code.toUpperCase() };
 }
 
+/**
+ * UX-7: the original shell a copy is drawn in, wherever it is drawn (shelves, the list, its
+ * page): its platform, its release's format and its recorded region decide it; null (the
+ * neutral placeholder) when they don't.
+ */
+export function copyMedia(entry: Pick<CollectionEntry, "release" | "claim">) {
+  const platform = entry.release?.platform ?? entry.claim?.platform ?? null;
+  if (!platform) return null;
+  const region = entry.release?.region ?? entry.claim?.region ?? null;
+  return physicalMedia(platform.slug, entry.release?.format?.code ?? null, region && region.code !== "unknown" ? region.code : null);
+}
+
 /** The platform a copy is on: its release's, or what an unidentified copy claims. */
 export function copyPlatform(entry: CollectionEntry) {
   return entry.release?.platform ?? entry.claim?.platform ?? null;

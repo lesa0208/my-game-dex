@@ -150,3 +150,22 @@ export async function removeWish(_state: RemoveWishState, formData: FormData): P
   refresh();
   redirect(wishlistHref(back, notice));
 }
+
+export type ToggleOffState = { status: "removed" | "already" | "error" | "signed_out"; message: string };
+
+/**
+ * UX-7: the Wishlist button as a toggle. Removes exactly the entry the button shows (by its id,
+ * through W1's remove_wishlist_item, which removes only the caller's own entry), and nothing
+ * else: no other wish for the game, no copy. An entry already gone is reported as removed.
+ */
+export async function removeWishNow(wishId: string): Promise<ToggleOffState> {
+  if (!UUID.test(wishId)) return { status: "error", message: "That wish couldn't be found." };
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { status: "error", message: "Your wishlist isn't available right now. Try again later." };
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims?.sub) return { status: "signed_out", message: "Sign in again to change your wishlist." };
+  const { error } = await supabase.rpc("remove_wishlist_item", { p_item: wishId });
+  if (error && error.message !== "item unavailable") return { status: "error", message: "The wish couldn't be removed. Try again." };
+  refresh();
+  return error ? { status: "already", message: "Removed from your wishlist." } : { status: "removed", message: "Removed from your wishlist." };
+}

@@ -31,6 +31,8 @@ export function CatalogSearchForm({ query, platform, platforms, large = false }:
         defaultValue={query}
         large
         inputClassName="rounded-xl bg-card dark:bg-card"
+        // UX-7: the header search is gone; its "Add … as a Private Game" (M19) is offered here.
+        offerPrivateGame
       />
       <label className="sr-only" htmlFor="catalog-platform">
         Platform

@@ -3,40 +3,15 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 
 import { GameMedia } from "@/components/shelf/game-media";
-import { frameAspect } from "@/components/shelf/media-shells";
+import { shelfShape as shape } from "@/components/shelf/media-shells";
 import { Cabinet, ShelfBoard, ShelfLight } from "@/components/shelf/shelf-parts";
-import type { MediaKind } from "@/features/shelf/browse";
 import type { RecentGame } from "@/features/shelf/collection";
 import { shelfFrame } from "@/features/shelf/copies";
 
 import { ShelfScroller } from "./shelf-scroller";
 
-/**
- * Each shell's height on the shelf, relative to the tallest (a Saturn case). The real
- * items' heights, square-root compressed, so a Game Boy cartridge still reads clearly
- * beside a disc case while each keeps its own proportions.
- */
-const HEIGHT: Record<MediaKind, number> = {
-  "saturn-case": 1,
-  "nes-cart": 0.94,
-  "ps1-case": 0.91,
-  "snes-cart": 0.75,
-  hucard: 0.75,
-  "n64-cart": 0.71,
-  "md-cart": 0.68,
-  "gb-cart": 0.66,
-  "gba-cart": 0.48,
-};
-/** A neutral placeholder (the shell isn't decided by the record): a mid-height box. */
-const PLACEHOLDER = { height: 0.72, aspect: 1.3 };
-
 /** The narrowest column, so a short title still has room under a small cartridge. */
 const MIN_COLUMN = "6.75rem";
-
-function shape(frame: MediaKind | null) {
-  if (!frame) return PLACEHOLDER;
-  return { height: HEIGHT[frame], aspect: frameAspect(frame) };
-}
 
 /**
  * The collector's most recently added distinct games, newest first, standing side by side

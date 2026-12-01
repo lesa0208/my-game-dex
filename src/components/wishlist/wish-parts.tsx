@@ -6,20 +6,25 @@ import { levelLabel, levelOf, minimumLabel, ownedLine, priorityLabel, releaseFac
 import type { WishlistItem } from "@/features/wishlist/types";
 import { cn } from "@/lib/utils";
 
-// How one wishlist entry is shown, on the wishlist, the game's page and the entry's own
-// page. Only an exact release is drawn as its physical media, and only when the catalog
-// decides its shell (the shelf's rules); every other wish is a neutral placeholder, so a
-// preference is never drawn as a release that may not exist.
+// How one wishlist entry is shown, on the wishlist (shelf and list), the game's page and the
+// entry's own page, by one rule (UX-6, shared in UX-7): an exact release in its own original
+// shell (its format and region decide it); a platform (and region) in that platform's original
+// shell for the region, when the region decides it; any version, or a shell the record
+// doesn't decide, the neutral placeholder. Every recess is blank unless the exact release has an
+// approved label: a preference is never drawn as a release that may not exist.
 
-/** The entry's media: the exact release's shell, or the neutral placeholder. */
+/** The original shell a wish is drawn in, or null for the neutral placeholder. */
+export function wishMedia(item: Pick<WishlistItem, "kind" | "platform" | "region" | "release">) {
+  if (!item.platform) return null;
+  const region = item.region && item.region.code !== "unknown" ? item.region.code : null;
+  return physicalMedia(item.platform.slug, item.kind === "release" ? (item.release?.format?.code ?? null) : null, region);
+}
+
+/** The entry's media: its original shell (blank recess), or the neutral placeholder. */
 export function WishMedia({ item, sizes = "64px", className }: { item: WishlistItem; sizes?: string; className?: string }) {
-  const media =
-    item.kind === "release" && item.platform
-      ? physicalMedia(item.platform.slug, item.release?.format?.code ?? null, item.region && item.region.code !== "unknown" ? item.region.code : null)
-      : null;
   return (
     <div className={cn("shrink-0", className)}>
-      <GameMedia media={media} seed={item.game.id} title={item.release?.local_title ?? item.game.title} systemLabel={item.platform?.short_name ?? ""} sizes={sizes} />
+      <GameMedia media={wishMedia(item)} seed={item.game.id} title={item.release?.local_title ?? item.game.title} systemLabel={item.platform?.short_name ?? ""} sizes={sizes} />
     </div>
   );
 }

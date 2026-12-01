@@ -95,10 +95,11 @@ async function signInVia(page, address, pass) {
   await page.locator('main button[type="submit"]').click();
 }
 
-/** Adds a copy as a collector does (M17b): the header search, the result, then the game's Add to Collection: platform, region, Add. */
+/** Adds a copy as a collector does: Explore's search (UX-7: no header search), the result, then the game's Add to Collection: platform, region, Add. */
 async function addGame(page, { query, title, platform, region }) {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await page.locator('header input[type="search"]').fill(query);
+  await page.goto(new URL("/explore", page.url()).href, { waitUntil: "networkidle" });
+  await page.locator('main form[role="search"] input[type="search"], main form[role="search"] input[role="combobox"]').first().fill(query);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/explore\?/);
   const result = page.locator("main [data-game-card] h3 a:visible").filter({ hasText: new RegExp(`^${esc(title)}$`) }).first();
@@ -109,9 +110,17 @@ async function addGame(page, { query, title, platform, region }) {
   await add.waitFor({ timeout: 15000 });
   await add.click();
   const dialog = page.getByRole("dialog");
-  await eventually(async () => (await dialog.getByRole("radio").count()) > 0);
-  await dialog.locator("fieldset").first().locator("label").filter({ hasText: new RegExp(`^${esc(platform)}`) }).first().click();
-  await dialog.locator("label").filter({ hasText: new RegExp(`^${esc(region)}$`) }).first().click();
+  await eventually(async () => (await dialog.locator("[data-quick-add-game]").count()) > 0);
+  // UX-3: the platform is offered when the game has more than one; the region as a choice only
+  // where the catalog has releases with it, else as the collector's own record in Additional details.
+  const platforms = dialog.locator('fieldset:has(> legend:text-is("Platform"))');
+  if (await platforms.count()) await platforms.locator("label").filter({ hasText: new RegExp(`^${esc(platform)}`) }).first().click();
+  await eventually(async () => (await dialog.locator("[data-quick-add-regions], [data-quick-add-region], [data-own-region]").count()) > 0);
+  if (await dialog.locator("[data-quick-add-regions]").count()) await dialog.locator("label").filter({ hasText: new RegExp(`^${esc(region)}$`) }).first().click();
+  else if (await dialog.locator("[data-own-region]").count()) {
+    await dialog.locator("summary", { hasText: "Additional details" }).click();
+    await dialog.locator("[data-own-region] select").selectOption({ label: region });
+  }
   await dialog.getByRole("button", { name: "Add to collection" }).click();
   const done = await eventually(async () => (await dialog.locator("[data-quick-add-done]").count()) === 1);
   await page.keyboard.press("Escape");

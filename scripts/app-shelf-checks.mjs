@@ -40,11 +40,11 @@ if (scratch) requireStack("scratch", "the shelf regression add-on");
 const WORLD = scratch ? "Fixture Shelf World" : "Super Mario World";
 const BANDIT = scratch ? "Fixture Shelf Bandit" : "Crash Bandicoot";
 
-/** The copies standing on a shelf: its item links (class "group relative mt-5…"), each to a copy's page. */
+/** The copies standing on a shelf: its item links (UX-5: marked data-shelf-item), each to a copy's page. */
 const shelfIds = (html) =>
   [...html.matchAll(/<a\s[^>]*>/g)]
     .map((m) => m[0])
-    .filter((tag) => tag.includes('class="group relative mt-5'))
+    .filter((tag) => tag.includes("data-shelf-item"))
     .map((tag) => /href="\/collection\/([0-9a-f-]{36})"/.exec(tag)?.[1])
     .filter(Boolean);
 /** The featured lineup at the top of a shelf (featured-hero.tsx), or "" when the platform has none. */
@@ -318,7 +318,8 @@ async function small() {
   const hucardAt = pceShelf.indexOf(`href="/collection/${ids.pce}"`);
   const hucardMedia = /<div[^>]*data-media="([^"]+)"[^>]*data-label="([^"]+)"/.exec(pceShelf.slice(hucardAt))?.slice(1) ?? [];
   check("with its label area left blank: no generated label on a HuCard", hucardAt >= 0 && hucardMedia.join() === "hucard:NTSC-J,blank", hucardMedia.join());
-  check("other platforms' copies keep their labels as before", ps.html.replace(heroOf(ps.html), "").includes('data-label="generated"'));
+  // UX-7 (product owner): no generated label art on any shell; the recess is blank without an approved label.
+  check("other platforms' copies: their original shell, the recess blank (no generated label)", ps.html.replace(heroOf(ps.html), "").includes('data-label="blank"') && !ps.html.includes('data-label="generated"'));
   const gamecube = await user.browser.get("/collection/systems/gamecube");
   check("a platform with no copies yet is an empty shelf", gamecube.response.status === 200 && plain(gamecube.html).includes("This shelf is waiting for its first game"));
 
@@ -509,7 +510,11 @@ async function large() {
   for (let i = 0; i < 260; i += 1) await add(user, snes[i % snes.length], completeness[i % completeness.length] ? { completeness: completeness[i % completeness.length] } : {});
   const shelf = await user.browser.get("/collection/systems/snes");
   const ids = shelfIds(shelf.html);
-  check("a shelf of 260 copies loads every one, across the collection function's pages of 100", shelf.response.status === 200 && ids.length === 260 && new Set(ids).size === 260, `${ids.length}`);
+  // UX-5: the shelf is given every copy (each copy's page is in the page's data), and draws them
+  // SHELF_PAGE (48) at a time, with "Show more" for the rest; the browser check opens them all.
+  const delivered = new Set([...shelf.html.matchAll(/\/collection\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/g)].map((m) => m[1]));
+  check("a shelf of 260 copies loads every one, across the collection function's pages of 100", shelf.response.status === 200 && delivered.size === 260, `${delivered.size}`);
+  check("and draws the first 48, each once, saying how many there are", ids.length === 48 && new Set(ids).size === 48 && plain(shelf.html).includes("Showing 48 of 260 copies") && shelf.html.includes("Show 48 more copies"), `${ids.length}`);
   check("and no copy note says it was cut short", !plain(shelf.html).includes("This shelf shows your first"));
   check("208 of its copies are North American and 52 PAL: North American cartridges in the lineup", heroOf(shelf.html).includes('data-featured-shell="NTSC-U"'));
   await shot(user, "13-snes-shelf-large", "/collection/systems/snes", { full: false });

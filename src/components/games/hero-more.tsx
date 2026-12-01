@@ -9,10 +9,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 /**
  * M17b: the hero's "More" menu. "Wishlist options…" opens the My Copies tab at the
  * wishlist panel (a platform, a region or one release, priority and note), on demand
- * rather than as a form beside the game; "Add step by step" opens the step-by-step add.
+ * rather than as a form beside the game; "Add step by step" opens the step-by-step add (UX-7:
+ * not once the game is owned on this platform: more copies are added from My Collection).
  * Nothing here adds or wishes by itself.
  */
-export function HeroMore({ stepByStepHref, title }: { stepByStepHref: string; title: string }) {
+export function HeroMore({ stepByStepHref, title }: { stepByStepHref: string | null; title: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -31,12 +32,14 @@ export function HeroMore({ stepByStepHref, title }: { stepByStepHref: string; ti
           <Heart aria-hidden="true" />
           Wishlist options…
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={stepByStepHref}>
-            <ListChecks aria-hidden="true" />
-            Add step by step
-          </Link>
-        </DropdownMenuItem>
+        {stepByStepHref ? (
+          <DropdownMenuItem asChild>
+            <Link href={stepByStepHref}>
+              <ListChecks aria-hidden="true" />
+              Add step by step
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PRIORITIES } from "@/features/wishlist/format";
-import { hasWishlistFilters, type WishlistParams, wishlistQuery, WISHLIST_SORTS } from "@/features/wishlist/params";
+import { DEFAULT_WISHLIST_PARAMS, hasWishlistFilters, type WishlistParams, wishlistHref, wishlistQuery, WISHLIST_SORTS } from "@/features/wishlist/params";
 
 function Choice({ id, name, label, value, children }: { id: string; name: string; label: string; value: string; children: React.ReactNode }) {
   return (
@@ -33,6 +33,8 @@ function Choice({ id, name, label, value, children }: { id: string; name: string
 export function WishlistFilters({ params, platforms, regions }: { params: WishlistParams; platforms: { slug: string; name: string }[]; regions: { code: string; label: string }[] }) {
   return (
     <Form key={wishlistQuery({ ...params, cursor: null })} action="/collection/wishlist" role="search" aria-label="Your wishlist" className="mb-4 flex flex-col gap-3">
+      {/* UX-6: a search or filter keeps the view it was made in. */}
+      {params.view === "list" ? <input type="hidden" name="view" value="list" /> : null}
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -86,7 +88,7 @@ export function WishlistFilters({ params, platforms, regions }: { params: Wishli
       <p className="text-xs text-muted-foreground">A platform or region filter shows only the wishes that name one.</p>
       {hasWishlistFilters(params) ? (
         <p className="text-sm">
-          <Link href={params.sort === "priority" ? "/collection/wishlist" : `/collection/wishlist?sort=${params.sort}`} className="text-primary-text underline underline-offset-4">
+          <Link href={wishlistHref({ ...DEFAULT_WISHLIST_PARAMS, sort: params.sort, view: params.view })} className="text-primary-text underline underline-offset-4">
             Clear search and filters
           </Link>
         </p>

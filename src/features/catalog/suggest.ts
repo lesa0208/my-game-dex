@@ -27,7 +27,26 @@ export type Suggestion = {
   platforms: string[];
   /** Why it matched, when it wasn't the title: "Also known as Mario 4", "Product code SNS-MW-USA". */
   note: string | null;
+  /** UX-1: the game, so the suggest route can add its cover. */
+  gameId: string;
+  /** UX-1: a game, or a release found by product code or barcode (never shown with the game's cover). */
+  kind: "game" | "release";
+  /** UX-1: the platform whose console stands in when there's no cover: the release's, or the game's first. */
+  platform: string | null;
+  /**
+   * UX-1: the game's cover, as the app's own image route address. Added by the suggest route,
+   * only while the provider's media are cleared (getProviderMetadata); null otherwise.
+   */
+  image: string | null;
 };
+
+/**
+ * UX-1: each game suggestion with its cover address, where `covers` (cleared covers only, by game)
+ * has one. A release suggestion keeps none: a game-level cover is never a release's own artwork.
+ */
+export function withCovers(suggestions: readonly Suggestion[], covers: ReadonlyMap<string, string>): Suggestion[] {
+  return suggestions.map((s) => ({ ...s, image: s.kind === "game" ? (covers.get(s.gameId) ?? null) : null }));
+}
 
 /** The query as it will be sent, or null when it's too short to suggest anything. */
 export function suggestQuery(input: string): string | null {
@@ -69,10 +88,25 @@ export function toSuggestions(results: readonly SearchResult[]): Suggestion[] {
         year,
         platforms: [item.release.platform.shortName],
         note: `${code} · ${item.release.region.label}`,
+        gameId: item.game.id,
+        kind: "release",
+        platform: item.release.platform.slug,
+        image: null,
       });
     } else {
       const note = item.matched ? `${item.matched.source === "alias" ? "Also known as" : "Released as"} ${item.matched.title}` : null;
-      out.push({ key, href: `/games/${item.game.slug}`, title: item.game.title, year, platforms: item.platforms.map((p) => p.shortName), note });
+      out.push({
+        key,
+        href: `/games/${item.game.slug}`,
+        title: item.game.title,
+        year,
+        platforms: item.platforms.map((p) => p.shortName),
+        note,
+        gameId: item.game.id,
+        kind: "game",
+        platform: item.platforms[0]?.slug ?? null,
+        image: null,
+      });
     }
     if (out.length === SUGGEST_LIMIT) break;
   }

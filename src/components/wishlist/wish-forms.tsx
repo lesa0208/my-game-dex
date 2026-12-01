@@ -1,11 +1,12 @@
 "use client";
 
-import { CircleAlert, CircleCheck, Heart, Trash2 } from "lucide-react";
+import { CircleAlert, CircleCheck, Heart, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
-import { addWish, addWishFromForm, type AddWishState, type EditWishState, removeWish, updateWish } from "@/features/wishlist/actions";
+import { uuidv7 } from "@/features/collection/uuid";
+import { addWish, addWishFromForm, type AddWishState, type EditWishState, removeWish, removeWishNow, updateWish } from "@/features/wishlist/actions";
 import { type WishlistParams, wishHref, wishlistQuery } from "@/features/wishlist/params";
 import type { WishlistLevel } from "@/features/wishlist/types";
 
@@ -113,21 +114,86 @@ export function AddWishForm({
 }
 
 /**
- * "Want this release": one exact catalog release, kept apart from adding a copy to the
- * collection. Once wanted, it links to the entry instead.
+ * "Want this edition": one exact catalog release, kept apart from adding a copy to the
+ * collection. UX-7: a toggle. Once wanted, it shows the filled heart, and pressing it removes
+ * exactly that edition's wish (no other wish for the game); its entry stays a link away (Edit).
+ * Each removal starts a fresh form, so wanting it again makes a new entry.
  */
 export function WantReleaseForm({ releaseId, label, initialItemId, wishId }: { releaseId: string; label: string; initialItemId: string; wishId: string | null }) {
+  const [round, setRound] = useState({ key: 0, itemId: initialItemId, wishId, removed: false });
+  return (
+    <WantReleaseToggle
+      key={round.key}
+      releaseId={releaseId}
+      label={label}
+      initialItemId={round.itemId}
+      wishId={round.wishId}
+      removed={round.removed}
+      onRemoved={() => setRound((r) => ({ key: r.key + 1, itemId: uuidv7(), wishId: null, removed: true }))}
+    />
+  );
+}
+
+function WantReleaseToggle({
+  releaseId,
+  label,
+  initialItemId,
+  wishId,
+  removed,
+  onRemoved,
+}: {
+  releaseId: string;
+  label: string;
+  initialItemId: string;
+  wishId: string | null;
+  removed: boolean;
+  onRemoved: () => void;
+}) {
   const [state, action, pending] = useActionState(addKeepingId, { status: "idle", message: null, itemId: initialItemId, wishId });
+  const [removing, startRemoving] = useTransition();
+  const [failure, setFailure] = useState<string | null>(null);
   const wanted = state.wishId;
   if (wanted) {
     return (
-      <span role="status" className="inline-flex flex-wrap items-center gap-x-1.5 text-xs">
-        <Heart aria-hidden="true" className="size-3.5 fill-primary text-primary" />
-        <span className="font-medium">{state.status === "added" ? "Added to your wishlist" : "On your wishlist"}</span>
-        <Link href={wishHref(wanted)} className="inline-flex min-h-6 min-w-6 items-center px-1 text-primary-text underline underline-offset-4" aria-label={`View or edit your wish for ${label}`}>
-          Edit
-        </Link>
-      </span>
+      <div className="flex flex-col items-end gap-1">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="text-primary-text"
+            aria-pressed="true"
+            aria-disabled={removing || undefined}
+            aria-label={`On your wishlist: ${label}. Press to remove it`}
+            data-want-edition="wanted"
+            onClick={() => {
+              if (removing) return;
+              setFailure(null);
+              startRemoving(async () => {
+                try {
+                  const result = await removeWishNow(wanted);
+                  if (result.status === "removed" || result.status === "already") onRemoved();
+                  else setFailure(result.message);
+                } catch {
+                  setFailure("We couldn't confirm the wish was removed. Try again.");
+                }
+              });
+            }}
+          >
+            {removing ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Heart aria-hidden="true" className="fill-current" />}
+            {removing ? "Removing…" : "On your wishlist"}
+          </Button>
+          <Link href={wishHref(wanted)} className="inline-flex min-h-6 min-w-6 items-center px-1 text-xs text-primary-text underline underline-offset-4" aria-label={`View or edit your wish for ${label}`}>
+            Edit
+          </Link>
+        </div>
+        <span role="status" aria-live="polite" className="text-right text-xs text-muted-foreground">
+          {state.status === "added" ? "Added to your wishlist" : null}
+        </span>
+        <span role="alert" aria-live="assertive" className="text-right text-xs text-destructive">
+          {failure}
+        </span>
+      </div>
     );
   }
   return (
@@ -144,10 +210,13 @@ export function WantReleaseForm({ releaseId, label, initialItemId, wishId }: { r
       <input type="hidden" name="item_id" value={state.itemId} />
       <input type="hidden" name="level" value="release" />
       <input type="hidden" name="release_id" value={releaseId} />
-      <Button type="submit" variant="outline" size="sm" aria-disabled={pending || undefined} aria-label={`Want this release: ${label}`}>
+      <Button type="submit" variant="outline" size="sm" aria-pressed="false" aria-disabled={pending || undefined} aria-label={`Want this edition: ${label}`} data-want-edition="">
         <Heart aria-hidden="true" />
-        {pending ? "Adding…" : "Want this release"}
+        {pending ? "Adding…" : "Want this edition"}
       </Button>
+      <span role="status" aria-live="polite" className="text-right text-xs text-muted-foreground">
+        {removed ? "Removed from your wishlist" : null}
+      </span>
       <span role="alert" aria-live="assertive" className="text-right text-xs text-destructive">
         {state.status === "error" || state.status === "signed_out" ? state.message : null}
       </span>

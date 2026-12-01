@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { ConsoleArt } from "@/components/shelf/console-art";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NO_VERIFIED_RELEASE, releaseCountLabel } from "@/features/catalog/format";
+import { editionCountLabel, NO_VERIFIED_RELEASE } from "@/features/catalog/format";
 import type { PickerRelease } from "@/features/catalog/types";
 import { editionKey, fastAddHref } from "@/features/collection/fast-add";
 import { approvedReleaseImageFor } from "@/features/media/registry";
@@ -46,11 +46,12 @@ export function PhysicalReleases({
   return (
     <section aria-labelledby="physical-releases" className="rounded-2xl border border-white/10 bg-card/60 p-4 sm:p-6" data-physical-releases="">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
+        {/* UX-2: "Editions", a collector's word for the catalog's published physical releases. */}
         <h2 id="physical-releases" className="text-lg font-semibold tracking-tight">
-          Physical releases
+          Editions
         </h2>
         {/* Said once: when there's none, the paragraph below says so. */}
-        {overview.releaseCount ? <p className="text-sm text-muted-foreground">{releaseCountLabel(overview.releaseCount)}</p> : null}
+        {overview.releaseCount ? <p className="text-sm text-muted-foreground">{editionCountLabel(overview.releaseCount)}</p> : null}
       </div>
       {overview.groups.length === 0 ? (
         // Said briefly, once: no release is verified yet, and a copy can still be added.
@@ -87,7 +88,7 @@ export function PhysicalReleases({
                   <h3 id={`releases-${platform.slug}`} className="flex items-center gap-2 font-medium">
                     {consoleKind ? <ConsoleArt kind={consoleKind} sizes="40px" className="h-6 w-8 shrink-0" /> : null}
                     {platform.name}
-                    <span className="text-sm font-normal text-muted-foreground">{releaseCountLabel(releases.length)}</span>
+                    <span className="text-sm font-normal text-muted-foreground">{editionCountLabel(releases.length)}</span>
                   </h3>
                   {renderPlatformNote ? <div className="empty:hidden">{renderPlatformNote(platform)}</div> : null}
                   <ul className="mt-3 grid gap-3 lg:grid-cols-2">

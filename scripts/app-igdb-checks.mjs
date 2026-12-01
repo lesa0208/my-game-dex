@@ -328,7 +328,7 @@ try {
   await igdb("withdraw", "--note", "M18a checks: clearance withdrawn");
   await page.goto(`${origin}/games/quiet-meadow`, { waitUntil: "networkidle" });
   const noData = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-  check("withdrawing clearance: no IGDB text or facts from the next request", !noData.includes(SUMMARY) && (await page.locator("[data-provider-facts]").count()) === 0 && noData.includes("No description yet."));
+  check("withdrawing clearance: no IGDB text or facts from the next request", !noData.includes(SUMMARY) && (await page.locator("[data-provider-facts]").count()) === 0 && !noData.includes("About the Game") && (await page.locator('[data-game-platforms][data-summary="none"]').count()) === 1);
   await page.goto(`${origin}/explore?q=quiet+meadow`, { waitUntil: "networkidle" });
   check("and no cover on Explore", (await page.locator('[data-game-card="Quiet Meadow"]').count()) === 1 && (await page.locator("[data-cover=igdb]").count()) === 0);
 

@@ -228,7 +228,9 @@ try {
     await releasesTab(desk, GAMES.vale);
     const group = desk.locator('[data-release-group="snes"]:visible');
     check("the SNES group lists all 7 releases, each its own card, none merged", (await group.locator("[data-release-card]").count()) === 7);
-    check("headings nest: Physical releases (h2), the platform (h3), each release (h4)", (await desk.getByRole("heading", { level: 2, name: "Physical releases" }).count()) === 1 && (await group.getByRole("heading", { level: 3 }).innerText()).startsWith("Super Nintendo") && (await group.getByRole("heading", { level: 4 }).count()) === 7);
+    check("headings nest: Editions (h2), the platform (h3), each release (h4)", (await desk.getByRole("heading", { level: 2, name: "Editions" }).count()) === 1 && (await group.getByRole("heading", { level: 3 }).innerText()).startsWith("Super Nintendo") && (await group.getByRole("heading", { level: 4 }).count()) === 7);
+    // UX-2: the tab is "Editions", with its count; the address keeps #releases.
+    check("the tab is Editions, with its count", (await desk.getByRole("tab", { name: /^Editions\s*\(?\d+/ }).count()) === 1 && (await desk.getByRole("tab", { name: /Physical Releases/ }).count()) === 0);
     check("each card is named by its platform and region", (await card(desk, ids.us).getAttribute("aria-labelledby")) && (await card(desk, ids.us).getByRole("heading", { level: 4 }).innerText()).replace(/\s+/g, " ") === "SNES NTSC-U/C");
     check("regions as recorded: NTSC-U/C, PAL and NTSC-J cards", (await card(desk, ids.eu).getByRole("heading").innerText()).includes("PAL") && (await card(desk, ids.jp).getByRole("heading").innerText()).includes("NTSC-J"));
     check("North America: the neutral North American Game Pak; Europe and Japan: the PAL / Super Famicom cartridge", (await media(desk, ids.us)) === "shell:snes-cart:NTSC-U" && (await media(desk, ids.eu)) === "shell:snes-cart:PAL" && (await media(desk, ids.jp)) === "shell:snes-cart:NTSC-J");
@@ -362,7 +364,7 @@ try {
     check("its accessible name says they're copies linked to this exact release, and where to see them", /You own 2 of this release: copies linked to this exact release\. See My Copies/.test((await card(mine, ids.us).locator("[data-release-owned]").evaluate((a) => a.textContent)).replace(/\s+/g, " ")));
     check("the SNES group notes the copy whose exact release isn't identified, without assigning it", (await mine.locator('[data-release-group="snes"] [data-platform-unidentified]').getAttribute("data-platform-unidentified")) === "1" && (await mine.locator("[data-platform-unidentified]").innerText()).includes("1 of your copies on SNES isn't linked to a release yet (exact release not identified), so no card below counts it."));
     check("each card's add action is worded for the collector: Add to collection", (await card(mine, ids.us).locator("[data-release-add]").evaluate((a) => [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim())) === "Add to collection" && (await card(mine, ids.us).getByRole("link", { name: /^Add to collection ?, a copy of this release: SNES, NTSC-U\/C$/ }).count()) === 1);
-    check("Want this release stays a separate action beside it", (await card(mine, ids.us).getByRole("button", { name: /^Want this release: / }).count()) === 1);
+    check("Want this edition stays a separate action beside it", (await card(mine, ids.us).getByRole("button", { name: /^Want this edition: / }).count()) === 1);
     check("Add to collection still opens the add steps with this release chosen (no new write path)", new URL(await card(mine, ids.us).locator("[data-release-add]").getAttribute("href"), origin).searchParams.get("release") === ids.us);
     // The desktop grid as a person sees it (a full-page capture repeats the sticky header mid-page).
     await mine.setViewportSize({ width: 1440, height: 1800 });
@@ -382,7 +384,7 @@ try {
       check(`${size.width}px: the cards are one column`, columns === 1);
       if (name !== "tablet") {
         const heights = await p.locator('[data-release-card] [data-release-add]:visible, [data-release-card] summary:visible, [data-release-actions] button:visible').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-        check(`${size.width}px: Add to collection, Want this release and More details are at least 44 px tall`, heights.length > 0 && heights.every((h) => h >= 44));
+        check(`${size.width}px: Add to collection, Want this edition and More details are at least 44 px tall`, heights.length > 0 && heights.every((h) => h >= 44));
         const notice = p.locator('[data-release-group="snes"] [data-platform-unidentified]');
         check(`${size.width}px: the unlinked-copy notice is short on phones, with its link`, (await notice.innerText()).replace(/\s+/g, " ").trim() === "1 SNES copy has no identified release. Review in My Copies" && (await notice.getByRole("link", { name: "Review in My Copies" }).getAttribute("href")) === "#my-copies");
         const mediaNote = p.locator("[data-physical-releases]:visible [data-releases-media-note]");
@@ -432,7 +434,7 @@ try {
     const text = plain(addPage.html);
     check("its add page says it can't be added as the exact copy, and that nothing was added",
       addPage.html.includes("data-exact-copy-unavailable") && text.includes("This release can't be added as your exact copy yet") && text.includes("Nothing has been added"));
-    // The add-copy form records the copy's details; "Want this release" (also a release form) stays, by design.
+    // The add-copy form records the copy's details; "Want this edition" (also a release form) stays, by design.
     const exactForms = forms(addPage.html).filter((f) => "release_id" in f.hidden && f.names.includes("completeness"));
     const wantForm = forms(addPage.html).some((f) => "release_id" in f.hidden && !f.names.includes("completeness"));
     const claimForm = forms(addPage.html).find((f) => "game_id" in f.hidden && "item_id" in f.hidden);

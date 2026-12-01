@@ -21,6 +21,8 @@ export type CardContext = {
   owned: Map<string, number>;
   /** One of the collector's wishlist entries per wanted game. */
   wished: Map<string, string>;
+  /** UX-7: how many wishlist entries the collector has per wanted game. */
+  wishCounts: Map<string, number>;
   /** The platform Explore is filtered to, when any. */
   platform: string | null;
   returnPath: string;
@@ -79,13 +81,26 @@ export function GameCard({ item, context }: { item: SearchResult; context: CardC
 
   return (
     <article className="group/card flex w-full flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141319] transition-colors hover:border-primary/40 motion-reduce:transition-none" data-game-card={item.game.title}>
-      <Link href={href} tabIndex={-1} aria-hidden="true" className="relative block aspect-[16/9] overflow-hidden shelf-wall max-[479px]:aspect-[2/1]">
+      {/* UX-7: one artwork area for every card of the grid (4:3), filled edge to edge. */}
+      <Link href={href} tabIndex={-1} aria-hidden="true" className="relative block aspect-[4/3] overflow-hidden shelf-wall">
         <span aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(70%_80%_at_50%_100%,rgb(139_92_246/0.28),transparent_70%)]" />
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-amber-100/40 shadow-[0_0_10px_2px_rgb(255_190_120/0.2)]" />
         {cover ? (
           // M18a: the game's cover art from IGDB: game artwork, not a photo of any release.
-          <span className="absolute inset-y-[7%] left-1/2 aspect-[264/374] -translate-x-1/2 overflow-hidden rounded-md shadow-[0_14px_22px_rgb(0_0_0/0.7)] ring-1 ring-white/10 transition-transform duration-300 group-hover/card:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/card:translate-y-0" data-cover="igdb">
-            <Image src={igdbImageUrl(cover, "cover_big")} unoptimized alt="" fill sizes="(min-width: 1280px) 150px, (min-width: 480px) 22vw, 40vw" className="object-cover" />
+          // UX-7 (product owner): the artwork fills the card's upper area. The cover itself is
+          // shown whole (never cropped or stretched) at the area's full height; the same cover,
+          // enlarged and softened, fills the width behind it.
+          <span className="absolute inset-0" data-cover="igdb">
+            <Image src={igdbImageUrl(cover, "cover_big")} unoptimized alt="" fill sizes="(min-width: 1280px) 360px, (min-width: 480px) 45vw, 90vw" className="scale-110 object-cover opacity-55 blur-2xl" />
+            <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(180deg,rgb(20_19_25/0.15),rgb(20_19_25/0.55))]" />
+            <Image
+              src={igdbImageUrl(cover, "cover_big")}
+              unoptimized
+              alt=""
+              fill
+              sizes="(min-width: 1280px) 260px, (min-width: 480px) 33vw, 70vw"
+              className="object-contain drop-shadow-[0_12px_18px_rgb(0_0_0/0.6)] transition-transform duration-300 group-hover/card:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/card:translate-y-0"
+            />
           </span>
         ) : consoles.length ? (
           consoles.map((kind, i) => (
@@ -161,6 +176,8 @@ export function GameCard({ item, context }: { item: SearchResult; context: CardC
             presetPlatform={presetPlatform}
             owned={owned}
             wishId={context.wished.get(item.game.id) ?? null}
+            wishCount={context.wishCounts.get(item.game.id) ?? 0}
+            ownedHref={`/collection?q=${encodeURIComponent(item.game.title)}`}
             returnPath={context.returnPath}
             autoOpen={intent}
           />

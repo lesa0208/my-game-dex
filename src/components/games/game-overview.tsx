@@ -1,10 +1,10 @@
-import { ArrowUpRight, BookOpen, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CREDIT_SOURCE_DOT } from "@/components/games/credit-source";
 import { ConsoleArt } from "@/components/shelf/console-art";
 import { CREDIT_FIELDS, type CreditField, type GameCredits, type WikidataFacts } from "@/features/catalog/credits";
-import { aliasKindLabel, formatCatalogDate, gameKindLabel, languageName, regionLabel, releaseCountLabel } from "@/features/catalog/format";
+import { aliasKindLabel, editionCountLabel, formatCatalogDate, gameKindLabel, languageName, regionLabel } from "@/features/catalog/format";
 import type { ProviderMetadata } from "@/features/catalog/provider-metadata";
 import type { ReleasePicker } from "@/features/catalog/types";
 import { consoleFor, type gameOverview } from "@/features/shelf/copies";
@@ -100,6 +100,7 @@ export function OverviewTab({
   const verifiedOn = (slug: string) => overview.groups.find((g) => g.platform.slug === slug)?.releases.length ?? 0;
   const anyVerified = overview.platforms.some((p) => verifiedOn(p.slug) > 0);
   const fromIgdb = !summary && provider?.summary ? provider.summary : null;
+  const described = Boolean(summary || fromIgdb);
   const aliases = game.aliases.map((alias) => ({
     key: `${alias.title}-${alias.languageCode}-${alias.regionCode}`,
     text: (
@@ -177,35 +178,33 @@ export function OverviewTab({
 
   return (
     <div className="flex flex-col gap-8 lg:gap-10">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,23rem)]">
-        <section aria-labelledby="about-game" data-summary={summary ? "yes" : fromIgdb ? "igdb" : "none"}>
-          <h2 id="about-game" className="text-xl font-semibold text-white">
-            About the Game
-          </h2>
-          {summary ? (
-            <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-pretty text-foreground/90">{summary}</p>
-          ) : fromIgdb ? (
-            <>
-              <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-pretty whitespace-pre-line text-foreground/90">{fromIgdb}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Description from{" "}
-                <a href={provider?.url ?? "https://www.igdb.com"} className="underline underline-offset-2 hover:text-foreground" rel="noopener noreferrer" target="_blank">
-                  IGDB.com
-                </a>
-                .
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-              <BookOpen aria-hidden="true" className="size-4 shrink-0" />
-              No description yet.
-            </p>
-          )}
-        </section>
+      {/* UX-2: About the Game only when there's a description; otherwise the systems stand alone. */}
+      <div className={cn("grid gap-8", described && "lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,23rem)]")}>
+        {described ? (
+          <section aria-labelledby="about-game" data-summary={summary ? "yes" : "igdb"}>
+            <h2 id="about-game" className="text-xl font-semibold text-white">
+              About the Game
+            </h2>
+            {summary ? (
+              <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-pretty text-foreground/90">{summary}</p>
+            ) : (
+              <>
+                <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-pretty whitespace-pre-line text-foreground/90">{fromIgdb}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Description from{" "}
+                  <a href={provider?.url ?? "https://www.igdb.com"} className="underline underline-offset-2 hover:text-foreground" rel="noopener noreferrer" target="_blank">
+                    IGDB.com
+                  </a>
+                  .
+                </p>
+              </>
+            )}
+          </section>
+        ) : null}
 
         {/* The game's systems in the catalog: the switcher's short names, here in full, each with
-            what the catalog has verified on it. */}
-        <section aria-labelledby="game-platforms" className="lg:border-l lg:border-white/[0.08] lg:pl-8" data-game-platforms="">
+            its editions when the catalog has any. */}
+        <section aria-labelledby="game-platforms" className={cn(described && "lg:border-l lg:border-white/[0.08] lg:pl-8")} data-game-platforms="" data-summary={described ? undefined : "none"}>
           <h2 id="game-platforms" className="text-base font-semibold text-white">
             {plural(overview.platforms.length, "Platform", "Platforms")}
           </h2>
@@ -219,7 +218,7 @@ export function OverviewTab({
                     {kind ? <ConsoleArt kind={kind} sizes="48px" className="h-7 w-10 shrink-0" /> : <span aria-hidden="true" className="w-10 shrink-0" />}
                     <span className="min-w-0 leading-tight">
                       <span className="block text-sm text-pretty text-white">{p.name}</span>
-                      {anyVerified ? <span className="block text-xs text-muted-foreground">{verified ? releaseCountLabel(verified) : "No verified release yet"}</span> : null}
+                      {anyVerified ? <span className="block text-xs text-muted-foreground">{verified ? editionCountLabel(verified) : "No editions yet"}</span> : null}
                     </span>
                   </li>
                 );
@@ -228,15 +227,13 @@ export function OverviewTab({
           ) : (
             <p className="mt-2 text-sm text-muted-foreground">Not recorded</p>
           )}
-          {/* None verified on any of them: said once, not under every platform. */}
-          {overview.platforms.length && !anyVerified ? (
-            <p className="mt-3 text-xs text-muted-foreground" data-platforms-unverified="">
-              No physical release verified on {overview.platforms.length === 1 ? "this platform" : "these platforms"} yet.
-            </p>
+          {/* UX-2: the Editions tab exists only when there are editions, and so does the way to it.
+              With none, nothing is said: adding a copy never needs one. */}
+          {anyVerified ? (
+            <a href="#releases" className="mt-3 inline-flex text-sm font-medium text-primary-text underline-offset-4 hover:underline">
+              See editions
+            </a>
           ) : null}
-          <a href="#releases" className="mt-3 inline-flex text-sm font-medium text-primary-text underline-offset-4 hover:underline">
-            See physical releases
-          </a>
         </section>
       </div>
 

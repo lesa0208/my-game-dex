@@ -28,11 +28,6 @@ export type Shell = {
   radius: string;
   /** A disc case: the insert sits behind clear plastic, so it gets a stronger sheen. */
   isCase: boolean;
-  /**
-   * Whether a copy may be drawn with a generated placeholder label. The HuCard and the SNES
-   * cartridge may not: their label area stays blank until the release's approved artwork exists.
-   */
-  generatedLabel: boolean;
   /** A blank label's tone: the dark recess of most shells, or the HuCard's light, unprinted label area. */
   blankTone: "dark" | "light";
 };
@@ -65,15 +60,9 @@ const RADIUS: Record<ShellKey, string> = {
 
 const CASE_KEYS: ReadonlySet<ShellKey> = new Set(["playstation", "saturn"]);
 
-/**
- * Shells never drawn with a generated label: the HuCard, and (after the label pilot) the SNES
- * cartridge, whose label recess is blank unless the release's approved label is printed in it.
- */
-const NO_GENERATED_LABEL: ReadonlySet<ShellKey> = new Set(["hucard", "snes-ntsc-u", "snes-pal"]);
-
 function shell(key: ShellKey): Shell {
   const card = key === "hucard";
-  return { image: IMAGES[key], label: manifest.media[key].label, radius: RADIUS[key], isCase: CASE_KEYS.has(key), generatedLabel: !NO_GENERATED_LABEL.has(key), blankTone: card ? "light" : "dark" };
+  return { image: IMAGES[key], label: manifest.media[key].label, radius: RADIUS[key], isCase: CASE_KEYS.has(key), blankTone: card ? "light" : "dark" };
 }
 
 const KEYS: Record<MediaKind, readonly ShellKey[]> = {
@@ -108,6 +97,32 @@ export function recessAspect(kind: MediaKind, region: Region) {
 /** Disc media in a jewel case, as opposed to a cartridge. */
 export function isDiscCase(kind: MediaKind) {
   return kind === "ps1-case" || kind === "saturn-case";
+}
+
+/**
+ * Each shell's height on a shelf of mixed systems, relative to the tallest (a Saturn case).
+ * The real items' heights, square-root compressed, so a Game Boy cartridge still reads
+ * clearly beside a disc case while each keeps its own proportions. (M16 Recently Added; UX-6
+ * the wishlist's shelf.)
+ */
+const SHELF_HEIGHT: Record<MediaKind, number> = {
+  "saturn-case": 1,
+  "nes-cart": 0.94,
+  "ps1-case": 0.91,
+  "snes-cart": 0.75,
+  hucard: 0.75,
+  "n64-cart": 0.71,
+  "md-cart": 0.68,
+  "gb-cart": 0.66,
+  "gba-cart": 0.48,
+};
+/** A neutral placeholder (the shell isn't decided by the record): a mid-height box. */
+const PLACEHOLDER_SHAPE = { height: 0.72, aspect: 1.3 };
+
+/** An item's relative height and its width over height on a shelf of mixed systems. */
+export function shelfShape(kind: MediaKind | null) {
+  if (!kind) return PLACEHOLDER_SHAPE;
+  return { height: SHELF_HEIGHT[kind], aspect: frameAspect(kind) };
 }
 
 /**

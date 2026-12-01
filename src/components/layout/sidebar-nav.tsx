@@ -4,15 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { activeHref, navigationItems } from "@/config/navigation";
+import { activeHref, type NavigationItem, navigationFor } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
-function SidebarNavLinks({ pathname }: { pathname: string | null }) {
-  const active = pathname === null ? null : activeHref(pathname, navigationItems);
+function SidebarNavLinks({ pathname, items }: { pathname: string | null; items: readonly NavigationItem[] }) {
+  const active = pathname === null ? null : activeHref(pathname, items);
   return (
     <nav aria-label="Main">
       <ul className="flex flex-col gap-1">
-        {navigationItems.map(({ href, icon: Icon, label }) => {
+        {items.map(({ href, icon: Icon, label }) => {
           const isActive = active === href;
           return (
             <li key={href}>
@@ -42,18 +42,19 @@ function SidebarNavLinks({ pathname }: { pathname: string | null }) {
   );
 }
 
-function ActiveSidebarNav() {
-  return <SidebarNavLinks pathname={usePathname()} />;
+function ActiveSidebarNav({ items }: { items: readonly NavigationItem[] }) {
+  return <SidebarNavLinks pathname={usePathname()} items={items} />;
 }
 
 /**
  * Below a route with a runtime param, such as /games/[slug], the pathname is only
  * known at request time, so the links render without an active item first.
  */
-export function SidebarNav() {
+export function SidebarNav({ signedIn = false }: { signedIn?: boolean }) {
+  const items = navigationFor(signedIn);
   return (
-    <Suspense fallback={<SidebarNavLinks pathname={null} />}>
-      <ActiveSidebarNav />
+    <Suspense fallback={<SidebarNavLinks pathname={null} items={items} />}>
+      <ActiveSidebarNav items={items} />
     </Suspense>
   );
 }

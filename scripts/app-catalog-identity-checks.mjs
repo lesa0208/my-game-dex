@@ -180,12 +180,12 @@ async function gameDetails() {
   const text = plain(page.html);
   people.gameText = text;
   check("the page loads for a visitor", page.response.status === 200, `${page.response.status}`);
-  // M17b: the About section labels the system "Platform", and Game Information gives the message.
-  check("its facts give the platform and the message",
-    text.includes("Platform Super Nintendo Entertainment System No physical release verified on this platform yet.") && text.includes(`Physical releases ${MESSAGE}`));
-  check("the releases section says briefly that none is recorded, and that a copy can still be added",
-    text.includes(`${MESSAGE} You can still add your copy. It's kept without a specific release.`));
-  check("no release row, product code or shell is shown", !/Want this release|SNS-|NTSC-U\/C release|PAL release/.test(text) && !resolveSegments(page.html).includes('data-media="snes-cart"'));
+  // M17b: the About section labels the system "Platform". UX-2: with no published edition, the page
+  // has no Editions tab and says nothing about releases; adding a copy is the hero's Add to Collection.
+  check("its facts give the platform, and no editions section or release message",
+    text.includes("Platform Super Nintendo Entertainment System") && !text.includes("No physical release verified") && !text.includes(MESSAGE) && !resolveSegments(page.html).includes("data-physical-releases"));
+  check("a copy can still be added from the hero", /Add to Collection/.test(text));
+  check("no release row, product code or shell is shown", !/Want this (release|edition)|SNS-|NTSC-U\/C release|PAL release/.test(text) && !resolveSegments(page.html).includes('data-media="snes-cart"'));
   check("its first release date is the catalog's", text.includes("First released") && text.includes("1994"));
   const awaiting = await visitor.get(`/games/${encodeURIComponent(psql(`select coalesce(slug, 'zqx-awaiting-evidence') from public.games where id = ${sql(G.awaiting.id)};`))}`);
   // A not-found page streams with status 200; Next marks it in the page data (as on copy pages).

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useId, useRef } from "react";
 
 import { AddedConfirmation, addedMessage, type AddedPlatform, NextGameSearch } from "@/components/collection/added-next";
-import { CopyFields, EMPTY_COPY, selectClassName } from "@/components/collection/copy-fields";
+import { AddCopyFields } from "@/components/collection/add-copy-fields";
+import { selectClassName } from "@/components/collection/copy-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AddCopyState } from "@/features/collection/actions";
@@ -24,7 +25,8 @@ const addClaimFromPage = keepingIdOnFailure(addClaim);
 /**
  * M12b: adds a copy that isn't linked to a catalog release (an M12a unidentified copy),
  * with the platform, region and edition chosen in the steps above. With `edition` set
- * to "other", the owner types it here. Optional details are collapsed.
+ * to "other", the owner types it here. Completeness and overall condition are in view, the
+ * rest collapsed (UX-3).
  *
  * As AddCopyForm: the copy's id comes from the server render and is reused for a repeat
  * of the same submission, so a double click or retry can't add two copies, and an
@@ -80,7 +82,7 @@ export function AddClaimForm({
           const data = new FormData(event.currentTarget);
           startTransition(() => action(data));
         }}
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         aria-describedby={`${id}-count`}
       >
         <input type="hidden" name="item_id" value={state.itemId} />
@@ -131,6 +133,8 @@ export function AddClaimForm({
           </div>
         ) : null}
 
+        <AddCopyFields mediumLabel="Game" pieces={[]} currencies={currencies} defaultCurrency={defaultCurrency} maxDate={maxDate} />
+
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" className="h-10" aria-disabled={pending || undefined}>
             <Plus aria-hidden="true" />
@@ -162,15 +166,6 @@ export function AddClaimForm({
             </p>
           ) : null}
         </div>
-
-        <details className="rounded-lg border">
-          <summary className="flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-sm font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-ring">
-            More details <span className="ml-1 font-normal text-muted-foreground">(optional)</span>
-          </summary>
-          <div className="flex flex-col gap-5 border-t p-3">
-            <CopyFields values={{ ...EMPTY_COPY, currency: defaultCurrency }} mediumLabel="Game" pieces={[]} currencies={currencies} maxDate={maxDate} />
-          </div>
-        </details>
       </form>
       {added && platform ? <NextGameSearch platform={platform} /> : null}
     </div>

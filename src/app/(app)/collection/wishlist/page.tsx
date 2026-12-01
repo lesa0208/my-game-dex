@@ -1,20 +1,22 @@
-import { CircleCheck, Heart, Library, Plus, PlugZap, SearchX, TimerReset } from "lucide-react";
+import { CircleCheck, Heart, LayoutGrid, List, Plus, PlugZap, SearchX, TimerReset } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PageLayout } from "@/components/layout/page-layout";
+import { HomeContainer } from "@/components/home/home-parts";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { wishRegions } from "@/components/wishlist/game-wishlist";
 import { WishlistFilters, WishlistFiltersSkeleton } from "@/components/wishlist/wishlist-filters";
 import { WishlistList, WishlistListSkeleton } from "@/components/wishlist/wishlist-list";
+import { WishlistShelf } from "@/components/wishlist/wishlist-shelf";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { getSubmissionOptions } from "@/features/submissions/queries";
 import { priorityLabel } from "@/features/wishlist/format";
 import { DEFAULT_WISHLIST_PARAMS, readWishlistNotice, readWishlistParams, type WishlistNotice, type WishlistParams, wishlistHref } from "@/features/wishlist/params";
 import { getMyWishlist } from "@/features/wishlist/queries";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Wishlist",
@@ -41,6 +43,35 @@ function Unavailable() {
     <EmptyState icon={PlugZap} title="Your wishlist isn't available">
       It can&apos;t be loaded right now. Try again later.
     </EmptyState>
+  );
+}
+
+/**
+ * UX-6: Shelf or List, as links (each view has its own URL, kept through search, filters and
+ * pages), in the collection shelf's Shelf/List style.
+ */
+function ViewSwitch({ params }: { params: WishlistParams }) {
+  const views = [
+    { value: "shelf", label: "Shelf", icon: LayoutGrid },
+    { value: "list", label: "List", icon: List },
+  ] as const;
+  return (
+    <nav aria-label="Wishlist view" className="flex rounded-lg border border-input bg-input/20 p-1" data-wishlist-view="">
+      {views.map(({ value, label, icon: Icon }) => (
+        <Link
+          key={value}
+          href={wishlistHref({ ...params, view: value })}
+          aria-current={params.view === value ? "page" : undefined}
+          className={cn(
+            "flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring",
+            params.view === value ? "bg-primary-solid text-primary-solid-foreground shadow-[0_0_16px_-4px_rgb(139_92_246/0.8)]" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Icon aria-hidden="true" className="size-4" />
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -94,9 +125,12 @@ async function WishlistResults({ params, notice }: { params: WishlistParams; not
   return (
     <>
       {noticeBanner}
-      <p className="mb-4 text-sm text-muted-foreground">
-        {total === 1 ? "1 wish" : `${total.toLocaleString("en")} wishes`} in all. Private: only you can see your wishlist.
-      </p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {total === 1 ? "1 wish" : `${total.toLocaleString("en")} wishes`} in all. Private: only you can see your wishlist.
+        </p>
+        <ViewSwitch params={params} />
+      </div>
       <WishlistFilters params={params} platforms={platforms} regions={regions} />
       {items.length === 0 ? (
         params.cursor ? (
@@ -117,7 +151,7 @@ async function WishlistResults({ params, notice }: { params: WishlistParams; not
             title="No wishes match"
             action={
               <Button asChild variant="secondary" size="lg">
-                <Link href={wishlistHref({ ...DEFAULT_WISHLIST_PARAMS, sort: params.sort })}>Clear search and filters</Link>
+                <Link href={wishlistHref({ ...DEFAULT_WISHLIST_PARAMS, sort: params.sort, view: params.view })}>Clear search and filters</Link>
               </Button>
             }
           >
@@ -129,7 +163,7 @@ async function WishlistResults({ params, notice }: { params: WishlistParams; not
           <h2 id="wishlist-results" className="mb-3 text-sm font-medium text-muted-foreground">
             {describe(params, platforms, regions)}
           </h2>
-          <WishlistList items={items} params={params} />
+          {params.view === "list" ? <WishlistList items={items} params={params} /> : <WishlistShelf items={items} params={params} />}
           {params.cursor || nextCursor ? (
             <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-2">
               {params.cursor ? (
@@ -173,26 +207,26 @@ async function WishlistView({ searchParams }: { searchParams: PageProps<"/collec
   );
 }
 
+/**
+ * UX-6: the wishlist, a shelf of the games the collector wants (the list stays a view away),
+ * in the collection's own column. Its header stays simple: where it belongs, its name, and
+ * the way to find games.
+ */
 export default function WishlistPage({ searchParams }: PageProps<"/collection/wishlist">) {
   return (
-    <PageLayout>
-      <div className="p-4 md:p-0">
+    <HomeContainer>
+      <div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs text-muted-foreground">
-              <Link href="/collection" className="hover:text-foreground hover:underline">
+              {/* UX-5: My Collection is the collection's overview. */}
+              <Link href="/home" className="hover:text-foreground hover:underline">
                 My Collection
               </Link>
             </p>
-            <h1 className="text-xl font-semibold tracking-tight">Wishlist</h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Wishlist</h1>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="lg">
-              <Link href="/collection">
-                <Library aria-hidden="true" />
-                My Collection
-              </Link>
-            </Button>
             <Button asChild variant="secondary" size="lg">
               <Link href="/explore">
                 <Plus aria-hidden="true" />
@@ -213,6 +247,6 @@ export default function WishlistPage({ searchParams }: PageProps<"/collection/wi
           <WishlistView searchParams={searchParams} />
         </Suspense>
       </div>
-    </PageLayout>
+    </HomeContainer>
   );
 }

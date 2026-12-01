@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleCheck, Info, Lock, PlugZap, TriangleAlert, UserRoundX } from "lucide-react";
+import { ArrowLeft, CircleCheck, Copy as CopyIcon, Info, Lock, PlugZap, Plus, TriangleAlert, UserRoundX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { packagingLabel } from "@/features/catalog/packaging";
@@ -12,9 +12,11 @@ import { AddAnotherPrivateCopyForm, type CatalogCandidate, LinkToCatalogForm, Pr
 import { MoveCopySection } from "@/components/collection/move-copy-section";
 import { RemoveCopyForm } from "@/components/collection/remove-copy-form";
 import { RemovePieceRecordForm } from "@/components/collection/remove-piece-record-form";
-import { CatalogCover } from "@/components/games/catalog-cover";
+import { GameMedia } from "@/components/shelf/game-media";
+import { copyMedia } from "@/features/shelf/copies";
 import { PageLayout } from "@/components/layout/page-layout";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { CURRENCIES } from "@/features/collection/currencies";
@@ -37,7 +39,8 @@ import {
   releaseLine,
 } from "@/features/collection/details";
 import { collectionHref, type CollectionParams, collectionQuery, copyHref, readCollectionParams, readMoveParams } from "@/features/collection/list-params";
-import { getMediaCategory, getMyCopy, getMyCopyHistory, getMyDefaultCurrency, getMyPreservedClaim, getMyReleaseCopies } from "@/features/collection/queries";
+import { fastAddHref } from "@/features/collection/fast-add";
+import { getMediaCategory, getMyCopy, getMyCopyHistory, getMyDefaultCurrency, getMyGameOwnership, getMyPreservedClaim, getMyReleaseCopies } from "@/features/collection/queries";
 import { getMySubmissionForRelease, getMySubmissions, getPublishedGame, getSubmissionOptions } from "@/features/submissions/queries";
 import { exclusionReasonLabel, withListedPieces } from "@/features/exclusion/form";
 import { getMyPreservedRelease } from "@/features/exclusion/queries";
@@ -150,7 +153,7 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   // publish (a submitted new game). Only a published game can have copies without a
   // release (private.can_claim), so its identity can't be changed until it's moved.
   const awaiting = copy.status === "pending" || copy.status === "not_approved";
-  const [category, siblings, defaultCurrency, submissionId, options, history, publishedGame, privateCopies, privateWikidata] = await Promise.all([
+  const [category, siblings, defaultCurrency, submissionId, options, history, publishedGame, privateCopies, privateWikidata, gameOwnership] = await Promise.all([
     getMediaCategory(release?.format.code ?? null),
     release && copy.copies_of_release > 1 ? getMyReleaseCopies(release.id) : null,
     copy.price ? null : getMyDefaultCurrency(),
@@ -161,6 +164,8 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
     privateGame && privateGame.copies > 1 ? getMyPrivateGameCopies(privateGame.id) : null,
     // M19 Phase 2: the Wikidata item its owner chose for it, if any.
     privateGame ? getMyPrivateGameWikidata(privateGame.id) : null,
+    // UX-7: every copy the collector has of this game, for "Add another copy".
+    game?.id && !privateGame ? getMyGameOwnership(game.id).catch(() => null) : null,
   ]);
   const gameInCatalog = !awaiting || publishedGame?.id === game?.id;
   // M19 Phase 3: the catalog games this private game may be.
@@ -230,7 +235,10 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
       ) : null}
 
       <header className="flex gap-4">
-        <CatalogCover className="w-20" />
+        {/* UX-7: the copy's original shell, its recess blank (no label art). */}
+        <div className="flex w-20 shrink-0 items-start justify-center pt-1">
+          <GameMedia media={copyMedia({ release, claim: copy.claim })} seed={copy.game?.id ?? copy.id} title={title} systemLabel={(release?.platform ?? copy.claim?.platform)?.short_name ?? ""} sizes="80px" />
+        </div>
         <div className="min-w-0 flex-1">
           <h1 id="copy-title" className="text-xl font-semibold tracking-tight text-pretty">
             {title}
@@ -279,6 +287,36 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
           ) : null}
         </div>
       </header>
+
+      {/* UX-7 (product owner): more copies of a game are added here, in the collection, not from
+          its page. Each is its own copy, recorded afresh: nothing of this one is copied over. */}
+      {game?.slug && gameInCatalog && !preserved && !privateGame && viewer.isActive ? (
+        <section aria-labelledby="copy-more" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4" data-add-another-copy="">
+          <div className="min-w-0">
+            <h2 id="copy-more" className="flex items-center gap-2 text-sm font-semibold">
+              <CopyIcon aria-hidden="true" className="size-4" />
+              Your copies of this game
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {gameOwnership ? `You have ${gameOwnership.copies.toLocaleString("en")} ${gameOwnership.copies === 1 ? "copy" : "copies"} of ${title}. ` : ""}
+              Each copy keeps its own region, edition, completeness, condition, purchase and notes.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {gameOwnership && gameOwnership.copies > 1 ? (
+              <Button asChild variant="outline" size="lg">
+                <Link href={`/collection?q=${encodeURIComponent(title)}`}>See all {gameOwnership.copies.toLocaleString("en")}</Link>
+              </Button>
+            ) : null}
+            <Button asChild size="lg">
+              <Link href={fastAddHref(game.slug, { platform: identityPlatform ?? undefined })} data-action="add-another-copy">
+                <Plus aria-hidden="true" />
+                Add another copy
+              </Link>
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {preserved ? (
         <section aria-labelledby="copy-preserved" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">

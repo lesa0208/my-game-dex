@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 
-import { AccountHeaderLinks, AppHeader } from "@/components/layout/app-header";
+import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { ViewerMobileNav } from "@/components/layout/viewer-nav";
 import { UserMenu, UserMenuPlaceholder } from "@/components/layout/user-menu";
 import { getCurrentViewer } from "@/features/account/queries";
 import { getAdminAccess } from "@/features/admin/queries";
@@ -15,7 +16,6 @@ async function AccountMenu() {
   const access = viewer?.isActive ? await getAdminAccess().catch(() => null) : null;
   return (
     <>
-      {viewer ? <AccountHeaderLinks /> : null}
       <UserMenu viewer={viewer} isStaff={(access?.roles.length ?? 0) > 0} canSignUp={!viewer && selfRegistrationOpen()} />
     </>
   );
@@ -53,7 +53,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-      <MobileNav />
+      <Suspense fallback={<MobileNav />}>
+        <ViewerMobileNav />
+      </Suspense>
     </>
   );
 }

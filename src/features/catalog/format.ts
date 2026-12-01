@@ -85,6 +85,11 @@ export function releaseCountLabel(count: number) {
   return `${count} ${count === 1 ? "release" : "releases"}`;
 }
 
+/** UX-2: published physical releases as a collector says it, on the game page: "1 edition", "3 editions". */
+export function editionCountLabel(count: number) {
+  return `${count} ${count === 1 ? "edition" : "editions"}`;
+}
+
 /**
  * M14a: a published game (or a platform of one) whose physical existence has been confirmed
  * with evidence, but which has no verified physical release in the catalog yet. Never shown

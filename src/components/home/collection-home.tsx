@@ -1,22 +1,28 @@
-import { Copy, Disc3, Info, Layers, Plus } from "lucide-react";
+import { Compass, Copy, Disc3, Info, Layers, Plus } from "lucide-react";
 import Link from "next/link";
 
+import { CollectionSearch } from "@/components/collection/collection-search";
+import { CollectionViews } from "@/components/collection/collection-views";
 import { Cabinet, ShelfBoard, ShelfFillers, ShelfLight } from "@/components/shelf/shelf-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { Button } from "@/components/ui/button";
-import { HOME_SYSTEMS, HOME_SYSTEMS_PHONE, type HomeCollection } from "@/features/home/queries";
+import { HOME_SYSTEMS, HOME_SYSTEMS_PHONE, type HomeCollection, ownedCount } from "@/features/home/queries";
 import { cn } from "@/lib/utils";
 
 import { GlowPanel, SectionHeading } from "./home-parts";
 import { RecentlyAdded } from "./recently-added";
 
-const copies = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "copy" : "copies"}`;
-
-/** Home for a collector with at least one copy: their systems first, then what they added last. */
+/**
+ * Home for a collector with at least one copy: their own collection's overview (UX-4). Its
+ * counts, a search of their copies and the way to add a game; then their systems, each opening
+ * its shelf; then what they added last; and every view of the collection one link away.
+ */
 export function CollectionHome({ data }: { data: HomeCollection }) {
   const shown = data.systems.slice(0, HOME_SYSTEMS);
   // Phones show fewer systems, so the link names the total whenever some may be hidden.
   const allLabel = data.systems.length > HOME_SYSTEMS_PHONE ? `View All ${data.systems.length} Systems` : "View All Systems";
+  // The whole collection as a list, named by what it holds.
+  const allGames = data.games === null ? "View All Games" : `View All ${data.games.toLocaleString("en")} ${data.games === 1 ? "Game" : "Games"}`;
   const shelved = data.systems.reduce((sum, s) => sum + s.copies, 0);
   const unshelved = data.copies - shelved;
   const stats = [
@@ -27,18 +33,22 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
 
   return (
     <>
+      <CollectionViews current="overview" className="mb-4" />
       <GlowPanel>
-        <div className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
-          <div>
+        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="shrink-0">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your Collection</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">Your games. Your systems. Your shelves.</p>
           </div>
-          <Button asChild size="control" className="w-full md:w-auto">
-            <Link href="/explore">
-              <Plus aria-hidden="true" data-icon="inline-start" />
-              Add a Game
-            </Link>
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row lg:w-full lg:max-w-xl">
+            <CollectionSearch className="min-w-0 flex-1" />
+            <Button asChild size="control" className="w-full sm:w-auto">
+              <Link href="/explore">
+                <Plus aria-hidden="true" data-icon="inline-start" />
+                Add a Game
+              </Link>
+            </Button>
+          </div>
         </div>
         <dl aria-label="Collection overview" className="grid grid-cols-3 border-t border-white/[0.07]">
           {stats.map((stat, i) => (
@@ -79,7 +89,7 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
                       maker={system.maker}
                       console={system.console}
                       accent={system.accent}
-                      count={copies(system.copies)}
+                      count={ownedCount(system.copies, data.systemGames?.[system.slug])}
                       fullName={system.name}
                     />
                   </div>
@@ -90,6 +100,13 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
             </ul>
           </Cabinet>
         ) : null}
+        <p className="mt-3 text-sm text-muted-foreground">
+          Collecting for another system?{" "}
+          <Link href="/explore" className="inline-flex items-center gap-1 font-medium text-primary-text underline underline-offset-4">
+            <Compass aria-hidden="true" className="size-4" />
+            Browse every system in Explore
+          </Link>
+        </p>
         {unshelved > 0 ? (
           <p className="mt-3 flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -105,7 +122,7 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
       </section>
 
       <section aria-labelledby="home-recent" className="mt-8">
-        <SectionHeading id="home-recent" title="Recently Added" link={{ href: "/collection", label: "View Collection" }} />
+        <SectionHeading id="home-recent" title="Recently Added" link={{ href: "/collection", label: allGames }} />
         <RecentlyAdded recent={data.recent} />
       </section>
     </>

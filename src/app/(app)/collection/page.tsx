@@ -1,4 +1,4 @@
-import { ChartColumn, CircleCheck, Link2, FlaskConical, GitMerge, Heart, LayoutGrid, Library, Lock, Plus, PlugZap, SearchX, TimerReset, TriangleAlert } from "lucide-react";
+import { ChartColumn, CircleCheck, Link2, FlaskConical, GitMerge, Heart, Library, Lock, Plus, PlugZap, SearchX, TimerReset, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import { CollectionFilters, CollectionFiltersSkeleton } from "@/components/collection/collection-filters";
 import { CollectionList, CollectionListSkeleton } from "@/components/collection/collection-list";
 import { CollectionSummaryView } from "@/components/collection/collection-summary";
-import { PageLayout } from "@/components/layout/page-layout";
+import { CollectionViews } from "@/components/collection/collection-views";
+import { HomeContainer } from "@/components/home/home-parts";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -259,12 +260,21 @@ async function CollectionView({ searchParams }: { searchParams: PageProps<"/coll
   );
 }
 
+/**
+ * Every copy in the collection as a list (UX-4: the collection's "All Games" view, beside the
+ * overview on Home and the Systems shelves), in the same column as those views so moving
+ * between them keeps the view switcher in place.
+ */
 export default function CollectionPage({ searchParams }: PageProps<"/collection">) {
   return (
-    <PageLayout>
-      <div className="p-4 md:p-0">
+    <HomeContainer>
+      <CollectionViews current="games" className="mb-4" />
+      <div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold tracking-tight">My Collection</h1>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">All Games</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">Every copy in your collection</p>
+          </div>
           <div className="flex flex-wrap gap-2">
             {/* The shelf preview on sample data, only while seed data is enabled. */}
             {isShelfPreviewEnabled ? (
@@ -275,12 +285,6 @@ export default function CollectionPage({ searchParams }: PageProps<"/collection"
                 </Link>
               </Button>
             ) : null}
-            <Button asChild variant="outline" size="lg">
-              <Link href="/collection/systems">
-                <LayoutGrid aria-hidden="true" />
-                Systems
-              </Link>
-            </Button>
             <Button asChild variant="outline" size="lg">
               <Link href="/collection/statistics">
                 <ChartColumn aria-hidden="true" />
@@ -299,10 +303,10 @@ export default function CollectionPage({ searchParams }: PageProps<"/collection"
                 Add a Private Game
               </Link>
             </Button>
-            <Button asChild variant="secondary" size="lg">
+            <Button asChild size="lg">
               <Link href="/explore">
                 <Plus aria-hidden="true" />
-                Add games
+                Add a Game
               </Link>
             </Button>
           </div>
@@ -319,6 +323,6 @@ export default function CollectionPage({ searchParams }: PageProps<"/collection"
           <CollectionView searchParams={searchParams} />
         </Suspense>
       </div>
-    </PageLayout>
+    </HomeContainer>
   );
 }

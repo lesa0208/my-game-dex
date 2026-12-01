@@ -1,13 +1,14 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
-import { CatalogCover } from "@/components/games/catalog-cover";
+import { GameMedia } from "@/components/shelf/game-media";
 import { Skeleton } from "@/components/ui/skeleton";
 import { claimLine, completenessLabel, conditionLabel, copyStatusLabel, formatDay, releaseLine } from "@/features/collection/details";
 import { type CollectionParams, copyHref } from "@/features/collection/list-params";
 import type { CopyNumber } from "@/features/collection/queries";
 import type { CollectionEntry } from "@/features/collection/types";
 import type { PreservedTitle } from "@/features/exclusion/queries";
+import { copyMedia, copyPlatform } from "@/features/shelf/copies";
 
 const cardClassName =
   "flex gap-3 rounded-lg border bg-card p-3 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
@@ -34,11 +35,15 @@ function CopyRow({ item, number, preserved, params }: { item: CollectionEntry; n
   const claim = item.identity === "claim" || item.identity === "private" ? item.claim : null;
   // A preserved copy's excluded release, as its owner may read it (M7b-2b).
   const release = claim ? null : (item.release ?? preserved ?? null);
+  const title = item.game?.title ?? item.private_game?.title ?? preserved?.title ?? "Release no longer available";
   return (
     <Link href={copyHref(item.id, params)} className={cardClassName}>
-      <CatalogCover className="w-12" />
+      {/* UX-7: the copy's original shell (its recess blank: no label art), as on its shelf. */}
+      <div className="flex w-14 shrink-0 items-start justify-center pt-0.5">
+        <GameMedia media={copyMedia(item)} seed={item.game?.id ?? item.id} title={title} systemLabel={copyPlatform(item)?.short_name ?? ""} sizes="56px" />
+      </div>
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-pretty">{item.game?.title ?? item.private_game?.title ?? preserved?.title ?? "Release no longer available"}</p>
+        <p className="font-medium text-pretty">{title}</p>
         {release ? <p className="text-sm text-muted-foreground">{releaseLine(release)}</p> : null}
         {claim ? <p className="text-sm text-muted-foreground">{claimLine(claim)}</p> : null}
         {release?.local_title ? <p className="text-xs text-muted-foreground">{release.local_title}</p> : null}

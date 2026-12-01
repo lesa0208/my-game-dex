@@ -225,11 +225,12 @@ try {
     await audit(desk, "NES shelf");
   }
 
-  section("SNES: the header search, an edition, and two copies");
+  // UX-7 (product owner): the header has no search; the journey starts from Explore's search.
+  section("SNES: Explore's search, an edition, and two copies");
   {
-    const act = actions(desk, "SNES, an edition, from the header search");
-    await desk.goto(`${origin}/home`, { waitUntil: "networkidle" });
-    await act.type(desk.locator('header input[type="search"]'), "aurora circuit");
+    const act = actions(desk, "SNES, an edition, from Explore's search");
+    await desk.goto(`${origin}/explore`, { waitUntil: "networkidle" });
+    await act.type(desk.locator('main form[role="search"] input[type="search"], main form[role="search"] input[role="combobox"]').first(), "aurora circuit");
     await act.press("Enter");
     await act.click(firstResult(desk, "Aurora Circuit"));
     await toSteps(desk);
@@ -244,7 +245,7 @@ try {
     await act.click(addButton(desk), false);
     await waitForAdded(desk);
     const { count, seconds } = act.done();
-    check("added: six actions from the header search (type, Enter, the result, region, edition, Add)", count === 6, `${count} actions, ${seconds.toFixed(1)} s`);
+    check("added: six actions from Explore's search (type, Enter, the result, region, edition, Add)", count === 6, `${count} actions, ${seconds.toFixed(1)} s`);
     const second = actions(desk, "a second copy of the same release");
     await second.click(addButton(desk), false);
     await waitForAdded(desk, "You now have 2 copies of this release");
@@ -340,15 +341,18 @@ try {
     await press("Enter");
     await keys.waitForURL(/\/games\/comet-rally/);
     // M17b: on the game's page, the hero's Add to Collection opens the quick add, with the
-    // search's platform chosen; the arrow keys pick the verified release, and Add adds it.
+    // search's platform chosen; its only verified edition is chosen already (UX-3), the arrow
+    // keys would pick another, and Add adds it.
     // A person sees the page before moving on (a freshly started server renders its first game page slowly).
     await keys.locator("#game-title:visible").waitFor({ timeout: 30000 });
     const toQuick = await tabTo("to the hero's Add", () => document.activeElement?.matches("[data-action=add]") ?? false, 8);
     await press("Enter");
     const dialog = keys.getByRole("dialog");
     await eventually(async () => (await dialog.getByRole("radio").count()) > 0);
-    const toRelease = await tabTo("into the release choice", () => document.activeElement?.matches('input[type="radio"][name$="-release"]') ?? false, 20);
-    await press("ArrowDown");
+    const toRelease = await tabTo("into the release choice", () => document.activeElement?.matches('input[type="radio"][name$="-edition"]') ?? false, 20);
+    // The focused radio is the chosen one: the edition when it's the only one, else "Not sure",
+    // the last, from which the arrow key goes round to the first edition.
+    if (await keys.evaluate(() => document.activeElement?.value === "")) await press("ArrowDown");
     const toAdd = await tabTo("then to Add", () => document.activeElement?.textContent?.trim() === "Add to collection", 25);
     const focusVisible = await keys.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== "none" || getComputedStyle(document.activeElement).boxShadow !== "none");
     await press("Enter");
@@ -393,7 +397,7 @@ try {
     await audit(phone, "game page, just added");
 
     const details = actions(phone, "another copy with its details, on a phone");
-    await details.click(phone.locator("main summary").filter({ hasText: "More details" }).first(), false);
+    await details.click(phone.locator("main summary").filter({ hasText: "Additional details" }).first(), false);
     await phone.selectOption("#completeness", "complete");
     await phone.selectOption("#overall_condition", "very_good");
     await phone.fill("#purchase_price", "12.50");
