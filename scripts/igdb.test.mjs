@@ -353,3 +353,17 @@ test("a game-level cover stands only on a platform IGDB lists for the game", asy
   assert.equal(coverFitsPlatform([19], null), false);
   assert.equal(coverFitsPlatform([], "snes"), false);
 });
+
+test("a Super Famicom cover stands on the SNES, and no regional name widens another platform", async () => {
+  const { coverFitsPlatform, IGDB_REGIONAL_COVER_PLATFORM_IDS } = await import("../src/features/catalog/provider-images.ts");
+  const { REGIONAL_PLATFORM_IDS } = await import("./lib/igdb-match.mjs");
+  for (const [slug, ids] of Object.entries(IGDB_REGIONAL_COVER_PLATFORM_IDS)) {
+    for (const id of ids) assert.ok((REGIONAL_PLATFORM_IDS[slug] ?? []).includes(id), `${slug} ${id} is one of the matcher's regional platforms`);
+  }
+  assert.equal(coverFitsPlatform([58], "snes"), true, "Super Famicom only: shown on the SNES");
+  assert.equal(coverFitsPlatform([19, 58], "snes"), true);
+  assert.equal(coverFitsPlatform([58], "nes"), false);
+  assert.equal(coverFitsPlatform([58], "game-boy-advance"), false);
+  assert.equal(coverFitsPlatform([99], "nes"), false, "the Family Computer is not approved for display");
+  assert.equal(coverFitsPlatform([58], null), false);
+});

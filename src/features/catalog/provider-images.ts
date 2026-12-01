@@ -37,15 +37,27 @@ export const IGDB_PLATFORM_IDS: Readonly<Record<string, number>> = {
 };
 
 /**
+ * IGDB's regional platforms that are the same console as one of ours, approved for the cover rule:
+ * the Super Famicom (58) is our SNES (product owner, 2026-12-01). Taken from the matcher's
+ * REGIONAL_PLATFORM_IDS (scripts/igdb.test.mjs checks every entry here is one there), but only
+ * where approved for display: the Family Computer (99) is not yet.
+ */
+export const IGDB_REGIONAL_COVER_PLATFORM_IDS: Readonly<Record<string, readonly number[]>> = {
+  snes: [58],
+};
+
+/**
  * Whether IGDB's game-level cover may stand for the game on this platform: only when IGDB lists
- * the game on it. Never the SNES cover on the GBA page: where IGDB doesn't list the platform, the
- * page keeps its honest fallback. Even then the cover is general game artwork, not verified for a
- * platform, region or edition, and is captioned so.
+ * the game on it, or on an approved regional name for the same console. Never the SNES cover on
+ * the GBA page: where IGDB doesn't list the platform, the page keeps its honest fallback. Even
+ * then the cover is general game artwork, not verified for a platform, region or edition (a Super
+ * Famicom cover is not a PAL or North American box), and is captioned so.
  */
 export function coverFitsPlatform(platformIds: readonly number[], platformSlug: string | null) {
   if (!platformSlug) return false;
   const id = IGDB_PLATFORM_IDS[platformSlug];
-  return id !== undefined && platformIds.includes(id);
+  if (id === undefined) return false;
+  return [id, ...(IGDB_REGIONAL_COVER_PLATFORM_IDS[platformSlug] ?? [])].some((p) => platformIds.includes(p));
 }
 
 /**

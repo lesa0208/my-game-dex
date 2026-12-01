@@ -44,7 +44,8 @@ export const PLATFORM_NAMES = {
 /**
  * IGDB's Japanese platforms for the same consoles, which the catalog files under its NES and SNES
  * (it has no Family Computer or Super Famicom platform). For the platforms check only: they never
- * become a catalog platform, and the cover rule (provider-images.ts) keeps its own map. IGDB's
+ * become a catalog platform. The cover rule (provider-images.ts) shows a regional platform's cover
+ * only where approved: today the Super Famicom on the SNES. IGDB's
  * Famicom Disk System (51) is deliberately absent: the catalog has its own Famicom Disk System,
  * which is not the NES.
  */
