@@ -26,7 +26,7 @@ type Status = "idle" | "loading" | "ready" | "error";
  * Each pause in typing sends one request; a newer one cancels the last, and only the
  * newest answer may replace the list, so a slow response can't show stale suggestions.
  *
- * `offerPrivateGame` (M19, the header search) ends every answered list with "Add “…” as a
+ * `offerPrivateGame` (M19; UX-7: Explore's search, the header search being gone) ends every answered list with "Add “…” as a
  * Private Game", carrying the typed title to that form: the only option when the catalog has
  * no suggestion, and the way out when none of them is the game. It is an option like the
  * others, reached with the arrow keys.

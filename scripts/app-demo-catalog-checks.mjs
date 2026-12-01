@@ -201,9 +201,10 @@ try {
 
   section("A game on three platforms: the collector picks theirs");
   {
-    const act = actions(desk, "Sonic the Hedgehog, Mega Drive, from the header search");
-    await desk.goto(`${origin}/home`, { waitUntil: "networkidle" });
-    await act.type(desk.locator('header input[type="search"]'), "sonic the hedgehog");
+    // UX-7 (product owner): no header search; Explore's own search.
+    const act = actions(desk, "Sonic the Hedgehog, Mega Drive, from Explore's search");
+    await desk.goto(`${origin}/explore`, { waitUntil: "networkidle" });
+    await act.type(desk.locator('main form[role="search"] input[type="search"], main form[role="search"] input[role="combobox"]').first(), "sonic the hedgehog");
     await act.press("Enter");
     const card = desk.locator('[data-game-card="Sonic the Hedgehog"]').first();
     await act.click(card.locator("[data-action=add]"), false);

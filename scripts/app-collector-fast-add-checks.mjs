@@ -225,11 +225,12 @@ try {
     await audit(desk, "NES shelf");
   }
 
-  section("SNES: the header search, an edition, and two copies");
+  // UX-7 (product owner): the header has no search; the journey starts from Explore's search.
+  section("SNES: Explore's search, an edition, and two copies");
   {
-    const act = actions(desk, "SNES, an edition, from the header search");
-    await desk.goto(`${origin}/home`, { waitUntil: "networkidle" });
-    await act.type(desk.locator('header input[type="search"]'), "aurora circuit");
+    const act = actions(desk, "SNES, an edition, from Explore's search");
+    await desk.goto(`${origin}/explore`, { waitUntil: "networkidle" });
+    await act.type(desk.locator('main form[role="search"] input[type="search"], main form[role="search"] input[role="combobox"]').first(), "aurora circuit");
     await act.press("Enter");
     await act.click(firstResult(desk, "Aurora Circuit"));
     await toSteps(desk);
@@ -244,7 +245,7 @@ try {
     await act.click(addButton(desk), false);
     await waitForAdded(desk);
     const { count, seconds } = act.done();
-    check("added: six actions from the header search (type, Enter, the result, region, edition, Add)", count === 6, `${count} actions, ${seconds.toFixed(1)} s`);
+    check("added: six actions from Explore's search (type, Enter, the result, region, edition, Add)", count === 6, `${count} actions, ${seconds.toFixed(1)} s`);
     const second = actions(desk, "a second copy of the same release");
     await second.click(addButton(desk), false);
     await waitForAdded(desk, "You now have 2 copies of this release");

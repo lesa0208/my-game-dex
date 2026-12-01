@@ -110,10 +110,11 @@ async function register(page, address, pass, handle) {
   await page.waitForURL((u) => u.pathname === "/home");
 }
 
-/** Adds a copy as a collector does (M17b): the header search, the result, then the game's Add to Collection: platform, region, Add. */
+/** Adds a copy as a collector does: Explore's search (UX-7: no header search), the result, then the game's Add to Collection: platform, region, Add. */
 async function addGame(page, { query, title, platform, region }) {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await page.locator('header input[type="search"]').fill(query);
+  await page.goto(new URL("/explore", page.url()).href, { waitUntil: "networkidle" });
+  await page.locator('main form[role="search"] input[type="search"], main form[role="search"] input[role="combobox"]').first().fill(query);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/explore\?/);
   const result = page.locator("main [data-game-card] h3 a:visible").filter({ hasText: new RegExp(`^${esc(title)}$`) }).first();

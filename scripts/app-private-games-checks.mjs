@@ -134,8 +134,10 @@ try {
   await audit(desk, "add a private game");
   await shot(desk, "1-add-private-game-desktop");
 
-  section("The header search offers it too");
-  const headerSearch = desk.locator('form[role="search"] input[role="combobox"]:visible').first();
+  // UX-7 (product owner): the header has no search; Explore's search offers it, with the same suggestions.
+  section("Explore's search offers it too");
+  await desk.goto(`${origin}/explore`, { waitUntil: "networkidle" });
+  const headerSearch = desk.locator('main form[role="search"] input[role="combobox"]:visible').first();
   await headerSearch.click();
   await desk.keyboard.type("Starfall", { delay: 40 });
   const headerOffer = desk.locator("[data-private-game-offer]:visible");
@@ -146,7 +148,7 @@ try {
   await headerSearch.fill("");
   await desk.keyboard.type(TITLE, { delay: 40 });
   check("with none, it is the only option, naming the title", await eventually(async () => (await desk.locator("[role=listbox]:visible [role=option]").count()) === 1 && (await headerOffer.innerText()).includes(`Add “${TITLE}” as a Private Game`)));
-  await shot(desk, "0-header-search-offer-desktop");
+  await shot(desk, "0-explore-search-offer-desktop");
   await desk.keyboard.press("ArrowDown");
   check("the arrow keys reach it", (await headerOffer.getAttribute("aria-selected")) === "true");
   await desk.keyboard.press("Enter");

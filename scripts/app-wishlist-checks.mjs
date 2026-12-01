@@ -295,7 +295,7 @@ async function emptyAndAdding() {
   const panel = after.html.slice(after.html.indexOf('aria-label="Your wishes for this game"'));
   check("the game page lists the collector's wishes for it", [anyId, platformWish, regionWish, exact].every((id) => panel.includes(`/collection/wishlist/${id}`)));
   check("a wanted release says so, with a link to edit it, instead of a second button", !wantForm(after.html, F.eu) && afterText.includes("On your wishlist") && after.html.includes(`href="/collection/wishlist/${exact}"`));
-  check("the panel tells the levels apart", afterText.includes("Any physical version") && afterText.includes("SNES · any region") && afterText.includes("SNES · PAL · any edition") && afterText.includes("Exact release"));
+  check("the panel tells the levels apart", afterText.includes("Any physical version") && afterText.includes("SNES · any region") && afterText.includes("SNES · PAL · any edition") && afterText.includes("Exact edition"));
 
   section("Refused targets");
   const before = wishes(owner);
