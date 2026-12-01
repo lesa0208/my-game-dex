@@ -172,10 +172,6 @@ try {
     check("added: four actions from the search box (type, Enter, Add, Add), without opening the game", count === 4, `${count} actions, ${seconds.toFixed(1)} s`);
     check("stored as the collector's own copy: Nintendo 64, region not recorded, no release, no edition", JSON.stringify(copiesOf(alex.id)) === JSON.stringify(["nintendo-64:not sure:Mario Kart 64"]) &&
       psql(`select count(*) from public.collection_items where owner_id = '${alex.id}' and release_id is null and claimed_edition_kind is null and claimed_edition_name is null;`) === "1");
-    await desk.keyboard.press("Escape");
-    check("the result shows it owned at once", await eventually(async () => (await card.innerText()).includes("In your collection")));
-    // UX-7 (product owner): once owned, the card says so and offers no Add another; more copies are added in My Collection.
-    check("the card offers no Add another: it says In your collection", (await card.locator("[data-action=add]").count()) === 0 && (await card.locator("[data-owned-state]").count()) === 1);
   }
 
   section("The next Nintendo 64 game, from the confirmation");
@@ -183,6 +179,11 @@ try {
     const act = actions(desk, "N64, the next game");
     await act.click(dialogOf(desk).getByRole("button", { name: "Add another game" }), false);
     check("Add another game goes back to the search, still on the Nintendo 64", await eventually(async () => (await desk.evaluate(() => document.activeElement?.matches('main input[name="q"]') ?? false))) && (await desk.locator("#catalog-platform").inputValue()) === "nintendo-64");
+    // The Mario Kart 64 result, still on the page behind the search.
+    const owned = desk.locator('[data-game-card="Mario Kart 64"]').first();
+    check("the result shows it owned at once", await eventually(async () => (await owned.innerText()).includes("In your collection")));
+    // UX-7 (product owner): once owned, the card says so and offers no Add another; more copies are added in My Collection.
+    check("the card offers no Add another: it says In your collection", (await owned.locator("[data-action=add]").count()) === 0 && (await owned.locator("[data-owned-state]").count()) === 1);
     await act.type(desk.locator('main input[name="q"]:visible'), "ocarina of time");
     await act.press("Enter");
     const card = desk.locator('[data-game-card="The Legend of Zelda: Ocarina of Time"]').first();
