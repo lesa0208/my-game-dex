@@ -64,6 +64,22 @@ const silent = (html) => Boolean(lineupOf(html)) && plain(lineupOf(html)).trim()
 /** The featured items' slots, and how many there are. */
 const slotsOf = (html) => (lineupOf(html).match(/data-featured-slot="/g) ?? []).length;
 const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+/**
+ * The page as the browser shows it: React streams a long page in chunks, leaving a
+ * placeholder (<template id="P:n">) where a part follows later in the same response (<div
+ * hidden id="S:n">…</div><script>$RS("S:n","P:n")</script>), which the browser moves into
+ * place. Where a chunk ends depends only on the page's size, so a tile may arrive in parts.
+ */
+const assembled = (html) => {
+  const parts = new Map();
+  let out = html.replace(/<div hidden id="S:([0-9a-z]+)">([\s\S]*?)<\/div><script>\$RS\("S:\1","P:\1"\)<\/script>/g, (_, id, part) => {
+    parts.set(id, part);
+    return "";
+  });
+  for (let pass = 0; pass < 10 && /<template id="P:[0-9a-z]+"><\/template>/.test(out); pass += 1)
+    out = out.replace(/<template id="P:([0-9a-z]+)"><\/template>/g, (m, id) => parts.get(id) ?? m);
+  return out;
+};
 const count = (sql) => Number(psql(sql));
 
 function uuidv7(at = Date.now()) {
@@ -254,7 +270,8 @@ async function small() {
   const tiles = Object.fromEntries(perPlatform.split(",").map((pair) => pair.split("=")));
   // M16 (63a031a): a tile's accessible name is its own text (WCAG 2.5.3), no longer an aria-label, so
   // the count is read from the tile link's text: it must say exactly the collector's copies on it.
-  const tileText = (slug) => plain(new RegExp(`<a\\s[^>]*href="/collection/systems/${slug}"[^>]*>([\\s\\S]*?)</a>`).exec(systems.html)?.[1] ?? "").trim();
+  const systemsPage = assembled(systems.html);
+  const tileText = (slug) => plain(new RegExp(`<a\\s[^>]*href="/collection/systems/${slug}"[^>]*>([\\s\\S]*?)</a>`).exec(systemsPage)?.[1] ?? "").trim();
   const countIn = (text, n) => new RegExp(`(?:^|[^0-9])${n} ${n === "1" ? "copy" : "copies"}(?:[^a-z]|$)`).test(text);
   check("each tile counts the collector's copies on it", Object.entries(tiles).every(([slug, n]) => countIn(tileText(slug), n)), `${perPlatform} | ${Object.keys(tiles).map((slug) => tileText(slug)).join(" | ")}`);
   check("the header counts systems and copies", text.includes(`${Object.keys(tiles).length} systems`) && text.includes(`${count(`select count(*) from public.collection_items where owner_id = '${user.id}'`)} copies`));

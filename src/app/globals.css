@@ -237,3 +237,621 @@
 @utility media-glow {
   filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / 65%)) drop-shadow(0 0 5px rgb(167 139 250 / 50%)) drop-shadow(0 12px 16px rgb(0 0 0 / 45%));
 }
+
+/*
+ * The glossy acrylic system card (V1.1, shared by every system since V1.2).
+ * Every visual layer is its own element and its own rule below, so each can be tuned
+ * without touching the others:
+ *   1 .glossy-background  the system's panel colours, ambient wash, light behind the console;
+ *     .glossy-floor       the surface the console stands on, with a restrained reflection
+ *   2 .glossy-stripes     the diagonal accent bands
+ *   3 .glossy-console     the existing console illustration (unchanged image) and its contact
+ *                         shadow, or .glossy-fallback-icon for a system without art
+ *   4 .glossy-logo        the wordmark (system-wordmarks.tsx; styles under "wordmarks")
+ *   5 .glossy-frame       the acrylic plaque: rim, bevel, specular corners, edge glow
+ *   6 .glossy-gloss       the surface reflection and the acrylic's inner reflections
+ *   7 .glossy-counter     the dynamic game/copy count
+ *   8 the wooden shelf stays outside the card (the shelf utilities above), unchanged.
+ * Each system's colours and console box arrive as custom properties set on the card
+ * (glossy-themes.ts); the material is the same for all.
+ */
+
+.glossy-tile {
+  --rim: 5px; /* the acrylic edge's thickness */
+  --radius: 18px;
+  position: relative;
+  display: block;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 5 / 3;
+  border-radius: var(--radius);
+  outline: none;
+  /* The acrylic edge seen through its thickness, partly transparent: a clear silver at the
+     top, a smoky core down the sides, and the shelf's warm amber light reflected along the
+     bottom edge and lower corners. */
+  background:
+    radial-gradient(26% 46% at 0% 100%, rgb(255 178 100 / 42%), rgb(255 178 100 / 0%) 70%),
+    radial-gradient(26% 46% at 100% 100%, rgb(255 178 100 / 42%), rgb(255 178 100 / 0%) 70%),
+    linear-gradient(180deg, rgb(var(--glow) / 6%), rgb(var(--glow) / 0%) 40%),
+    linear-gradient(
+      180deg,
+      rgb(226 223 236 / 62%) 0%,
+      rgb(170 165 184 / 42%) 7%,
+      rgb(96 90 110 / 34%) 24%,
+      rgb(58 53 68 / 38%) 50%,
+      rgb(70 56 54 / 40%) 72%,
+      rgb(128 88 56 / 50%) 90%,
+      rgb(180 128 80 / 62%) 100%
+    );
+  /* Contact shadow on the board, a soft cast shadow, and a faint warm spill on the edges. */
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 70%),
+    0 3px 4px -1px rgb(0 0 0 / 55%),
+    0 18px 26px -14px rgb(0 0 0 / 90%),
+    0 2px 10px -3px rgb(255 176 96 / 15%);
+  transition:
+    transform 300ms ease,
+    box-shadow 300ms ease;
+}
+
+.glossy-tile:hover,
+.glossy-tile:focus-visible {
+  transform: translateY(-3px);
+  /* The system's glow, with a warmer second tone around it. */
+  box-shadow:
+    0 0 0 1px rgb(var(--glow) / 85%),
+    0 0 14px 0 rgb(var(--glow) / 65%),
+    0 0 40px -6px rgb(var(--glow) / 50%),
+    0 0 52px -10px rgb(var(--glow-warm) / 45%),
+    0 20px 28px -14px rgb(0 0 0 / 95%);
+}
+
+.glossy-tile:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 4px;
+}
+
+/* The panel inside the rim: everything drawn on the card is clipped to it. */
+.glossy-panel {
+  position: absolute;
+  inset: var(--rim);
+  overflow: hidden;
+  border-radius: calc(var(--radius) - var(--rim));
+}
+
+.glossy-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 1. Background: dark overall, with an ambient wash low on the left and light behind the
+   console, so the lower half never falls to black. */
+.glossy-background {
+  background:
+    radial-gradient(46% 60% at 74% 58%, rgb(var(--ambient) / 30%), rgb(var(--ambient) / 0%) 72%),
+    radial-gradient(70% 55% at 100% 0%, rgb(var(--top) / 26%), transparent 70%),
+    radial-gradient(85% 70% at 18% 115%, rgb(var(--wash) / 30%), transparent 72%),
+    linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 40%, var(--bg-3) 100%);
+}
+
+/* 1b. The surface the console stands on: a soft darkening towards the front edge, a faint
+   horizon where the surface meets the back wall, and a restrained reflection under the
+   hardware. */
+.glossy-floor {
+  background:
+    radial-gradient(42% 13% at 68% 88%, rgb(var(--stripe-1-lit) / 13%), transparent 72%),
+    linear-gradient(0deg, rgb(255 255 255 / 0%) 27%, rgb(255 255 255 / 3.5%) 29%, rgb(255 255 255 / 0%) 33%),
+    linear-gradient(0deg, rgb(12 8 20 / 55%) 0%, rgb(12 8 20 / 28%) 16%, rgb(12 8 20 / 0%) 34%);
+}
+
+/* 2. Diagonal accent stripes: lit at the top, still present through the middle and the
+   lower half. */
+.glossy-stripes {
+  background: linear-gradient(
+    116deg,
+    transparent 49%,
+    rgb(var(--stripe-1) / 22%) 49%,
+    rgb(var(--stripe-1-lit) / 28%) 57%,
+    transparent 57%,
+    transparent 60.5%,
+    rgb(var(--stripe-2) / 36%) 60.5%,
+    rgb(var(--stripe-2-lit) / 46%) 66%,
+    transparent 66%,
+    transparent 69%,
+    rgb(var(--stripe-1-lit) / 24%) 69%,
+    rgb(var(--stripe-1-lit) / 24%) 71%,
+    transparent 71%
+  );
+  mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgb(0 0 0 / 50%) 85%, rgb(0 0 0 / 35%) 100%);
+}
+
+/* 3. Console: the existing illustration in its own box (glossy-themes.ts), bottom right,
+   standing on the floor. */
+.glossy-console {
+  position: absolute;
+  right: var(--console-r, 3%);
+  bottom: var(--console-b, 5%);
+  width: var(--console-w, 56%);
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 75%)) drop-shadow(0 4px 4px rgb(0 0 0 / 45%)) drop-shadow(0 12px 12px rgb(0 0 0 / 35%));
+  transition:
+    transform 300ms ease,
+    opacity 300ms ease,
+    filter 300ms ease;
+}
+
+.glossy-tile:hover .glossy-console,
+.glossy-tile:focus-visible .glossy-console {
+  transform: scale(1.03);
+}
+
+/* 3b. The contact shadow under the console's box: a dark core where the hardware meets the
+   surface, and a wider soft shadow around it. */
+.glossy-console-shadow {
+  position: absolute;
+  right: calc(var(--console-r, 3%) - 1%);
+  bottom: calc(var(--console-b, 5%) - 2.5%);
+  width: calc(var(--console-w, 56%) + 2%);
+  height: 16%;
+  background:
+    radial-gradient(22% 30% at 58% 62%, rgb(0 0 0 / 85%), rgb(0 0 0 / 0%) 100%),
+    radial-gradient(30% 26% at 62% 34%, rgb(0 0 0 / 65%), rgb(0 0 0 / 0%) 100%),
+    radial-gradient(50% 50% at 55% 55%, rgb(0 0 0 / 45%), rgb(0 0 0 / 0%) 100%);
+}
+
+.glossy-empty .glossy-console {
+  opacity: 0.55;
+  filter: saturate(0.5) drop-shadow(0 1px 1px rgb(0 0 0 / 75%));
+}
+
+.glossy-empty:hover .glossy-console,
+.glossy-empty:focus-visible .glossy-console {
+  opacity: 0.9;
+  filter: saturate(1) drop-shadow(0 1px 1px rgb(0 0 0 / 75%)) drop-shadow(0 4px 4px rgb(0 0 0 / 45%)) drop-shadow(0 12px 12px rgb(0 0 0 / 35%));
+}
+
+/* 3c. A system without console art: the muted controller in its place. */
+.glossy-fallback-icon {
+  position: absolute;
+  right: 9%;
+  bottom: 12%;
+  width: 36%;
+  height: auto;
+  aspect-ratio: 1;
+  color: rgb(255 255 255 / 13%);
+  transition: color 300ms ease;
+}
+
+.glossy-tile:hover .glossy-fallback-icon,
+.glossy-tile:focus-visible .glossy-fallback-icon {
+  color: rgb(255 255 255 / 22%);
+}
+
+/* 4. Logo, top left. */
+.glossy-logo {
+  position: absolute;
+  top: 7%;
+  left: 6%;
+  max-width: 50%;
+}
+
+/* 5. Acrylic frame: an illuminated edge in the system's colour under the panel (hover and
+   focus), and the rim's bevels and highlights over it. */
+.glossy-edge-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--edge-1) 0%, var(--edge-2) 30%, var(--edge-3) 70%, var(--edge-4) 100%);
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+
+.glossy-tile:hover .glossy-edge-glow,
+.glossy-tile:focus-visible .glossy-edge-glow {
+  opacity: 1;
+}
+
+.glossy-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  /* The outer bevel: a clear silver lip on top, a warm lip at the bottom, soft side
+     highlights, and a faint core through the rim's thickness. */
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 58%),
+    inset 0 2px 2px -1px rgb(255 255 255 / 22%),
+    inset 0 -1px 0 rgb(255 214 160 / 56%),
+    inset 0 -2px 3px -1px rgb(255 176 96 / 25%),
+    inset 1px 0 0 rgb(255 255 255 / 18%),
+    inset -1px 0 0 rgb(255 255 255 / 18%),
+    inset 0 0 2px 2px rgb(0 0 0 / 14%);
+}
+
+/* Specular highlights on the rounded corners: cool white at the top, amber at the bottom,
+   drawn only on the rim (the panel is masked out). */
+.glossy-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: var(--rim);
+  border-radius: inherit;
+  background:
+    radial-gradient(9% 16% at 3% 3%, rgb(255 255 255 / 85%), rgb(255 255 255 / 0%) 75%),
+    radial-gradient(7% 13% at 97% 3%, rgb(255 255 255 / 55%), rgb(255 255 255 / 0%) 75%),
+    radial-gradient(12% 20% at 3% 97%, rgb(255 210 150 / 63%), rgb(255 210 150 / 0%) 75%),
+    radial-gradient(12% 20% at 97% 97%, rgb(255 210 150 / 63%), rgb(255 210 150 / 0%) 75%),
+    linear-gradient(90deg, rgb(255 205 140 / 0%) 15%, rgb(255 205 140 / 18%) 50%, rgb(255 205 140 / 0%) 85%) bottom / 100% 35% no-repeat;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  transition: opacity 300ms ease;
+}
+
+.glossy-tile:hover .glossy-frame::before,
+.glossy-tile:focus-visible .glossy-frame::before {
+  opacity: 0.45;
+}
+
+/* Where the rim meets the panel: the inner bevel, a thin seam, and the soft depth of the
+   acrylic looking inward. */
+.glossy-frame::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--rim) - 1px);
+  border-radius: calc(var(--radius) - var(--rim) + 1px);
+  border: 1px solid rgb(0 0 0 / 42%);
+  border-bottom-color: rgb(92 52 20 / 55%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    inset 0 -1px 0 rgb(255 196 130 / 18%),
+    inset 0 0 0 1px rgb(255 255 255 / 4%),
+    inset 0 0 20px rgb(0 0 0 / 28%);
+}
+
+.glossy-tile:hover .glossy-frame::after,
+.glossy-tile:focus-visible .glossy-frame::after {
+  border-color: rgb(0 0 0 / 45%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 40%),
+    inset 0 0 0 1px rgb(var(--glow) / 22%),
+    inset 0 0 18px rgb(var(--glow) / 26%),
+    inset 0 -1px 0 rgb(var(--glow) / 25%);
+}
+
+/* 6. Gloss: a soft reflection of the room falling from the upper left, fading gradually,
+   with no hard edge; a faint warm sheen along the top; and the acrylic's inner
+   reflections (a light line just inside the top edge, a warm one inside the bottom). */
+.glossy-gloss {
+  background:
+    radial-gradient(120% 80% at 12% -25%, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 4%) 40%, rgb(255 255 255 / 1.5%) 60%, rgb(255 255 255 / 0%) 78%),
+    linear-gradient(168deg, rgb(255 255 255 / 4%) 0%, rgb(255 255 255 / 2%) 25%, rgb(255 255 255 / 0%) 50%),
+    linear-gradient(180deg, rgb(255 222 184 / 7%) 0%, rgb(255 222 184 / 0%) 10%);
+  box-shadow:
+    inset 0 7px 9px -7px rgb(255 255 255 / 16%),
+    inset 0 -8px 12px -8px rgb(255 176 96 / 13%);
+  mix-blend-mode: screen;
+}
+
+/* 7. Counter: a dark translucent pill, bottom left. */
+.glossy-counter {
+  position: absolute;
+  left: 4.5%;
+  bottom: 7%;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.3rem, 1.6cqw, 0.45rem);
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  background: rgb(12 10 18 / 62%);
+  padding: 0.3rem clamp(0.55rem, 2.6cqw, 0.75rem) 0.3rem clamp(0.45rem, 2.1cqw, 0.6rem);
+  color: #fff;
+  /* Steps down on a narrow card, so a long count keeps clear of the console. */
+  font-size: clamp(0.75rem, 3.9cqw, 0.9375rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 2px 8px rgb(0 0 0 / 45%);
+  backdrop-filter: blur(6px);
+}
+
+.glossy-counter-empty {
+  border-style: dashed;
+  border-color: rgb(255 255 255 / 25%);
+  color: var(--color-muted-foreground);
+  transition:
+    border-color 300ms ease,
+    color 300ms ease;
+}
+
+.glossy-tile:hover .glossy-counter-empty,
+.glossy-tile:focus-visible .glossy-counter-empty {
+  border-color: rgb(var(--glow) / 60%);
+  color: var(--color-foreground);
+}
+
+.glossy-counter-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: #c4b5fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glossy-tile,
+  .glossy-console,
+  .glossy-edge-glow,
+  .glossy-fallback-icon,
+  .glossy-frame::before {
+    transition: none;
+  }
+
+  .glossy-tile:hover,
+  .glossy-tile:focus-visible {
+    transform: none;
+  }
+
+  .glossy-tile:hover .glossy-console,
+  .glossy-tile:focus-visible .glossy-console {
+    transform: none;
+  }
+}
+
+/*
+ * Wordmarks (system-wordmarks.tsx): TEMPORARY styled-text approximations of each system's
+ * name, in the app's own typeface, sized in the card's container units so they keep their
+ * proportion at every width. Not official logos; an approved asset replaces one mark.
+ */
+.wm {
+  display: block;
+  line-height: 0.9;
+  white-space: nowrap;
+  user-select: none;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 55%);
+}
+
+.wm > span {
+  display: block;
+}
+
+/* SNES (approved V1.1b): red, bold, italic and condensed. */
+.wm-snes {
+  color: #e60023;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  transform: skewX(-7deg) scaleX(0.7);
+  transform-origin: 0 0;
+  text-shadow:
+    0 1px 0 rgb(90 0 14 / 85%),
+    0 2px 6px rgb(0 0 0 / 55%);
+}
+
+.wm-snes .wm-1 {
+  font-size: 10.2cqw;
+}
+
+.wm-snes .wm-2 {
+  font-size: 11cqw;
+}
+
+.wm-snes .wm-3 {
+  margin-top: 1.3cqw;
+  font-size: clamp(11px, 3.4cqw, 16px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.035em;
+}
+
+/* NES: the maker in a red rounded outline, the name heavy and italic. */
+.wm-nes .wm-1 {
+  display: inline-block;
+  border: 0.55cqw solid currentColor;
+  border-radius: 999px;
+  padding: 0.35cqw 1.7cqw 0.55cqw;
+  color: #f45b66;
+  font-size: clamp(12px, 4.8cqw, 22px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.wm-nes .wm-2 {
+  margin-top: 1.6cqw;
+  color: #f5f5f4;
+  font-size: 12.5cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  line-height: 0.85;
+  transform: skewX(-6deg);
+  transform-origin: 0 100%;
+}
+
+/* Nintendo 64: wide capitals and a raised 64. */
+.wm-n64 {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5cqw;
+}
+
+.wm-n64 .wm-1 {
+  color: #f8fafc;
+  font-size: 6.6cqw;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.wm-n64 .wm-2 {
+  margin-top: -0.4cqw;
+  color: #4ade80;
+  font-size: 4.4cqw;
+  font-weight: 900;
+}
+
+/* Game Boy: heavy italic capitals in violet. */
+.wm-gameboy .wm-1 {
+  color: #c99bff;
+  font-size: 8cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  transform-origin: 0 100%;
+}
+
+/* Game Boy Color: the same, with each letter of COLOR in its own colour. */
+.wm-gbc .wm-1 {
+  color: #f5f3ff;
+  font-size: 8cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  transform-origin: 0 100%;
+}
+
+.wm-gbc .wm-2 {
+  margin-top: 0.6cqw;
+  font-size: 7cqw;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.wm-gbc .wm-2 > span {
+  display: inline;
+}
+
+.wm-c1 {
+  color: #fb7185;
+}
+.wm-c2 {
+  color: #facc15;
+}
+.wm-c3 {
+  color: #4ade80;
+}
+.wm-c4 {
+  color: #38bdf8;
+}
+.wm-c5 {
+  color: #c4b5fd;
+}
+
+/* Game Boy Advance: white italic capitals over a widely spaced ADVANCE. */
+.wm-gba .wm-1 {
+  color: #f8fafc;
+  font-size: 8cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  transform-origin: 0 100%;
+}
+
+.wm-gba .wm-2 {
+  margin-top: 1cqw;
+  color: #c7d2fe;
+  font-size: clamp(10px, 3.6cqw, 17px);
+  font-weight: 800;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+}
+
+/* Mega Drive: the maker in blue capitals over the name in white italic. */
+.wm-megadrive .wm-1 {
+  color: #60a5fa;
+  font-size: 6.4cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.wm-megadrive .wm-2 {
+  margin-top: 0.4cqw;
+  color: #f1f5f9;
+  font-size: 6.8cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+/* PlayStation: a clean, tight mixed-case name. */
+.wm-playstation .wm-1 {
+  color: #f8fafc;
+  font-size: 7.4cqw;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+/* PlayStation 2: the name over a wide, light PS2 in blue. */
+.wm-ps2 .wm-1 {
+  color: #f8fafc;
+  font-size: 6.6cqw;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.wm-ps2 .wm-2 {
+  margin-top: 0.8cqw;
+  color: #60a5fa;
+  font-size: 7.4cqw;
+  font-weight: 300;
+  letter-spacing: 0.28em;
+}
+
+/* Sega Saturn: a small blue maker over widely spaced silver capitals. */
+.wm-saturn .wm-1 {
+  color: #60a5fa;
+  font-size: clamp(11px, 4cqw, 19px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wm-saturn .wm-2 {
+  margin-top: 0.6cqw;
+  color: #e2e8f0;
+  font-size: 7.2cqw;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+/* Any other system: its maker over its short name, in the tile accent (as before V1.2). */
+.wm-generic .wm-1 {
+  color: var(--color-muted-foreground);
+  font-size: clamp(10px, 2.6cqw, 12px);
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.wm-generic .wm-2 {
+  margin-top: 0.5cqw;
+  background-clip: text;
+  color: transparent;
+  font-size: 7.6cqw;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.025em;
+  line-height: 0.95;
+  text-shadow: none;
+  text-transform: uppercase;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 80%));
+}
