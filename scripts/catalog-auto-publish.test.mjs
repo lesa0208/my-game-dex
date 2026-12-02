@@ -1,15 +1,19 @@
-// Run with: npm run auto-publish:test. ACP-1: the automated publication command's pure parts, and
-// the migration's seed tables kept equal to the parser's own (scripts/wikidata-entities.mjs).
-// The policy itself is tested in supabase/tests/database/72_acp1_auto_publication.test.sql.
+// Run with: npm run auto-publish:test. ACP-1 and ACP-2: the automated publication command's pure
+// parts, and the migrations' seed tables kept equal to the parser's own (scripts/wikidata-entities.mjs).
+// The policy itself is tested in supabase/tests/database/72_acp1_auto_publication.test.sql and 73.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { autoPublicationHolds, groupOf, KNOWN_ERRORS_FILE, parseEvidence, stackAllowed, summarize } from "./catalog-auto-publish.mjs";
-import { DISTRIBUTION_FORMAT_TABLE, EDITORIAL_NOTES, PLATFORM_ERAS, PLATFORM_MEDIA, stagingEntries } from "./wikidata-entities.mjs";
+import { WIKIDATA_PLATFORM_ALIASES, WIKIDATA_PLATFORMS } from "./catalog-import-sources.mjs";
+import { DISTRIBUTION_FORMAT_TABLE, distributionFlags, EDITORIAL_NOTES, entityToEntry, PLATFORM_ERAS, PLATFORM_MEDIA, PLATFORM_SOURCE_ALIASES, stagingEntries } from "./wikidata-entities.mjs";
 
-const migration = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20270103100100_acp1_auto_publication.sql"), "utf8");
+// The seed rows of both migrations: ACP-1's ten platforms and formats, and ACP-2's additions.
+const migration = ["20270103100100_acp1_auto_publication.sql", "20270104100000_acp2_multi_platform.sql"]
+  .map((f) => readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", f), "utf8"))
+  .join("\n");
 
 test("the database's distribution formats are exactly the parser's", () => {
   const rows = [...migration.matchAll(/\('(Q\d+)', '((?:[^']|'')*)', '(physical|non_physical)', '([a-z_]+)'\)/g)].map(([, q, label, cls, media]) => [q, { label: label.replace(/''/g, "'"), class: cls, media }]);
@@ -101,4 +105,48 @@ test("summary: groups and counts, with already-public pairings apart", () => {
   assert.equal(groupOf(["release_date_imprecise"]), "imprecise_date_or_title");
   assert.equal(groupOf(["evidence_category_not_enabled: dated_market_release"]), "awaiting_dated_market_release_decision");
   assert.equal(groupOf(["change_request_open"]), "other");
+});
+
+test("ACP-2: every canonical platform has a Wikidata item, an era and media; the Family Computer is the NES's alias only", () => {
+  assert.equal(Object.keys(WIKIDATA_PLATFORMS).length, 59);
+  for (const [slug, qid] of Object.entries(WIKIDATA_PLATFORMS)) {
+    assert.equal(PLATFORM_ERAS[qid]?.slug, slug, slug);
+    assert.ok(PLATFORM_MEDIA[qid]?.length, slug);
+  }
+  assert.equal(new Set(Object.values(WIKIDATA_PLATFORMS)).size, 59, "one item per platform");
+  assert.deepEqual(WIKIDATA_PLATFORM_ALIASES, { nes: ["Q491640"] });
+  assert.deepEqual(PLATFORM_SOURCE_ALIASES, { [WIKIDATA_PLATFORMS.nes]: ["Q491640"] });
+  assert.ok(!Object.values(WIKIDATA_PLATFORMS).includes("Q491640"), "not a platform of its own");
+  assert.notEqual(WIKIDATA_PLATFORMS["famicom-disk-system"], "Q491640");
+});
+
+test("ACP-2: a statement about the Family Computer is about the NES, and never about another platform", () => {
+  const time = (t) => ({ time: `+${t}T00:00:00Z`, precision: 11 });
+  const qualified = (q) => ({ P400: [{ datavalue: { value: { id: q } } }], P291: [{ datavalue: { value: { id: "Q17" } } }] });
+  const entity = {
+    id: "Q9990001",
+    lastrevid: 1,
+    labels: { en: { value: "Acp Famicom Only" } },
+    claims: {
+      P31: [{ mainsnak: { datavalue: { value: { id: "Q7889" } } } }],
+      P400: [{ mainsnak: { datavalue: { value: { id: "Q491640" } } } }],
+      P577: [{ mainsnak: { datavalue: { value: time("1986-04-01") } }, qualifiers: qualified("Q491640") }],
+      P437: [{ mainsnak: { datavalue: { value: { id: "Q633454" } } }, qualifiers: { P400: [{ datavalue: { value: { id: "Q491640" } } }] } }],
+    },
+  };
+  const nes = entityToEntry(entity, WIKIDATA_PLATFORMS.nes);
+  assert.equal(nes.ignore_reason, undefined, "a Family Computer item is on the NES");
+  assert.deepEqual(nes.payload.source.platform_first_release, { value: "1986-04-01", precision: "day" }, "its Family Computer date is the NES date");
+  assert.deepEqual(nes.payload.source.platforms, ["Q491640"], "the source keeps what it states");
+  assert.deepEqual(distributionFlags(nes.payload.source.distribution, WIKIDATA_PLATFORMS.nes), [], "its Family Computer cartridge statement is about the NES");
+  assert.equal(entityToEntry(entity, WIKIDATA_PLATFORMS["famicom-disk-system"]).ignore_reason, "not on this platform", "never the Famicom Disk System");
+  assert.equal(entityToEntry(entity, WIKIDATA_PLATFORMS.snes).ignore_reason, "not on this platform");
+  assert.deepEqual(distributionFlags(nes.payload.source.distribution, WIKIDATA_PLATFORMS["game-boy"]), [], "a statement for another platform is ignored there");
+});
+
+test("ACP-2: new hold groups", () => {
+  assert.equal(groupOf(["physical_evidence_ambiguous"]), "ambiguous_physical_evidence");
+  assert.equal(groupOf(["release_date_in_future"]), "distribution_exception");
+  assert.equal(groupOf(["inferred_evidence_excluded: excluded medium stated"]), "distribution_exception");
+  assert.equal(groupOf(["inferred_evidence_excluded: excluded platform stated"]), "distribution_exception");
 });

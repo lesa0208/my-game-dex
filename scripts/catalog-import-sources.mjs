@@ -26,6 +26,67 @@ export const WIKIDATA_PLATFORMS = {
   "game-boy-color": "Q203992",
   "game-boy-advance": "Q188642",
   "playstation-2": "Q10680",
+  // ACP-2: every other canonical platform, each the platform's own item (labels checked on
+  // 2026-12-02; the PC Engine's item is labelled TurboGrafx-16, the same console).
+  "master-system": "Q209868",
+  "game-gear": "Q751719",
+  "sg-1000": "Q1136956",
+  "sega-32x": "Q1063978",
+  "pc-engine": "Q1057377",
+  supergrafx: "Q202375",
+  "atari-2600": "Q206261",
+  "atari-5200": "Q743222",
+  "atari-7800": "Q753600",
+  "atari-lynx": "Q753657",
+  "atari-jaguar": "Q650601",
+  "neo-geo-aes": "Q64428080",
+  "neo-geo-mvs": "Q3338058",
+  "neo-geo-pocket": "Q939881",
+  "neo-geo-pocket-color": "Q1977455",
+  colecovision: "Q1046862",
+  intellivision: "Q1061441",
+  "channel-f": "Q1053294",
+  "odyssey-2": "Q576932",
+  vectrex: "Q767631",
+  "virtual-boy": "Q164651",
+  wonderswan: "Q1065792",
+  "wonderswan-color": "Q1048035",
+  "sega-saturn": "Q200912",
+  dreamcast: "Q184198",
+  gamecube: "Q182172",
+  "3do": "Q229429",
+  "cd-i": "Q1023103",
+  "mega-cd": "Q1047516",
+  "pc-engine-cd": "Q10854461",
+  "pc-fx": "Q1136902",
+  "neo-geo-cd": "Q2703883",
+  "atari-jaguar-cd": "Q2739670",
+  "nintendo-64dd": "Q253044",
+  xbox: "Q132020",
+  "nintendo-ds": "Q170323",
+  "nintendo-3ds": "Q203597",
+  "playstation-portable": "Q170325",
+  "playstation-vita": "Q188808",
+  wii: "Q8079",
+  "wii-u": "Q56942",
+  "nintendo-switch": "Q19610114",
+  "nintendo-switch-2": "Q122761124",
+  "playstation-3": "Q10683",
+  "playstation-4": "Q5014725",
+  "playstation-5": "Q63184502",
+  "xbox-360": "Q48263",
+  "xbox-one": "Q13361286",
+  "xbox-series": "Q98973368",
+};
+
+/**
+ * Regional source aliases (ACP-2, product owner 2026-12-02): Wikidata items for the same console
+ * under a regional name, read as the platform itself. The Family Computer (Q491640) is our NES; the
+ * Famicom Disk System stays its own platform. An alias only says which platform a statement is
+ * about: it never establishes a physical release.
+ */
+export const WIKIDATA_PLATFORM_ALIASES = {
+  nes: ["Q491640"],
 };
 
 // Latin-script label languages, for titles that differ by market.

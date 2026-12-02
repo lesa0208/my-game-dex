@@ -1,6 +1,6 @@
 # ACP-1: automated catalog publication
 
-**Status, 2026-12-01:** policy `acp-1` final, as approved by the product owner. Rehearsed in full on the scratch stack, on a copy of the demo. The first real import is the SNES.
+**Status, 2026-12-01:** policy `acp-1` final, as approved by the product owner. Rehearsed in full on the scratch stack, on a copy of the demo. The first real import is the SNES. **Since 2026-12-02 the policy is `acp-2`**, which keeps every rule below and covers every platform: see [ACP-2](automated-publication-acp2.md).
 
 My Game Dex is automation-first. A reliable record from a cleared source is published by an explicit, machine-checked policy, without a person reviewing it. Uncertain records stay staged and unpublished, each with machine-readable reasons. The editorial workflow (batch review, `verify_game_platform`, `publish_game_identity`) is unchanged and remains the path for exceptions.
 
