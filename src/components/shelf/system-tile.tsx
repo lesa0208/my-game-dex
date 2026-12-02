@@ -5,6 +5,7 @@ import type { ConsoleKind } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
 import { ConsoleArt, consoleTileBox } from "./console-art";
+import { GlossySystemTile, isGlossy } from "./glossy-system-tile";
 
 /**
  * A system's display case on the Systems shelf: its name, console and count. `console`
@@ -36,6 +37,10 @@ export function SystemTile({
   fullName: string;
   empty?: boolean;
 }) {
+  // V1.1 prototype: the glossy acrylic card, for the SNES only until the design is approved.
+  if (isGlossy(consoleKind)) {
+    return <GlossySystemTile href={href} shortName={shortName} console={consoleKind} count={count} fullName={fullName} empty={empty} />;
+  }
   return (
     <Link
       href={href}

@@ -75,3 +75,9 @@ export function consoleTileBox(kind: ConsoleKind) {
   if (w > maxWidth) [w, h] = [maxWidth, maxWidth / aspect];
   return { width: `${(w * 100).toFixed(1)}%`, height: `${((h * TILE_ASPECT) * 100).toFixed(1)}%` };
 }
+
+/** The console image's own shape, width over height, as a CSS aspect-ratio. */
+export function consoleAspect(kind: ConsoleKind) {
+  const { width, height } = CONSOLES[kind];
+  return `${width} / ${height}`;
+}
