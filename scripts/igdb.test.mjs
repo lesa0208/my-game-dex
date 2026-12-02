@@ -349,7 +349,34 @@ test("a game-level cover stands only on a platform IGDB lists for the game", asy
   // Listed on the SNES (19) only, like a game Wikidata also pairs with a later GBA port.
   assert.equal(coverFitsPlatform([19], "snes"), true);
   assert.equal(coverFitsPlatform([19], "game-boy-advance"), false, "never the SNES cover on the GBA page");
-  assert.equal(coverFitsPlatform([19], "atari-lynx"), false, "a platform outside the map: the fallback");
+  assert.equal(coverFitsPlatform([19], "not-a-platform"), false, "a platform outside the map: the fallback");
   assert.equal(coverFitsPlatform([19], null), false);
   assert.equal(coverFitsPlatform([], "snes"), false);
+});
+
+test("a Super Famicom cover stands on the SNES, a Family Computer cover on the NES, and no regional name widens another platform", async () => {
+  const { coverFitsPlatform, IGDB_REGIONAL_COVER_PLATFORM_IDS } = await import("../src/features/catalog/provider-images.ts");
+  const { REGIONAL_PLATFORM_IDS } = await import("./lib/igdb-match.mjs");
+  for (const [slug, ids] of Object.entries(IGDB_REGIONAL_COVER_PLATFORM_IDS)) {
+    for (const id of ids) assert.ok((REGIONAL_PLATFORM_IDS[slug] ?? []).includes(id), `${slug} ${id} is one of the matcher's regional platforms`);
+  }
+  assert.equal(coverFitsPlatform([58], "snes"), true, "Super Famicom only: shown on the SNES");
+  assert.equal(coverFitsPlatform([19, 58], "snes"), true);
+  assert.equal(coverFitsPlatform([58], "nes"), false);
+  assert.equal(coverFitsPlatform([58], "game-boy-advance"), false);
+  assert.equal(coverFitsPlatform([99], "nes"), true, "Family Computer only: shown on the NES (ACP-2)");
+  assert.equal(coverFitsPlatform([18, 99], "nes"), true);
+  assert.equal(coverFitsPlatform([99], "snes"), false);
+  assert.equal(coverFitsPlatform([99], "famicom-disk-system"), false, "a cartridge game's cover is not the disk game's");
+  assert.equal(coverFitsPlatform([51], "nes"), false, "a Famicom Disk System cover never stands on the NES");
+  assert.equal(coverFitsPlatform([51], "famicom-disk-system"), true, "only on the Famicom Disk System itself");
+  assert.equal(coverFitsPlatform([58], null), false);
+});
+
+test("saved search results are read by own slug only: a game called Constructor is not Object.prototype.constructor", async () => {
+  const { searchedFor } = await import("./igdb.mjs");
+  assert.deepEqual(searchedFor({ searched: {} }, "constructor"), []);
+  assert.deepEqual(searchedFor({ searched: {} }, "__proto__"), []);
+  assert.deepEqual(searchedFor({ searched: { constructor: [{ id: 1 }] } }, "constructor"), [{ id: 1 }]);
+  assert.deepEqual(searchedFor({}, "zelda"), []);
 });

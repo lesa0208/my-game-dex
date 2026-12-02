@@ -168,7 +168,7 @@ async function checkPlatforms(igdb) {
     ...Object.entries(PLATFORM_IDS).map(([slug, id]) => [slug, id, PLATFORM_NAMES[id]]),
     ...Object.entries(REGIONAL_PLATFORM_IDS).flatMap(([slug, ids]) => ids.map((id) => [`${slug} (JP)`, id, REGIONAL_PLATFORM_NAMES[id]])),
   ];
-  const rows = await igdb.query("platforms", `fields id,name,slug,abbreviation; where id = (${expected.map(([, id]) => id).join(",")}); limit 50;`);
+  const rows = await igdb.query("platforms", `fields id,name,slug,abbreviation; where id = (${expected.map(([, id]) => id).join(",")}); limit 500;`);
   const byId = new Map(rows.map((r) => [r.id, r]));
   return expected.map(([slug, id, name]) => ({ slug, id, expected: name, igdb: byId.get(id)?.name ?? null, ok: byId.get(id)?.name === name }));
 }
@@ -277,6 +277,15 @@ function reviewedMappings(o) {
 }
 
 /** Our games, the IGDB snapshot, and each decision. Writes candidates.json, igdb.json, decisions.json and report.md. */
+/**
+ * IGDB's search results saved for a game, by slug: an own property only, since a slug can be
+ * "constructor" (the 1997 PlayStation game), which a plain lookup finds on Object.prototype.
+ */
+export function searchedFor(snapshot, slug) {
+  const searched = snapshot?.searched;
+  return searched && Object.hasOwn(searched, slug) && Array.isArray(searched[slug]) ? searched[slug] : [];
+}
+
 async function prepare(db, o, dir, slugs) {
   const { rows } = await db.query("select catalog_import.enrichment_candidates($1, $2) as c", [PROVIDER, slugs]);
   const games = rows[0].c;
@@ -300,7 +309,7 @@ async function prepare(db, o, dir, slugs) {
     writeFileSync(snapshotFile, JSON.stringify(snapshot, null, 2));
   }
   const decisions = games.map((g) => {
-    const records = [...snapshot.anchored.filter((r) => (g.wikidata_igdb ?? []).includes(r.slug)), ...(snapshot.searched?.[g.slug] ?? [])];
+    const records = [...snapshot.anchored.filter((r) => (g.wikidata_igdb ?? []).includes(r.slug)), ...searchedFor(snapshot, g.slug)];
     const mapping = reviewed.get(g.slug);
     if (mapping) return { ...decideReviewed(g, snapshot.anchored.find((r) => String(r.id) === String(mapping.igdb_id)), mapping, records), game_id: g.id };
     return { ...decide(g, records), game_id: g.id };

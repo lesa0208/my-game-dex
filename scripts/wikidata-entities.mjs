@@ -63,7 +63,65 @@ export const PLATFORM_ERAS = {
   Q203992: { slug: "game-boy-color", launch: "1998-10-21", lateAfter: "2004-12-31" },
   Q188642: { slug: "game-boy-advance", launch: "2001-03-21", lateAfter: "2010-12-31" },
   Q10680: { slug: "playstation-2", launch: "2000-03-04", lateAfter: "2014-12-31" },
+  // ACP-2: every other canonical platform, first launch anywhere. A platform still on sale ends in
+  // 2099; an unreleased game is held by the policy's own future-date rule.
+  Q209868: { slug: "master-system", launch: "1985-10-20", lateAfter: "1998-12-31" },
+  Q751719: { slug: "game-gear", launch: "1990-10-06", lateAfter: "1997-12-31" },
+  Q1136956: { slug: "sg-1000", launch: "1983-07-15", lateAfter: "1987-12-31" },
+  Q1063978: { slug: "sega-32x", launch: "1994-11-21", lateAfter: "1996-12-31" },
+  Q1057377: { slug: "pc-engine", launch: "1987-10-30", lateAfter: "1999-12-31" },
+  Q202375: { slug: "supergrafx", launch: "1989-12-08", lateAfter: "1991-12-31" },
+  Q206261: { slug: "atari-2600", launch: "1977-09-11", lateAfter: "1992-12-31" },
+  Q743222: { slug: "atari-5200", launch: "1982-11-01", lateAfter: "1986-12-31" },
+  Q753600: { slug: "atari-7800", launch: "1986-05-01", lateAfter: "1992-12-31" },
+  Q753657: { slug: "atari-lynx", launch: "1989-09-01", lateAfter: "1996-12-31" },
+  Q650601: { slug: "atari-jaguar", launch: "1993-11-23", lateAfter: "1998-12-31" },
+  Q64428080: { slug: "neo-geo-aes", launch: "1990-07-01", lateAfter: "2004-12-31" },
+  Q3338058: { slug: "neo-geo-mvs", launch: "1990-01-31", lateAfter: "2004-12-31" },
+  Q939881: { slug: "neo-geo-pocket", launch: "1998-10-28", lateAfter: "2000-12-31" },
+  Q1977455: { slug: "neo-geo-pocket-color", launch: "1999-03-16", lateAfter: "2001-12-31" },
+  Q1046862: { slug: "colecovision", launch: "1982-08-01", lateAfter: "1986-12-31" },
+  Q1061441: { slug: "intellivision", launch: "1979-01-01", lateAfter: "1991-12-31" },
+  Q1053294: { slug: "channel-f", launch: "1976-11-01", lateAfter: "1983-12-31" },
+  Q576932: { slug: "odyssey-2", launch: "1978-12-01", lateAfter: "1984-12-31" },
+  Q767631: { slug: "vectrex", launch: "1982-11-01", lateAfter: "1984-12-31" },
+  Q164651: { slug: "virtual-boy", launch: "1995-07-21", lateAfter: "1996-12-31" },
+  Q1065792: { slug: "wonderswan", launch: "1999-03-04", lateAfter: "2003-12-31" },
+  Q1048035: { slug: "wonderswan-color", launch: "2000-12-09", lateAfter: "2003-12-31" },
+  Q200912: { slug: "sega-saturn", launch: "1994-11-22", lateAfter: "2000-12-31" },
+  Q184198: { slug: "dreamcast", launch: "1998-11-27", lateAfter: "2007-12-31" },
+  Q182172: { slug: "gamecube", launch: "2001-09-14", lateAfter: "2007-12-31" },
+  Q229429: { slug: "3do", launch: "1993-10-04", lateAfter: "1996-12-31" },
+  Q1023103: { slug: "cd-i", launch: "1991-12-03", lateAfter: "1998-12-31" },
+  Q1047516: { slug: "mega-cd", launch: "1991-12-12", lateAfter: "1997-12-31" },
+  Q10854461: { slug: "pc-engine-cd", launch: "1988-12-04", lateAfter: "1999-12-31" },
+  Q1136902: { slug: "pc-fx", launch: "1994-12-23", lateAfter: "1998-12-31" },
+  Q2703883: { slug: "neo-geo-cd", launch: "1994-09-09", lateAfter: "1999-12-31" },
+  Q2739670: { slug: "atari-jaguar-cd", launch: "1995-09-21", lateAfter: "1998-12-31" },
+  Q253044: { slug: "nintendo-64dd", launch: "1999-12-01", lateAfter: "2001-12-31" },
+  Q132020: { slug: "xbox", launch: "2001-11-15", lateAfter: "2008-12-31" },
+  Q170323: { slug: "nintendo-ds", launch: "2004-11-21", lateAfter: "2014-12-31" },
+  Q203597: { slug: "nintendo-3ds", launch: "2011-02-26", lateAfter: "2023-12-31" },
+  Q170325: { slug: "playstation-portable", launch: "2004-12-12", lateAfter: "2014-12-31" },
+  Q188808: { slug: "playstation-vita", launch: "2011-12-17", lateAfter: "2019-12-31" },
+  Q8079: { slug: "wii", launch: "2006-11-19", lateAfter: "2017-12-31" },
+  Q56942: { slug: "wii-u", launch: "2012-11-18", lateAfter: "2019-12-31" },
+  Q19610114: { slug: "nintendo-switch", launch: "2017-03-03", lateAfter: "2099-12-31" },
+  Q122761124: { slug: "nintendo-switch-2", launch: "2025-06-05", lateAfter: "2099-12-31" },
+  Q10683: { slug: "playstation-3", launch: "2006-11-11", lateAfter: "2017-12-31" },
+  Q5014725: { slug: "playstation-4", launch: "2013-11-15", lateAfter: "2099-12-31" },
+  Q63184502: { slug: "playstation-5", launch: "2020-11-12", lateAfter: "2099-12-31" },
+  Q48263: { slug: "xbox-360", launch: "2005-11-22", lateAfter: "2016-12-31" },
+  Q13361286: { slug: "xbox-one", launch: "2013-11-22", lateAfter: "2099-12-31" },
+  Q98973368: { slug: "xbox-series", launch: "2020-11-10", lateAfter: "2099-12-31" },
 };
+
+/** Regional source aliases by platform item (catalog-import-sources.mjs WIKIDATA_PLATFORM_ALIASES): the Family Computer is the NES. */
+export const PLATFORM_SOURCE_ALIASES = {
+  Q172742: ["Q491640"],
+};
+/** The platform's item and its aliases: what a statement about this platform may name. */
+export const platformItems = (platformQid) => [platformQid, ...(PLATFORM_SOURCE_ALIASES[platformQid] ?? [])];
 
 /**
  * How much a flag matters for review (M12c-B1 § 4). "exception" sends the entry to full
@@ -187,6 +245,34 @@ export const DISTRIBUTION_FORMAT_TABLE = Object.freeze({
   Q25450609: Object.freeze({ label: "digital game", class: "non_physical", media: "digital" }),
   Q30943865: Object.freeze({ label: "Nintendo Switch Online", class: "non_physical", media: "digital" }),
   Q54820071: Object.freeze({ label: "digital download", class: "non_physical", media: "digital" }),
+  // ACP-2: the distribution formats the other canonical platforms' items state, each by its own
+  // Wikidata label (read 2026-12-02; its language-neutral "mul" label where it has no English one). Consoles,
+  // units, companies, recordable discs (DVD-R DL), LaserDisc, game-key cards and media types that
+  // aren't a game's distribution format stay out, so they keep the "unclassified" hold.
+  Q1199815: Object.freeze({ label: "Nintendo Game Card", class: "physical", media: "cartridge" }),
+  Q55217730: Object.freeze({ label: "Nintendo DS Game Card", class: "physical", media: "cartridge" }),
+  Q55217733: Object.freeze({ label: "Nintendo 3DS Game Card", class: "physical", media: "cartridge" }),
+  Q55218324: Object.freeze({ label: "Nintendo Switch game card", class: "physical", media: "cartridge" }),
+  Q134572178: Object.freeze({ label: "Nintendo Switch 2 game card", class: "physical", media: "cartridge" }),
+  Q16382971: Object.freeze({ label: "PlayStation Vita card", class: "physical", media: "cartridge" }),
+  Q55219687: Object.freeze({ label: "Nintendo Game Boy Advance Game Pak", class: "physical", media: "cartridge" }),
+  Q17042647: Object.freeze({ label: "Nintendo Entertainment System Game Pak", class: "physical", media: "cartridge" }),
+  Q74029044: Object.freeze({ label: "Sega Game Gear cartridge", class: "physical", media: "cartridge" }),
+  Q841117: Object.freeze({ label: "Sega Card", class: "physical", media: "cartridge" }),
+  Q22017277: Object.freeze({ label: "video game cartridge", class: "physical", media: "cartridge" }),
+  Q105612376: Object.freeze({ label: "disk card", class: "physical", media: "floppy_disk" }),
+  Q55215820: Object.freeze({ label: "Nintendo Wii U Disc", class: "physical", media: "optical_disc" }),
+  Q19953724: Object.freeze({ label: "Ultra HD Blu-ray", class: "physical", media: "optical_disc" }),
+  Q114630183: Object.freeze({ label: "Xbox 360 game media", class: "physical", media: "optical_disc" }),
+  Q114630268: Object.freeze({ label: "Xbox game media", class: "physical", media: "optical_disc" }),
+  Q7189615: Object.freeze({ label: "physical media", class: "physical", media: "unspecified" }),
+  Q2014637: Object.freeze({ label: "WiiWare", class: "non_physical", media: "digital" }),
+  Q170073: Object.freeze({ label: "Xbox Network", class: "non_physical", media: "digital" }),
+  Q1102629: Object.freeze({ label: "cloud gaming", class: "non_physical", media: "digital" }),
+  Q337535: Object.freeze({ label: "Steam", class: "non_physical", media: "digital" }),
+  Q744171: Object.freeze({ label: "OnLive", class: "non_physical", media: "digital" }),
+  Q17009126: Object.freeze({ label: "digital distribution of video games", class: "non_physical", media: "digital" }),
+  Q1224889: Object.freeze({ label: "digital edition", class: "non_physical", media: "digital" }),
 });
 
 const formatsOfClass = (c) => Object.freeze(Object.keys(DISTRIBUTION_FORMAT_TABLE).filter((q) => DISTRIBUTION_FORMAT_TABLE[q].class === c));
@@ -204,6 +290,56 @@ export const PLATFORM_MEDIA = {
   Q203992: ["cartridge", "rom_unspecified"],
   Q188642: ["cartridge", "rom_unspecified"],
   Q10680: ["optical_disc"],
+  // ACP-2. The 64DD's own magnetic disks match no classified medium: only "physical distribution" counts there.
+  Q209868: ["cartridge", "rom_unspecified"],
+  Q751719: ["cartridge", "rom_unspecified"],
+  Q1136956: ["cartridge", "rom_unspecified"],
+  Q1063978: ["cartridge", "rom_unspecified"],
+  Q1057377: ["cartridge", "rom_unspecified"],
+  Q202375: ["cartridge", "rom_unspecified"],
+  Q206261: ["cartridge", "rom_unspecified"],
+  Q743222: ["cartridge", "rom_unspecified"],
+  Q753600: ["cartridge", "rom_unspecified"],
+  Q753657: ["cartridge", "rom_unspecified"],
+  Q650601: ["cartridge", "rom_unspecified"],
+  Q64428080: ["cartridge", "rom_unspecified"],
+  Q3338058: ["cartridge", "rom_unspecified"],
+  Q939881: ["cartridge", "rom_unspecified"],
+  Q1977455: ["cartridge", "rom_unspecified"],
+  Q1046862: ["cartridge", "rom_unspecified"],
+  Q1061441: ["cartridge", "rom_unspecified"],
+  Q1053294: ["cartridge", "rom_unspecified"],
+  Q576932: ["cartridge", "rom_unspecified"],
+  Q767631: ["cartridge", "rom_unspecified"],
+  Q164651: ["cartridge", "rom_unspecified"],
+  Q1065792: ["cartridge", "rom_unspecified"],
+  Q1048035: ["cartridge", "rom_unspecified"],
+  Q200912: ["optical_disc"],
+  Q184198: ["optical_disc"],
+  Q182172: ["optical_disc"],
+  Q229429: ["optical_disc"],
+  Q1023103: ["optical_disc"],
+  Q1047516: ["optical_disc"],
+  Q10854461: ["optical_disc"],
+  Q1136902: ["optical_disc"],
+  Q2703883: ["optical_disc"],
+  Q2739670: ["optical_disc"],
+  Q253044: ["magnetic_disk"],
+  Q132020: ["optical_disc"],
+  Q170323: ["cartridge", "rom_unspecified"],
+  Q203597: ["cartridge", "rom_unspecified"],
+  Q170325: ["optical_disc"],
+  Q188808: ["cartridge", "rom_unspecified"],
+  Q8079: ["optical_disc"],
+  Q56942: ["optical_disc"],
+  Q19610114: ["cartridge", "rom_unspecified"],
+  Q122761124: ["cartridge", "rom_unspecified"],
+  Q10683: ["optical_disc"],
+  Q5014725: ["optical_disc"],
+  Q63184502: ["optical_disc"],
+  Q48263: ["optical_disc"],
+  Q13361286: ["optical_disc"],
+  Q98973368: ["optical_disc"],
 };
 
 /** Flags that may indicate a critical error: an item carrying one can't be ready until a person resolves it. */
@@ -298,12 +434,15 @@ export function entityToEntry(entity, platformQid) {
   const ja = [entity.labels?.ja?.value?.trim(), ...(entity.aliases?.ja ?? []).map((a) => a.value?.trim())].filter(Boolean);
   const instanceOf = itemIds(entity, WD.instanceOf);
   const platforms = itemIds(entity, WD.platform);
+  // The platform's own item or a regional alias of it (the Family Computer for the NES).
+  const items = platformItems(platformQid);
+  const aboutPlatform = (list) => list.some((q) => items.includes(q));
 
   const dates = statements(entity, WD.publicationDate)
     .map((s) => ({ ...timeValue(s.mainsnak?.datavalue?.value), platforms: qualifierIds(s, WD.platform), places: qualifierIds(s, WD.placeOfPublication) }))
     .filter((d) => d.value);
   const first = earliestDate(dates);
-  const onPlatform = earliestDate(dates.filter((d) => d.platforms.includes(platformQid)));
+  const onPlatform = earliestDate(dates.filter((d) => aboutPlatform(d.platforms)));
 
   entry.payload = {
     title,
@@ -340,7 +479,7 @@ export function entityToEntry(entity, platformQid) {
   // Hard: never a candidate.
   if (!title) entry.ignore_reason = "no English label";
   else if (!instanceOf.includes(WD.videoGame)) entry.ignore_reason = "not a video game";
-  else if (!platforms.includes(platformQid)) entry.ignore_reason = "not on this platform";
+  else if (!aboutPlatform(platforms)) entry.ignore_reason = "not on this platform";
   if (entry.ignore_reason) return entry;
 
   // Flags: a person looks at the entry before it can be approved.
@@ -371,7 +510,8 @@ export function distributionFlags(distribution, platformQid) {
   const flags = [];
   const all = distribution ?? [];
   if (all.some((d) => !DISTRIBUTION_FORMAT_TABLE[d.format])) flags.push("distribution_format_unclassified");
-  const here = all.filter((d) => !d.platforms?.length || d.platforms.includes(platformQid)).map((d) => DISTRIBUTION_FORMAT_TABLE[d.format]).filter(Boolean);
+  const items = platformItems(platformQid);
+  const here = all.filter((d) => !d.platforms?.length || d.platforms.some((q) => items.includes(q))).map((d) => DISTRIBUTION_FORMAT_TABLE[d.format]).filter(Boolean);
   const physical = here.filter((f) => f.class === "physical");
   const digital = here.filter((f) => f.class === "non_physical");
   if (digital.length && !physical.length) flags.push("distribution_non_physical");

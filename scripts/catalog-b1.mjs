@@ -128,6 +128,8 @@ async function exportCatalog(o) {
   const out = execFileSync("docker", ["exec", "-i", dbContainer, "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], {
     input: `begin transaction read only;\n${sql}\nrollback;\n`,
     encoding: "utf8",
+    // The whole catalog in one JSON line: past the default 1 MB once a few thousand games exist (ACP-2).
+    maxBuffer: 256 * 1024 * 1024,
     env: { ...process.env, MSYS_NO_PATHCONV: "1" },
   }).trim();
   const games = JSON.parse(out.split("\n").filter((l) => l.startsWith("[")).pop() ?? "[]");

@@ -1,7 +1,8 @@
 /**
  * ACP-1: the automated catalog publication pipeline's operator command. The policy itself lives in
  * the database (migration 20270103100100, private.auto_publication_assess and
- * private.auto_publish_import_run), which decides from the run's own stored records; this command
+ * private.auto_publish_import_run; policy acp-2 since migration 20270104100000, which covers every
+ * canonical platform), which decides from the run's own stored records; this command
  * only prepares staging holds, asks for the assessment, and calls publication in chunks.
  *
  *   node scripts/catalog-auto-publish.mjs holds --dir <snapshot dir> --platform snes --catalog <catalog export> --out <notes.json>
@@ -30,7 +31,7 @@ import { outsideRepo } from "./catalog-import.mjs";
 import { WIKIDATA_PLATFORMS } from "./catalog-import-sources.mjs";
 import { dryRun, EDITORIAL_NOTES, parseWikidataEntities } from "./wikidata-entities.mjs";
 
-export const POLICY = "acp-1";
+export const POLICY = "acp-2";
 export const KNOWN_ERRORS_FILE = join(dirname(fileURLToPath(import.meta.url)), "catalog-known-source-errors.json");
 export const EVIDENCE_CATEGORIES = ["explicit_physical_format", "dated_market_release"];
 
@@ -86,11 +87,13 @@ const REASON_GROUPS = [
   // Not a retail physical release on this platform: digital, broadcast, download service, a port or
   // compilation appearance without explicit evidence, a prohibited type (ROM hack, prototype,
   // cancelled, mod, compilation), or a date outside the platform's era.
-  ["distribution_exception", (r) => r.startsWith("inferred_evidence_excluded") || r === "physical_evidence_conflicting" || r === "flag: distribution_non_physical"
+  ["distribution_exception", (r) => r.startsWith("inferred_evidence_excluded") || r === "physical_evidence_conflicting" || r === "flag: distribution_non_physical" || r === "release_date_in_future"
     || r === "critical: physical_eligibility_unsupported" || r === "flag: other_instance_of" || r === "source_other_type" || r === "source_not_video_game"
     || r === "critical: wrong_identity_or_type" || r === "platform_date_outside_era" || r.startsWith("flag: platform_date")],
   ["identity_conflict", (r) => ["wikidata_link_conflict", "external_ids_multiple", "game_unavailable", "flag: external_ids_multiple",
     "critical: distinct_games_merged", "critical: conflicting_identifiers", "critical: conflicting_duplicate_identities"].includes(r)],
+  // An unqualified physical statement that may be about another of the item's platforms (acp-2).
+  ["ambiguous_physical_evidence", (r) => r === "physical_evidence_ambiguous"],
   ["missing_physical_evidence", (r) => r === "physical_evidence_missing" || r === "inferred_evidence_not_permitted_on_platform"],
   ["imprecise_date_or_title", (r) => ["release_date_imprecise", "title_not_english_label", "flag: no_release_date", "flag: year_precision_only", "flag: mul_label_only"].includes(r)],
   ["awaiting_dated_market_release_decision", (r) => r === "evidence_category_not_enabled: dated_market_release"],

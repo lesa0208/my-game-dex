@@ -292,9 +292,12 @@ test("every format the SNES pilot states is classified once, and the two classes
   // M16: the demo catalog's formats, classified the same way; the pilot's twelve are unchanged.
   const demoPhysical = ["Q5294", "Q270309", "Q1071532", "Q1190785", "Q1942227", "Q2144513", "Q2270470", "Q14827909", "Q37753524", "Q55194959", "Q55215790", "Q55215818", "Q55219460", "Q55219685", "Q108039701"];
   const demoDigital = ["Q719629", "Q821067", "Q1066707", "Q7126717", "Q25450609", "Q30943865"];
-  assert.deepEqual(Object.keys(DISTRIBUTION_FORMAT_TABLE).sort(), [...pilot, ...demoPhysical, ...demoDigital].sort());
-  assert.deepEqual([...DISTRIBUTION_FORMATS.non_physical].sort(), ["Q269415", "Q54820071", ...demoDigital].sort());
-  assert.equal(DISTRIBUTION_FORMATS.physical.length, 10 + demoPhysical.length);
+  // ACP-2: the other canonical platforms' formats, classified the same way; none above changed.
+  const acp2Physical = ["Q1199815", "Q55217730", "Q55217733", "Q55218324", "Q134572178", "Q16382971", "Q55219687", "Q17042647", "Q74029044", "Q841117", "Q22017277", "Q105612376", "Q55215820", "Q19953724", "Q114630183", "Q114630268", "Q7189615"];
+  const acp2Digital = ["Q2014637", "Q170073", "Q1102629", "Q337535", "Q744171", "Q17009126", "Q1224889"];
+  assert.deepEqual(Object.keys(DISTRIBUTION_FORMAT_TABLE).sort(), [...pilot, ...demoPhysical, ...demoDigital, ...acp2Physical, ...acp2Digital].sort());
+  assert.deepEqual([...DISTRIBUTION_FORMATS.non_physical].sort(), ["Q269415", "Q54820071", ...demoDigital, ...acp2Digital].sort());
+  assert.equal(DISTRIBUTION_FORMATS.physical.length, 10 + demoPhysical.length + acp2Physical.length);
   assert.ok(!DISTRIBUTION_FORMATS.physical.some((q) => DISTRIBUTION_FORMATS.non_physical.includes(q)));
   assert.ok(Object.isFrozen(DISTRIBUTION_FORMAT_TABLE) && Object.isFrozen(DISTRIBUTION_FORMAT_TABLE.Q633454));
 });
