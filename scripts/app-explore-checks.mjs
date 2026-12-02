@@ -195,8 +195,22 @@ try {
     as.filter((a) => a.getClientRects().length).map((a) => ({ href: a.getAttribute("href"), text: a.innerText.replace(/\s+/g, " "), art: Boolean(a.querySelector("img")) })),
   );
   check("Browse by System: exactly the systems with games", tiles.length === Object.keys(counts).length && tiles.every((t) => counts[t.href.split("=")[1]]), `${tiles.length} vs ${Object.keys(counts).length}`);
-  check("each with the database's game count", tiles.every((t) => t.text.includes(`${counts[t.href.split("=")[1]]} games`)), JSON.stringify(tiles.map((t) => t.text)));
-  check("each with its approved console art", tiles.every((t) => t.art));
+  // The count as the app writes it: "1 game", "742 games", "1,308 games".
+  const gamesText = (n) => `${Number(n).toLocaleString("en")} ${Number(n) === 1 ? "game" : "games"}`;
+  check(
+    "each with the database's game count, in the singular for one",
+    tiles.every((t) => new RegExp(`(^|\\D)${gamesText(counts[t.href.split("=")[1]])}(\\D|$)`).test(t.text)),
+    JSON.stringify(tiles.filter((t) => !t.text.includes(gamesText(counts[t.href.split("=")[1]]))).map((t) => t.text)),
+  );
+  // The catalog has systems without console art since ACP-2: the ten with approved art
+  // (CONSOLES in src/features/shelf/copies.ts) show it, and every other shows no picture.
+  const WITH_ART = ["snes", "nes", "nintendo-64", "game-boy", "mega-drive", "playstation", "sega-saturn", "game-boy-color", "game-boy-advance", "playstation-2"];
+  const slugOf = (t) => t.href.split("=")[1];
+  check(
+    "the ten systems with approved console art show it, and no other system shows a picture",
+    WITH_ART.every((s) => tiles.some((t) => slugOf(t) === s && t.art)) && tiles.every((t) => t.art === WITH_ART.includes(slugOf(t))),
+    tiles.filter((t) => t.art !== WITH_ART.includes(slugOf(t))).map(slugOf).join(", "),
+  );
   // UX-1: no dropdown of every supported platform (empty systems included), no "On the Most Systems".
   check("no list of every supported platform, and no empty system", !/All supported platforms/.test(landing) && !landing.includes("no games yet") && (await guest.locator("main details").count()) === 0);
   check("no “On the Most Systems” section: the landing lists no games", !landing.includes("On the Most Systems") && (await cards(guest)).length === 0);
