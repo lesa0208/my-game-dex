@@ -1,4 +1,5 @@
--- ACP-1 (20270103100100): the automated publication policy. One rolled-back transaction; the
+-- ACP-1 (20270103100100): the automated publication policy, as policy acp-2 (20270104100000) keeps
+-- it: every acp-1 rule still holds. ACP-2's own rules are in 73. One rolled-back transaction; the
 -- import functions are called as their owner, as 17_catalog_import and 63 do. Fictional records.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -92,9 +93,9 @@ begin
 end $f$;
 create function pg_temp.sha(p text) returns text language sql immutable as $$ select md5(p) || md5(p) $$;
 create function pg_temp.reasons(p_run text, p_qid text, p_evidence text[] default array['explicit_physical_format']) returns text language sql stable as $$
-  select array_to_string(reasons, ',') from private.auto_publication_assess(pg_temp.run(p_run), 'acp-1', p_evidence) where external_id = p_qid $$;
+  select array_to_string(reasons, ',') from private.auto_publication_assess(pg_temp.run(p_run), 'acp-2', p_evidence) where external_id = p_qid $$;
 create function pg_temp.eligible(p_run text, p_qid text, p_evidence text[] default array['explicit_physical_format']) returns boolean language sql stable as $$
-  select eligible from private.auto_publication_assess(pg_temp.run(p_run), 'acp-1', p_evidence) where external_id = p_qid $$;
+  select eligible from private.auto_publication_assess(pg_temp.run(p_run), 'acp-2', p_evidence) where external_id = p_qid $$;
 
 -- An earlier run: a game already in the catalog on the SNES, under another Wikidata id.
 select pg_temp.import('earlier', jsonb_build_array(pg_temp.entry('Q9910099', 'Acp Twin Title', pg_temp.sha('earlier'), '{}')));
@@ -121,7 +122,7 @@ select pg_temp.import('main', jsonb_build_array(
 -- 1. The assessment.
 select is(pg_temp.eligible('main', 'Q9910001'), true, 'an explicit physical format for the platform is eligible');
 select is(pg_temp.reasons('main', 'Q9910001'), '', 'with no reason against it');
-select is((select evidence_category from private.auto_publication_assess(pg_temp.run('main'), 'acp-1', array['explicit_physical_format']) where external_id = 'Q9910001'), 'explicit_physical_format', 'its evidence category is recorded');
+select is((select evidence_category from private.auto_publication_assess(pg_temp.run('main'), 'acp-2', array['explicit_physical_format']) where external_id = 'Q9910001'), 'explicit_physical_format', 'its evidence category is recorded');
 select is(pg_temp.reasons('main', 'Q9910002'), 'evidence_category_not_enabled: dated_market_release', 'a dated market release is held while its category is not enabled');
 select is(pg_temp.eligible('main', 'Q9910002', array['explicit_physical_format', 'dated_market_release']), true, 'and eligible once it is');
 select is(pg_temp.reasons('main', 'Q9910003', array['explicit_physical_format', 'dated_market_release']), 'physical_evidence_missing', 'a platform statement with an unplaced, unqualified date is not evidence');
@@ -133,48 +134,48 @@ select ok(pg_temp.reasons('main', 'Q9910009') like '%held_at_staging%' and pg_te
 select ok(pg_temp.reasons('main', 'Q9910010') like '%flag: year_precision_only%', 'an exception flag holds a record');
 select ok(pg_temp.reasons('main', 'Q9910011') like '%distribution_format_unclassified%', 'an unclassified distribution format holds a record');
 select is(pg_temp.reasons('main', 'Q9910012'), 'physical_evidence_missing', 'another platform''s own Game Pak is no evidence for the SNES, though both are cartridges');
-select is(pg_temp.reasons('main', 'Q9910013', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: broadcast platform stated', 'no inference for an item that states a broadcast platform (Satellaview)');
+select is(pg_temp.reasons('main', 'Q9910013', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: excluded platform stated', 'no inference for an item that states a broadcast platform (Satellaview)');
 select is(pg_temp.reasons('main', 'Q9910014', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: download service period', 'no inference from a date only in a market and period with a download service (Nintendo Power)');
 select is(pg_temp.reasons('main', 'Q9910015', array['explicit_physical_format', 'dated_market_release']), 'inferred_evidence_excluded: first released before the platform', 'no inference for a game first released before the platform');
-select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-2', array['explicit_physical_format'])$$), 'error: policy unknown', 'an unknown policy version is refused');
-select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-1', array['platform_statement'])$$), 'error: invalid changes', 'an unknown evidence category is refused');
+select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-1', array['explicit_physical_format'])$$), 'error: policy unknown', 'a retired policy version (acp-1) is refused');
+select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('main'), 'acp-2', array['platform_statement'])$$), 'error: invalid changes', 'an unknown evidence category is refused');
 
 -- An unfinished run is refused.
 select pg_temp.import('running', jsonb_build_array(pg_temp.entry('Q9910020', 'Acp Running', pg_temp.sha('running'), '{"distribution": [{"format": "Q17048824", "platforms": [], "distributors": []}]}')), false);
-select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('running'), 'acp-1', array['explicit_physical_format'])$$), 'error: run not completed', 'a run that hasn''t completed is refused');
+select is(pg_temp.try($$select count(*) from private.auto_publication_assess(pg_temp.run('running'), 'acp-2', array['explicit_physical_format'])$$), 'error: run not completed', 'a run that hasn''t completed is refused');
 
 -- 2. Publication, explicit format only, one record per call.
-create temp table result as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-1', array['explicit_physical_format'], 1) as r;
+create temp table result as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-2', array['explicit_physical_format'], 1) as r;
 select is((select (r ->> 'published_pairings')::int from result), 1, 'one pairing published');
 select is((select (r ->> 'published_games')::int from result), 1, 'and its game');
 select is((select status::text from public.games where id = pg_temp.game('Q9910001')), 'published', 'the explicit-format game is published');
 select ok((select slug is not null and verified_at is not null and verified_by is null from public.games where id = pg_temp.game('Q9910001')), 'with a slug and a verification time, and no person as verifier');
 select is((select status::text from public.game_platforms where game_id = pg_temp.game('Q9910001')), 'published', 'its SNES pairing is published');
 select is((select verification_basis ->> 'confirmed_by' || '/' || (verification_basis ->> 'policy') || '/' || (verification_basis ->> 'evidence_category') from public.game_platforms where game_id = pg_temp.game('Q9910001')),
-  'automated_policy/acp-1/explicit_physical_format', 'the basis says the automated policy confirmed it, and how');
+  'automated_policy/acp-2/explicit_physical_format', 'the basis says the automated policy confirmed it, and how');
 select ok((select verification_basis ->> 'snapshot_sha256' = pg_temp.sha('main') and verification_basis ->> 'import_run_id' = pg_temp.run('main')::text and verified_by is null from public.game_platforms where game_id = pg_temp.game('Q9910001')), 'with the run and its snapshot, and no person as verifier');
 select is((select count(*)::int from private.audit_events where action = 'catalog_record_auto_published' and actor_id is null and metadata ->> 'id' = pg_temp.game('Q9910001')::text), 2, 'the game and the pairing are audited as automated publications, with no actor');
 select is((select count(*)::int from private.auto_publication_decisions where import_run_id = pg_temp.run('main') and decision = 'held'), 14, 'every other record is held with its reasons');
 select is((select count(*)::int from private.auto_publication_decisions where decision = 'held' and cardinality(reasons) = 0), 0, 'no hold without a reason');
 
 -- 3. Idempotent: again, nothing new.
-create temp table result2 as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-1', array['explicit_physical_format'], 100) as r;
+create temp table result2 as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-2', array['explicit_physical_format'], 100) as r;
 select is((select (r ->> 'published_pairings')::int || '/' || (r ->> 'already_published')::int from result2), '0/1', 'a repeated call publishes nothing and finds the one already published');
 select is((select count(*)::int from private.audit_events where action = 'catalog_record_auto_published'), 2, 'and audits nothing more');
 
 -- 4. A newly enabled category publishes only its own records.
-create temp table result3 as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-1', array['explicit_physical_format', 'dated_market_release'], 100) as r;
+create temp table result3 as select private.auto_publish_import_run(pg_temp.run('main'), 'acp-2', array['explicit_physical_format', 'dated_market_release'], 100) as r;
 select is((select (r ->> 'published_pairings')::int from result3), 1, 'enabling dated market releases publishes the one such record');
 select is((select decision || '/' || evidence_category from private.auto_publication_decisions where external_id = 'Q9910002'), 'published/dated_market_release', 'recorded with its category');
 select is((select verification_basis ->> 'physical_existence' from public.game_platforms where game_id = pg_temp.game('Q9910002')), 'inferred', 'the basis says physical existence was inferred');
-select ok((select verification_basis ->> 'note' like 'Inferred by automated publication policy acp-1, not by a person, and not a stated format%' from public.game_platforms where game_id = pg_temp.game('Q9910002')), 'and its note says so');
+select ok((select verification_basis ->> 'note' like 'Inferred by automated publication policy acp-2, not by a person, and not a stated format%' from public.game_platforms where game_id = pg_temp.game('Q9910002')), 'and its note says so');
 select is((select verification_basis ->> 'physical_existence' from public.game_platforms where game_id = pg_temp.game('Q9910001')), 'explicit', 'an explicit format''s basis says explicit');
 select is((select count(*)::int from public.games g where g.id in (pg_temp.game('Q9910003'), pg_temp.game('Q9910004'), pg_temp.game('Q9910005'), pg_temp.game('Q9910006'), pg_temp.game('Q9910007'), pg_temp.game('Q9910008'), pg_temp.game('Q9910010'), pg_temp.game('Q9910011'), pg_temp.game('Q9910012'), pg_temp.game('Q9910013'), pg_temp.game('Q9910014'), pg_temp.game('Q9910015')) and g.status = 'published'), 0, 'no held record is published');
 select is((select status::text from public.games where id = pg_temp.game('Q9910099')), 'under_review', 'the earlier same-title game is untouched');
 
 -- Another platform: the same dated release is no evidence there.
-select pg_temp.import('nes', jsonb_build_array(pg_temp.entry('Q9910040', 'Acp NES Dated', pg_temp.sha('nes'), '{"platforms": ["Q172742"], "release_dates": [{"value": "1988-03-04", "precision": "day", "places": ["Q49"], "platforms": ["Q172742"]}]}')), true, 'nes');
-select is((select array_to_string(reasons, ',') from private.auto_publication_assess(pg_temp.run('nes'), 'acp-1', array['explicit_physical_format', 'dated_market_release'])), 'inferred_evidence_not_permitted_on_platform', 'inferred evidence is refused on any platform where it isn''t enabled (the NES)');
+select pg_temp.import('mega-drive', jsonb_build_array(pg_temp.entry('Q9910040', 'Acp Mega Drive Dated', pg_temp.sha('mega-drive'), '{"platforms": ["Q10676"], "release_dates": [{"value": "1991-03-04", "precision": "day", "places": ["Q49"], "platforms": ["Q10676"]}]}')), true, 'mega-drive');
+select is((select array_to_string(reasons, ',') from private.auto_publication_assess(pg_temp.run('mega-drive'), 'acp-2', array['explicit_physical_format', 'dated_market_release'])), 'inferred_evidence_not_permitted_on_platform', 'inferred evidence is refused on any platform where it isn''t enabled (the Mega Drive)');
 
 -- 5. What clients see, and can't do.
 select is(pg_temp.as_user(null, format($$select count(*) from public.games where id = %L$$, pg_temp.game('Q9910001'))), '1', 'a visitor sees the published game');
@@ -185,7 +186,7 @@ select ok(not has_function_privilege('authenticated', 'private.auto_publish_impo
   and not has_function_privilege('catalog_importer', 'private.auto_publish_import_run(uuid, text, text[], integer)', 'execute'), 'no client, service or importer role can publish');
 select ok(not has_function_privilege('catalog_importer', 'private.auto_publication_assess(uuid, text, text[])', 'execute') and not has_function_privilege('authenticated', 'private.auto_publication_assess(uuid, text, text[])', 'execute'), 'nor run the assessment');
 select ok(not has_table_privilege('authenticated', 'private.auto_publication_decisions', 'select') and not has_table_privilege('service_role', 'private.auto_publication_decisions', 'select') and not has_table_privilege('catalog_importer', 'private.auto_publication_decisions', 'insert'), 'nor read or write the decisions');
-select ok(pg_temp.as_user('e1', format($$select private.auto_publish_import_run(%L, 'acp-1', array['explicit_physical_format'], 10)::text$$, pg_temp.run('main'))) like 'error: permission denied%', 'an editor can''t call it through the API');
+select ok(pg_temp.as_user('e1', format($$select private.auto_publish_import_run(%L, 'acp-2', array['explicit_physical_format'], 10)::text$$, pg_temp.run('main'))) like 'error: permission denied%', 'an editor can''t call it through the API');
 
 -- 6. Collectors and withdrawal: an automatically published record is like any other.
 create temp table copy_id as select private.uuid_v7() as id;
@@ -208,7 +209,7 @@ begin
   return new;
 end $f$;
 create trigger acp_test_refusal before update on public.game_platforms for each row execute function pg_temp.exclude_on_publish();
-create temp table result4 as select private.auto_publish_import_run(pg_temp.run('refusal'), 'acp-1', array['explicit_physical_format'], 100) as r;
+create temp table result4 as select private.auto_publish_import_run(pg_temp.run('refusal'), 'acp-2', array['explicit_physical_format'], 100) as r;
 drop trigger acp_test_refusal on public.game_platforms;
 select is((select (r ->> 'published_pairings')::int || '/' || (r ->> 'refused')::int from result4), '1/1', 'one record refused, the other published');
 select is((select decision || ':' || array_to_string(reasons, ',') from private.auto_publication_decisions where external_id = 'Q9910030'), 'held:publication_refused: simulated refusal', 'the refused record is held with the refusal as its reason');
