@@ -100,6 +100,24 @@ Every held record keeps its machine-readable reasons in `private.auto_publicatio
 
 Platforms are processed one after another, so a game listed on several platforms is matched by its Wikidata id and gains a pairing rather than a second identity.
 
+## Rehearsal (scratch, a copy of the demo, 2026-12-02)
+
+The demo backup was restored into scratch (identical to its fingerprint), the migration applied (only the two policy tables and the migration history changed), and the 58 platforms other than the SNES imported group by group with the existing pipeline. The database's own decisions:
+
+| Group | Pairings published | Explicit | Inferred | New games | New pairings, existing games | Held records |
+|---|---|---|---|---|---|---|
+| 1 NES, Famicom Disk System | 661 | 313 | 348 | 635 | 26 | 653 |
+| 2 Game Boy family | 270 | 270 | 0 | 241 | 29 | 1,571 |
+| 3 Sega 8- and 16-bit | 254 | 254 | 0 | 150 | 104 | 1,206 |
+| 4 Other retro cartridge | 174 | 174 | 0 | 148 | 26 | 1,624 |
+| 5 Retro disc | 1,620 | 1,620 | 0 | 1,373 | 247 | 6,128 |
+| 6 Modern and mixed | 1,811 | 1,811 | 0 | 1,543 | 268 | 35,429 |
+| **Total** | **4,790** | **4,442** | **348** | **4,090** | **700** | **46,611** |
+
+Published games 1,308 → 5,398, published pairings 1,525 → 6,315, systems with games 9 → 50. 441 new identities are published on several platforms, one identity each. Every check held after every group: no two published games share a Wikidata or IGDB id, no pairing on a platform its source doesn't state, inferred evidence only on the NES, no release created, no person as verifier or audit actor, the publication invariant intact, and collectors' data, published games and pairings, the SNES, IGDB links and `acp-1` decisions identical. A publication killed after its first chunk resumed with the exact remainder; publishing every run again published nothing; a re-import changed nothing. None of the 528 published NES games with an IGDB entry is a Famicom Disk System-only game there.
+
+IGDB (the existing workflow): of the 4,090 new games, 3,195 matched, 766 need review and 129 have no IGDB entry; 645 matches were flagged. The 2,550 matched and unflagged were confirmed by a second dry run (the same IGDB id for every one) and attached, each with its stored cover, visible under the cover rule.
+
 ## Tests
 
 - `supabase/tests/database/73_acp2_multi_platform.test.sql` (39 checks): the configuration, the Family Computer alias, NES inference and each Famicom Disk System safeguard, publication recorded as inferred with no release created, every Nintendo optical disc case (GameCube- and Wii-qualified, single- and multi-platform, other consoles), strict evidence (unambiguous, ambiguous, qualified beside a download, conflicting), future releases, and `acp-1`'s rule kept on the Mega Drive.
