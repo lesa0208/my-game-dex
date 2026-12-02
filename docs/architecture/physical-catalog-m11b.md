@@ -542,6 +542,7 @@ A Release is one distinguishable manufactured product. After MIG-2 and MIG-3, it
 
 - `region_code` is set only from the package, or from a source that states the release's region. Never from a product-code prefix alone, a No-Intro region tag covering several countries, or the market.
 - `edition_kind` and `edition_name` are never imported or defaulted (M5 decision 2). The editor sets them from the package or a cited source.
+  - **Revised in principle (V1, 2026-12-02), not yet implemented:** they may be imported when an explicitly cleared source states them, and are still never inferred or defaulted. See [catalog-acquisition-m12c-b0.md § 8](catalog-acquisition-m12c-b0.md#physical-catalog-policy-direction-v1-2026-12-02).
 
 ### Multiple product codes or aliases
 

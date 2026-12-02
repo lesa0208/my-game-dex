@@ -289,3 +289,15 @@ TheGamesDB, ScreenScraper and RAWG get the same questions as the MobyGames lette
 | D-6 | Developer, publisher, genre | **Planned as optional metadata with provenance,** not a prerequisite. Staged in source records first |
 | D-7 | Wikimedia contact | **No invented contact and no personal information.** The project contact is configured in `WIKIDATA_USER_AGENT` by the product owner ([B1 § 5](catalog-ingestion-m12c-b1.md#configuration-the-wikimedia-contact-d-7)) |
 | D-8 | Legal review | **Required** before a commercial launch, or before accepting any data provider's contractual terms |
+
+### Physical catalog policy direction (V1, 2026-12-02)
+
+After the PCP-1 assessment, the product owner approved these in principle. They are recorded here, and none is implemented yet. Each waits until a physical edition source is cleared in writing for the use described. Until then, the rules above still apply in the database and in the process.
+
+| # | Direction approved in principle | What stays the same |
+| --- | --- | --- |
+| **D-4, revised** | Reliable physical edition records from an **explicitly cleared source** may be published automatically under a machine-checked policy, as game-platform pairings are today ([automated-publication-acp2.md](automated-publication-acp2.md)). A per-record human approval is no longer required for every reliable imported edition | Nothing is inferred or fabricated. A record the policy can't settle is held with a machine-readable reason. Editions from uncleared sources, collector submissions and editor-built releases keep the existing human verification and evidence rules ([copy-release-linking-m18b.md](copy-release-linking-m18b.md)) |
+| **M5-2, revised** | `edition_name` and `edition_kind` may be imported when an approved source **explicitly states** them | Never inferred, defaulted or derived from a product code, a date, a market or a title. If the source doesn't state them, the record isn't publishable automatically |
+| **D15, unchanged** | Artwork rights remain unresolved | No artwork permission is expanded. IGDB's general game covers are never treated as authentic physical edition artwork, and are never placed on a cartridge, case or label |
+
+**Implementation waits on a source.** The database still refuses automated release publication: `publish_release` requires a human editor and independently accepted evidence. The migrations (an automated release-publication path and its policy table) are designed only when a cleared source's actual fields are known. The candidate sources and the permissions they need are in PCP-1 (sections 2 and 6 of this document hold the provider findings and the outreach drafts).
