@@ -18,6 +18,10 @@
 //
 // Writes src/assets/collection/consoles/<name>.webp and <masters>/<name>.png. Refuses to write
 // over any of the ten approved consoles.
+//
+// INCOMPLETE lists the references whose hardware the original artwork itself cuts off (found by
+// inspecting each at full resolution): cleanup can't make them complete, so no asset is written
+// for them until a completed reference replaces the file in design-references/consoles.
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -34,6 +38,18 @@ const SIZE = 1024;
 const PAD = 0.03;
 /** The approved consoles (derive-collection-art.mjs): never written here. */
 const APPROVED = ["snes", "nes", "n64", "game-boy", "mega-drive", "playstation", "saturn", "game-boy-color", "game-boy-advance", "playstation-2"];
+
+/** Hardware cut off in the original artwork (V1.3a review): skipped until completed. */
+const INCOMPLETE = {
+  "playstation-5": "stand and DualSense cut at the bottom and right",
+  "sega-32x": "controller's left grip and the 32X cap's top cut",
+  gamecube: "both controller grips cut at the bottom",
+  xbox: "controller cut at the bottom and right",
+  "atari-2600": "joystick base cut at the bottom",
+  "atari-5200": "both keypad controllers cut at the bottom",
+  "atari-7800": "joypad cut at the bottom and left",
+  "atari-jaguar": "controller grips cut at the bottom",
+};
 
 /** Reference file → asset name. */
 const CONSOLES = [
@@ -168,6 +184,10 @@ async function write(buffer, target, fit) {
 mkdirSync(masters, { recursive: true });
 for (const [file, name] of CONSOLES) {
   if (APPROVED.includes(name)) throw new Error(`Refusing: ${name} is an approved console`);
+  if (INCOMPLETE[name]) {
+    console.log(`consoles/${name}.webp\tSKIPPED, incomplete: ${INCOMPLETE[name]}`);
+    continue;
+  }
   const target = join(OUT, `${name}.webp`);
   const data = await rgba(readReference(file));
   const cleared = removeFragments(data, 0.2);
