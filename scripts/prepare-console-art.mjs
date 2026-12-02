@@ -49,6 +49,8 @@ const INCOMPLETE = {
   "atari-5200": "both keypad controllers cut at the bottom",
   "atari-7800": "joypad cut at the bottom and left",
   "atari-jaguar": "controller grips cut at the bottom",
+  "nintendo-3ds": "lower body's bottom-left corner cut at the left; upper lid cut at the right",
+  "playstation-3": "DualShock's right grip tip cut at the bottom",
 };
 
 /** Reference file → asset name. */
