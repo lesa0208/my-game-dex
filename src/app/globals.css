@@ -242,19 +242,20 @@
  * V1.1: the glossy acrylic system card (SNES only while the design is reviewed).
  * Every visual layer is its own element and its own rule below, so each can be tuned
  * without touching the others:
- *   1 .glossy-background  charcoal-to-violet panel, ambient light behind the console, darker floor
+ *   1 .glossy-background  charcoal-to-violet panel, ambient wash, light behind the console;
+ *     .glossy-floor       the surface the console stands on, with a restrained reflection
  *   2 .glossy-stripes     the diagonal accent bands
  *   3 .glossy-console     the existing console illustration (unchanged image) and its contact shadow
  *   4 .glossy-logo        the wordmark (a separate component)
- *   5 .glossy-frame       the acrylic plaque: rim, bevel, inner and outer highlights, edge glow
- *   6 .glossy-gloss       the surface reflection
+ *   5 .glossy-frame       the acrylic plaque: rim, bevel, specular corners, edge glow
+ *   6 .glossy-gloss       the surface reflection and the acrylic's inner reflections
  *   7 .glossy-counter     the dynamic game/copy count
  *   8 the wooden shelf stays outside the card (the shelf utilities above), unchanged.
  */
 
 .glossy-tile {
-  --rim: 3px; /* the acrylic edge's thickness */
-  --radius: 16px;
+  --rim: 5px; /* the acrylic edge's thickness */
+  --radius: 18px;
   --glow: #a78bfa;
   --glow-deep: #8b5cf6;
   position: relative;
@@ -264,16 +265,18 @@
   aspect-ratio: 5 / 3;
   border-radius: var(--radius);
   outline: none;
-  /* The polished edge, warm where the shelf light above catches it. */
+  /* The acrylic edge seen through its thickness: neutral silver at the top, a dark core
+     down the sides, and the shelf's warm amber light reflected along the bottom. */
   background:
-    linear-gradient(180deg, rgb(255 196 140 / 38%) 0%, rgb(255 196 140 / 0%) 18%),
-    linear-gradient(180deg, #6b6478 0%, #36313f 38%, #1d1a23 100%);
-  /* Contact shadow on the board, a soft cast shadow, and a faint warm spill on the top edge. */
+    radial-gradient(26% 46% at 0% 100%, rgb(255 178 100 / 60%), rgb(255 178 100 / 0%) 70%),
+    radial-gradient(26% 46% at 100% 100%, rgb(255 178 100 / 60%), rgb(255 178 100 / 0%) 70%),
+    linear-gradient(180deg, #c4c1cc 0%, #8c8798 7%, #4b4655 24%, #312c39 50%, #3b2f2f 72%, #6f4b31 90%, #b17c4b 100%);
+  /* Contact shadow on the board, a soft cast shadow, and a faint warm spill on the edges. */
   box-shadow:
     0 1px 1px rgb(0 0 0 / 70%),
-    0 3px 4px -1px rgb(0 0 0 / 60%),
-    0 18px 26px -14px rgb(0 0 0 / 95%),
-    0 -1px 10px -4px rgb(255 186 120 / 22%);
+    0 3px 4px -1px rgb(0 0 0 / 55%),
+    0 18px 26px -14px rgb(0 0 0 / 90%),
+    0 2px 10px -3px rgb(255 176 96 / 22%);
   transition:
     transform 300ms ease,
     box-shadow 300ms ease;
@@ -316,40 +319,46 @@
   pointer-events: none;
 }
 
-/* 1. Background */
+/* 1. Background: dark overall, with a violet ambient wash low on the left and light behind
+   the console, so the lower half never falls to black. */
 .glossy-background {
   background:
-    radial-gradient(48% 62% at 74% 60%, rgb(139 92 246 / 30%), rgb(139 92 246 / 0%) 72%),
-    radial-gradient(70% 55% at 100% 0%, rgb(91 33 182 / 28%), transparent 70%),
-    linear-gradient(158deg, #1f1c25 0%, #1b1724 42%, #22163a 100%);
+    radial-gradient(46% 60% at 74% 58%, rgb(139 92 246 / 30%), rgb(139 92 246 / 0%) 72%),
+    radial-gradient(70% 55% at 100% 0%, rgb(91 33 182 / 26%), transparent 70%),
+    radial-gradient(85% 70% at 18% 115%, rgb(109 40 217 / 20%), transparent 72%),
+    linear-gradient(160deg, #221e2a 0%, #1e1929 40%, #261a3c 76%, #2a1b42 100%);
 }
 
-/* 1b. The darker lower surface the console stands on. */
+/* 1b. The surface the console stands on: a soft darkening towards the front edge, a faint
+   horizon where the surface meets the back wall, and a restrained violet reflection under
+   the hardware. */
 .glossy-floor {
   background:
-    radial-gradient(60% 22% at 72% 96%, rgb(0 0 0 / 55%), transparent 75%),
-    linear-gradient(0deg, rgb(7 5 12 / 85%) 0%, rgb(7 5 12 / 45%) 20%, rgb(7 5 12 / 0%) 42%);
+    radial-gradient(42% 13% at 68% 88%, rgb(167 139 250 / 13%), transparent 72%),
+    linear-gradient(0deg, rgb(255 255 255 / 0%) 27%, rgb(255 255 255 / 3.5%) 29%, rgb(255 255 255 / 0%) 33%),
+    linear-gradient(0deg, rgb(12 8 20 / 55%) 0%, rgb(12 8 20 / 28%) 16%, rgb(12 8 20 / 0%) 34%);
 }
 
-/* 2. Diagonal accent stripes: lit at the top, fading into the floor. */
+/* 2. Diagonal accent stripes: lit at the top, still present through the middle and the
+   lower half. */
 .glossy-stripes {
   background:
     linear-gradient(
       116deg,
       transparent 49%,
-      rgb(124 58 237 / 20%) 49%,
-      rgb(167 139 250 / 26%) 57%,
+      rgb(124 58 237 / 22%) 49%,
+      rgb(167 139 250 / 28%) 57%,
       transparent 57%,
       transparent 60.5%,
-      rgb(139 92 246 / 34%) 60.5%,
-      rgb(192 132 252 / 44%) 66%,
+      rgb(139 92 246 / 36%) 60.5%,
+      rgb(192 132 252 / 46%) 66%,
       transparent 66%,
       transparent 69%,
-      rgb(167 139 250 / 22%) 69%,
-      rgb(167 139 250 / 22%) 71%,
+      rgb(167 139 250 / 24%) 69%,
+      rgb(167 139 250 / 24%) 71%,
       transparent 71%
     );
-  mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 92%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgb(0 0 0 / 50%) 85%, rgb(0 0 0 / 35%) 100%);
 }
 
 /* 3. Console: the existing illustration, larger, bottom-right, standing on the floor. */
@@ -359,7 +368,7 @@
   bottom: 5%;
   width: 56%;
   transform-origin: 50% 100%;
-  filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / 70%)) drop-shadow(0 10px 10px rgb(0 0 0 / 45%));
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 75%)) drop-shadow(0 4px 4px rgb(0 0 0 / 45%)) drop-shadow(0 12px 12px rgb(0 0 0 / 35%));
   transition:
     transform 300ms ease,
     opacity 300ms ease,
@@ -371,81 +380,80 @@
   transform: scale(1.03);
 }
 
-/* 3b. The console's contact shadow on the floor, under its feet. */
+/* 3b. The contact shadow: a dark core under the controller and the console's feet, and a
+   wider soft shadow on the surface around them. */
 .glossy-console-shadow {
   position: absolute;
-  right: 3.5%;
-  bottom: 3%;
-  width: 54%;
-  height: 9%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 80%), rgb(0 0 0 / 35%) 60%, transparent);
+  right: 2%;
+  bottom: 2.5%;
+  width: 58%;
+  height: 16%;
+  background:
+    radial-gradient(22% 30% at 58% 62%, rgb(0 0 0 / 85%), rgb(0 0 0 / 0%) 100%),
+    radial-gradient(30% 26% at 62% 34%, rgb(0 0 0 / 65%), rgb(0 0 0 / 0%) 100%),
+    radial-gradient(50% 50% at 55% 55%, rgb(0 0 0 / 45%), rgb(0 0 0 / 0%) 100%);
 }
 
 .glossy-empty .glossy-console {
   opacity: 0.55;
-  filter: saturate(0.5) drop-shadow(0 2px 1.5px rgb(0 0 0 / 70%));
+  filter: saturate(0.5) drop-shadow(0 1px 1px rgb(0 0 0 / 75%));
 }
 
 .glossy-empty:hover .glossy-console,
 .glossy-empty:focus-visible .glossy-console {
   opacity: 0.9;
-  filter: saturate(1) drop-shadow(0 2px 1.5px rgb(0 0 0 / 70%)) drop-shadow(0 10px 10px rgb(0 0 0 / 45%));
+  filter: saturate(1) drop-shadow(0 1px 1px rgb(0 0 0 / 75%)) drop-shadow(0 4px 4px rgb(0 0 0 / 45%)) drop-shadow(0 12px 12px rgb(0 0 0 / 35%));
 }
 
 /* 4. Logo, top left. */
 .glossy-logo {
   position: absolute;
-  top: 6.5%;
-  left: 5.5%;
+  top: 7%;
+  left: 6%;
   max-width: 44%;
 }
 
-/* The temporary styled-text wordmark: heavy red italic with a white keyline. */
+/* The temporary styled-text wordmark: red, bold italic and condensed (narrowed with
+   scaleX, as the app's typeface has no condensed width), with no outline; a slight dark
+   lift keeps it off the background. */
 .glossy-wordmark {
   display: block;
-  color: #e4002b;
+  color: #e60023;
   font-weight: 900;
   font-style: italic;
-  line-height: 0.92;
-  letter-spacing: -0.045em;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
   text-transform: uppercase;
-  transform: skewX(-6deg);
-  transform-origin: 0 100%;
+  transform: skewX(-7deg) scaleX(0.7);
+  transform-origin: 0 0;
   white-space: nowrap;
   user-select: none;
   text-shadow:
-    1px 0 0 #fff,
-    -1px 0 0 #fff,
-    0 1px 0 #fff,
-    0 -1px 0 #fff,
-    1px 1px 0 #fff,
-    -1px -1px 0 #fff,
-    1px -1px 0 #fff,
-    -1px 1px 0 #fff,
-    0 3px 6px rgb(0 0 0 / 70%);
+    0 1px 0 rgb(90 0 14 / 85%),
+    0 2px 6px rgb(0 0 0 / 55%);
 }
 
 .glossy-wordmark-top {
   display: block;
-  font-size: 6.8cqw;
+  font-size: 10.2cqw;
 }
 
 .glossy-wordmark-main {
   display: block;
-  font-size: 7.8cqw;
+  font-size: 11cqw;
 }
 
 .glossy-wordmark-sub {
   display: block;
-  margin-top: 0.7cqw;
-  font-size: 1.6cqw;
+  margin-top: 1.3cqw;
+  font-size: clamp(11px, 3.4cqw, 16px);
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-shadow: 0 0 0.5px #fff, 0 1px 3px rgb(0 0 0 / 70%);
+  line-height: 1;
+  letter-spacing: 0.035em;
 }
 
 /* 5. Acrylic frame: an illuminated violet edge under the panel (hover and focus), and the
-   rim's highlights over it. */
+   rim's bevels and highlights over it. */
 .glossy-edge-glow {
   position: absolute;
   inset: 0;
@@ -467,27 +475,57 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  /* Outer edge: a bright top bevel, a dark lower lip. */
+  /* The outer bevel: a bright silver lip on top, a warm lip at the bottom, soft side
+     highlights, and a darker core through the rim's thickness. */
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 45%),
-    inset 0 -1px 0 rgb(0 0 0 / 55%),
-    inset 1px 0 0 rgb(255 255 255 / 10%),
-    inset -1px 0 0 rgb(255 255 255 / 10%);
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    inset 0 2px 2px -1px rgb(255 255 255 / 30%),
+    inset 0 -1px 0 rgb(255 214 160 / 80%),
+    inset 0 -2px 3px -1px rgb(255 176 96 / 35%),
+    inset 1px 0 0 rgb(255 255 255 / 22%),
+    inset -1px 0 0 rgb(255 255 255 / 22%),
+    inset 0 0 2px 2px rgb(0 0 0 / 22%);
 }
 
-/* Where the rim meets the panel: a thin dark seam, then the panel's own inner highlight and
-   the depth of the acrylic. */
+/* Specular highlights on the rounded corners: cool white at the top, amber at the bottom,
+   drawn only on the rim (the panel is masked out). */
+.glossy-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: var(--rim);
+  border-radius: inherit;
+  background:
+    radial-gradient(9% 16% at 3% 3%, rgb(255 255 255 / 90%), rgb(255 255 255 / 0%) 75%),
+    radial-gradient(7% 13% at 97% 3%, rgb(255 255 255 / 60%), rgb(255 255 255 / 0%) 75%),
+    radial-gradient(12% 20% at 3% 97%, rgb(255 210 150 / 90%), rgb(255 210 150 / 0%) 75%),
+    radial-gradient(12% 20% at 97% 97%, rgb(255 210 150 / 90%), rgb(255 210 150 / 0%) 75%),
+    linear-gradient(90deg, rgb(255 205 140 / 0%) 15%, rgb(255 205 140 / 26%) 50%, rgb(255 205 140 / 0%) 85%) bottom / 100% 35% no-repeat;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  transition: opacity 300ms ease;
+}
+
+.glossy-tile:hover .glossy-frame::before,
+.glossy-tile:focus-visible .glossy-frame::before {
+  opacity: 0.45;
+}
+
+/* Where the rim meets the panel: the inner bevel, a thin seam, and the soft depth of the
+   acrylic looking inward. */
 .glossy-frame::after {
   content: "";
   position: absolute;
   inset: calc(var(--rim) - 1px);
   border-radius: calc(var(--radius) - var(--rim) + 1px);
-  border: 1px solid rgb(0 0 0 / 60%);
+  border: 1px solid rgb(0 0 0 / 50%);
+  border-bottom-color: rgb(92 52 20 / 70%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 22%),
-    inset 0 0 0 1px rgb(255 255 255 / 6%),
-    inset 0 -10px 18px -10px rgb(0 0 0 / 70%),
-    inset 0 0 22px rgb(0 0 0 / 35%);
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    inset 0 -1px 0 rgb(255 196 130 / 26%),
+    inset 0 0 0 1px rgb(255 255 255 / 4%),
+    inset 0 0 20px rgb(0 0 0 / 28%);
 }
 
 .glossy-tile:hover .glossy-frame::after,
@@ -497,14 +535,20 @@
     inset 0 1px 0 rgb(237 233 254 / 40%),
     inset 0 0 0 1px rgb(196 181 253 / 22%),
     inset 0 0 18px rgb(139 92 246 / 28%),
-    inset 0 -10px 18px -10px rgb(0 0 0 / 70%);
+    inset 0 -1px 0 rgb(196 181 253 / 25%);
 }
 
-/* 6. Gloss: a restrained reflection across the upper left, and a warm sheen along the top. */
+/* 6. Gloss: a soft reflection of the room falling from the upper left, fading gradually,
+   with no hard edge; a faint warm sheen along the top; and the acrylic's inner
+   reflections (a light line just inside the top edge, a warm one inside the bottom). */
 .glossy-gloss {
   background:
-    linear-gradient(162deg, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 3%) 30%, rgb(255 255 255 / 0%) 30.2%),
-    linear-gradient(180deg, rgb(255 214 170 / 10%) 0%, rgb(255 214 170 / 0%) 9%);
+    radial-gradient(120% 80% at 12% -25%, rgb(255 255 255 / 9%) 0%, rgb(255 255 255 / 4%) 40%, rgb(255 255 255 / 1.5%) 60%, rgb(255 255 255 / 0%) 78%),
+    linear-gradient(168deg, rgb(255 255 255 / 4%) 0%, rgb(255 255 255 / 2%) 25%, rgb(255 255 255 / 0%) 50%),
+    linear-gradient(180deg, rgb(255 222 184 / 7%) 0%, rgb(255 222 184 / 0%) 10%);
+  box-shadow:
+    inset 0 7px 9px -7px rgb(255 255 255 / 16%),
+    inset 0 -8px 12px -8px rgb(255 176 96 / 18%);
   mix-blend-mode: screen;
 }
 
@@ -558,7 +602,8 @@
 @media (prefers-reduced-motion: reduce) {
   .glossy-tile,
   .glossy-console,
-  .glossy-edge-glow {
+  .glossy-edge-glow,
+  .glossy-frame::before {
     transition: none;
   }
 
