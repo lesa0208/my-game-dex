@@ -428,12 +428,27 @@
   color: rgb(255 255 255 / 22%);
 }
 
-/* 4. Logo, top left. */
+/* 4. Logo, top left: the system's real logo (V1.4), at its own proportions, sized in the
+   card's container units so wide and stacked logos carry the same visual weight; a soft
+   shadow lifts it off the background like the console art. */
 .glossy-logo {
   position: absolute;
   top: 7%;
   left: 6%;
   max-width: 50%;
+}
+
+.glossy-logo-image {
+  display: block;
+  height: auto; /* the width comes from logoWidth() in logo-sizing.ts */
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 55%));
+  user-select: none;
+}
+
+/* V1.5: a logo whose colours sit close to the dark card (logo-sizing.ts, LOGO_LIFT) gets a
+   faint light outline under the same shadow, so it reads without being recoloured. */
+.glossy-logo-lift {
+  filter: drop-shadow(0 0 0.3cqw rgb(255 255 255 / 85%)) drop-shadow(0 0 1.4cqw rgb(255 255 255 / 25%)) drop-shadow(0 2px 5px rgb(0 0 0 / 55%));
 }
 
 /* 5. Acrylic frame: an illuminated edge in the system's colour under the panel (hover and
@@ -536,29 +551,89 @@
   mix-blend-mode: screen;
 }
 
-/* 7. Counter: a dark translucent pill, bottom left. */
+/* 7. Counter: a dark translucent pill, bottom left.
+   V1.5: it fits itself beside the card's console. Its type, icon, padding and height are the V1.2
+   values on a card 380 px wide or wider and step down in proportion on a narrower one (type to
+   11 px at least; the inset from 4.5% to 2.5%), so the pill keeps about the same share of a
+   phone card as of a desktop one. Its
+   width is bounded by the room the console leaves (COUNTER_ROOM in glossy-themes.ts, as
+   --counter-room-line and --counter-room-wrap), compared with the count's own width
+   (--count-line, --count-part: em, from counter-fit.ts):
+   - the whole count on one line when it fits the one-line room (a console lifted off the floor
+     leaves that band open); otherwise it wraps, games over copies, within the two-line room;
+   - the decorative icon only when the count fits with it, one way or the other.
+   Each choice is a clamp() that flips between its two values at 0 (x 1000), so it is made
+   in CSS, per card width, with no script. Counts are never shortened or hidden. */
 .glossy-counter {
+  --pad-y: clamp(0.15rem, 1.26cqw, 0.3rem);
+  --pad-l: clamp(0.3rem, 2.1cqw, 0.6rem);
+  --pad-r: clamp(0.4rem, 2.6cqw, 0.75rem);
+  --gap: clamp(0.25rem, 1.6cqw, 0.45rem);
+  /* Never taller than the text, so it does not raise a one-line pill on a narrow card. */
+  --icon-size: min(1rem, 4.21cqw);
+  /* 4.5% of the panel (V1.2), easing to 2.5% of the card on a narrower one, in cqw so the icon can use it too. */
+  --left: clamp(2.5cqw, 4.5cqw - 0.09 * var(--rim) - (380px - 100cqw) * 0.15, 4.5cqw - 0.09 * var(--rim));
+  --room-line: calc(var(--counter-room-line, 56) * 1cqw - var(--rim) - var(--left));
+  --room-wrap: calc(var(--counter-room-wrap, 56) * 1cqw - var(--rim) - var(--left));
+  --chrome: calc(var(--pad-l) + var(--pad-r) + 2px);
+  /* > 0 when the count, icon included, fits on one line or wrapped. */
+  --icon-room: calc(
+    max(var(--room-line) - var(--count-line, 0) * 1em, var(--room-wrap) - var(--count-part, 0) * 1em) - var(--chrome) -
+      var(--icon-size) - var(--gap)
+  );
+  --icon-now: clamp(0px, var(--icon-room) * 1000, var(--icon-size) + var(--gap));
+  /* > 0 when the whole count fits on one line. */
+  --line-fits: calc((var(--room-line) - var(--count-line, 0) * 1em - var(--chrome) - var(--icon-now)) * 1000);
   position: absolute;
-  left: 4.5%;
+  left: var(--left);
   bottom: 7%;
   display: inline-flex;
   align-items: center;
-  gap: clamp(0.3rem, 1.6cqw, 0.45rem);
   border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 999px;
   background: rgb(12 10 18 / 62%);
-  padding: 0.3rem clamp(0.55rem, 2.6cqw, 0.75rem) 0.3rem clamp(0.45rem, 2.1cqw, 0.6rem);
+  padding: var(--pad-y) var(--pad-r) var(--pad-y) var(--pad-l);
   color: #fff;
-  /* Steps down on a narrow card, so a long count keeps clear of the console. */
-  font-size: clamp(0.75rem, 3.9cqw, 0.9375rem);
+  font-size: clamp(0.6875rem, 3.9cqw, 0.9375rem);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 1.25rem;
+  line-height: min(1.25rem, 5.27cqw);
   white-space: nowrap;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 12%),
     0 2px 8px rgb(0 0 0 / 45%);
   backdrop-filter: blur(6px);
+  /* The one-line room when the whole count fits there, else the two-line room. */
+  max-width: max(var(--room-wrap), clamp(0px, var(--line-fits), var(--room-line)));
+}
+
+/* V1.5: the count's parts ("1,308 games", "1,500 copies") share a line while they fit and wrap,
+   games over copies, when they don't; nothing is cut. The " · " between them is drawn before
+   each part and clipped where a part starts a line (the negative margin puts every line's
+   first dot in the clipped strip), so a wrapped line never begins with a dot. Screen readers
+   get the full count from the text, " · " included. One line keeps the pill's height. */
+.glossy-counter-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  min-width: 0;
+  min-height: min(1.25rem, 5.27cqw);
+  margin-left: -0.85em;
+  line-height: 1.15em;
+  /* Wrapped, as wide as its widest part (a wrapped flex box would keep the full room). */
+  max-width: max((var(--count-part, 0) + 0.85) * 1em, clamp(0px, var(--line-fits), 100cqw));
+  clip-path: inset(-0.5em -0.5em -0.5em 0.85em);
+}
+
+.glossy-counter-part {
+  position: relative;
+  padding-left: 0.85em;
+}
+
+.glossy-counter-part::before {
+  content: "·" / "";
+  position: absolute;
+  left: 0.3em;
 }
 
 .glossy-counter-empty {
@@ -577,8 +652,10 @@
 }
 
 .glossy-counter-icon {
-  width: 1rem;
-  height: 1rem;
+  /* V1.5: its size and gap when the count fits with it (--icon-room), else nothing. */
+  width: clamp(0px, var(--icon-room) * 1000, var(--icon-size));
+  height: var(--icon-size);
+  margin-right: clamp(0px, var(--icon-room) * 1000, var(--gap));
   flex: none;
   color: #c4b5fd;
 }
@@ -604,9 +681,8 @@
 }
 
 /*
- * Wordmarks (system-wordmarks.tsx): TEMPORARY styled-text approximations of each system's
- * name, in the app's own typeface, sized in the card's container units so they keep their
- * proportion at every width. Not official logos; an approved asset replaces one mark.
+ * Wordmarks (system-wordmarks.tsx): the text name of a system without a logo, in the app's own
+ * typeface, sized in the card's container units so it keeps its proportion at every width.
  */
 .wm {
   display: block;
@@ -620,220 +696,7 @@
   display: block;
 }
 
-/* SNES (approved V1.1b): red, bold, italic and condensed. */
-.wm-snes {
-  color: #e60023;
-  font-weight: 900;
-  font-style: italic;
-  line-height: 0.84;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  transform: skewX(-7deg) scaleX(0.7);
-  transform-origin: 0 0;
-  text-shadow:
-    0 1px 0 rgb(90 0 14 / 85%),
-    0 2px 6px rgb(0 0 0 / 55%);
-}
-
-.wm-snes .wm-1 {
-  font-size: 10.2cqw;
-}
-
-.wm-snes .wm-2 {
-  font-size: 11cqw;
-}
-
-.wm-snes .wm-3 {
-  margin-top: 1.3cqw;
-  font-size: clamp(11px, 3.4cqw, 16px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.035em;
-}
-
-/* NES: the maker in a red rounded outline, the name heavy and italic. */
-.wm-nes .wm-1 {
-  display: inline-block;
-  border: 0.55cqw solid currentColor;
-  border-radius: 999px;
-  padding: 0.35cqw 1.7cqw 0.55cqw;
-  color: #f45b66;
-  font-size: clamp(12px, 4.8cqw, 22px);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1;
-}
-
-.wm-nes .wm-2 {
-  margin-top: 1.6cqw;
-  color: #f5f5f4;
-  font-size: 12.5cqw;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.03em;
-  line-height: 0.85;
-  transform: skewX(-6deg);
-  transform-origin: 0 100%;
-}
-
-/* Nintendo 64: wide capitals and a raised 64. */
-.wm-n64 {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5cqw;
-}
-
-.wm-n64 .wm-1 {
-  color: #f8fafc;
-  font-size: 6.6cqw;
-  font-weight: 900;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-}
-
-.wm-n64 .wm-2 {
-  margin-top: -0.4cqw;
-  color: #4ade80;
-  font-size: 4.4cqw;
-  font-weight: 900;
-}
-
-/* Game Boy: heavy italic capitals in violet. */
-.wm-gameboy .wm-1 {
-  color: #c99bff;
-  font-size: 8cqw;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-  transform: skewX(-6deg);
-  transform-origin: 0 100%;
-}
-
-/* Game Boy Color: the same, with each letter of COLOR in its own colour. */
-.wm-gbc .wm-1 {
-  color: #f5f3ff;
-  font-size: 8cqw;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-  transform: skewX(-6deg);
-  transform-origin: 0 100%;
-}
-
-.wm-gbc .wm-2 {
-  margin-top: 0.6cqw;
-  font-size: 7cqw;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.wm-gbc .wm-2 > span {
-  display: inline;
-}
-
-.wm-c1 {
-  color: #fb7185;
-}
-.wm-c2 {
-  color: #facc15;
-}
-.wm-c3 {
-  color: #4ade80;
-}
-.wm-c4 {
-  color: #38bdf8;
-}
-.wm-c5 {
-  color: #c4b5fd;
-}
-
-/* Game Boy Advance: white italic capitals over a widely spaced ADVANCE. */
-.wm-gba .wm-1 {
-  color: #f8fafc;
-  font-size: 8cqw;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-  transform: skewX(-6deg);
-  transform-origin: 0 100%;
-}
-
-.wm-gba .wm-2 {
-  margin-top: 1cqw;
-  color: #c7d2fe;
-  font-size: clamp(10px, 3.6cqw, 17px);
-  font-weight: 800;
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-}
-
-/* Mega Drive: the maker in blue capitals over the name in white italic. */
-.wm-megadrive .wm-1 {
-  color: #60a5fa;
-  font-size: 6.4cqw;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.wm-megadrive .wm-2 {
-  margin-top: 0.4cqw;
-  color: #f1f5f9;
-  font-size: 6.8cqw;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-
-/* PlayStation: a clean, tight mixed-case name. */
-.wm-playstation .wm-1 {
-  color: #f8fafc;
-  font-size: 7.4cqw;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-/* PlayStation 2: the name over a wide, light PS2 in blue. */
-.wm-ps2 .wm-1 {
-  color: #f8fafc;
-  font-size: 6.6cqw;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-.wm-ps2 .wm-2 {
-  margin-top: 0.8cqw;
-  color: #60a5fa;
-  font-size: 7.4cqw;
-  font-weight: 300;
-  letter-spacing: 0.28em;
-}
-
-/* Sega Saturn: a small blue maker over widely spaced silver capitals. */
-.wm-saturn .wm-1 {
-  color: #60a5fa;
-  font-size: clamp(11px, 4cqw, 19px);
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.wm-saturn .wm-2 {
-  margin-top: 0.6cqw;
-  color: #e2e8f0;
-  font-size: 7.2cqw;
-  font-weight: 800;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-
-/* Any other system: its maker over its short name, in the tile accent (as before V1.2). */
+/* Its maker over its short name, in the tile accent (as before V1.2). */
 .wm-generic .wm-1 {
   color: var(--color-muted-foreground);
   font-size: clamp(10px, 2.6cqw, 12px);

@@ -136,7 +136,12 @@ test("consoles and shelf frames exist only for platforms with art", () => {
   assert.equal(consoleFor("game-boy-advance"), "gba");
   assert.equal(consoleFor("game-boy-color"), "gbc");
   assert.equal(consoleFor("playstation-2"), "ps2");
-  assert.equal(consoleFor("gamecube"), null);
+  // V1.3: 38 more systems have art; V1 final: PlayStation 3 too. The deferred ten keep the fallback.
+  assert.equal(consoleFor("gamecube"), "gamecube");
+  assert.equal(consoleFor("neo-geo-pocket-color"), "ngpc");
+  assert.equal(consoleFor("3do"), "threedo");
+  assert.equal(consoleFor("playstation-3"), "ps3");
+  assert.equal(consoleFor("vectrex"), null);
   assert.equal(shelfFrame("playstation"), "ps1-case");
   assert.equal(shelfFrame("game-boy-advance"), "gba-cart");
   assert.deepEqual(physicalMedia("game-boy-advance", null, "pal"), { kind: "gba-cart", region: "NTSC-U" });

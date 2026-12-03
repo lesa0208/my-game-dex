@@ -85,6 +85,7 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
                   <div className="relative px-3 pt-7 pb-3 sm:px-4">
                     <SystemTile
                       href={`/collection/systems/${system.slug}`}
+                      platform={system.slug}
                       shortName={system.shortName}
                       maker={system.maker}
                       console={system.console}
