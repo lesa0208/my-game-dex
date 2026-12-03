@@ -26,7 +26,29 @@ Two systems have no freely licensed logo (Odyssey², PC Engine CD-ROM²) and kee
 
 Logos share one size rule (`logoWidth` in `logo-sizing.ts`: about the same area whatever the shape, at `LOGO_SCALE` 0.9). Where a logo still reads lighter than the rest, `LOGO_ADJUST` gives that platform its own factor (3DO 1.7; SNES, NES, Switch, PS3 1.1; PS2 1.12; PSP 1.15; Neo Geo Pocket Color 1.25, so its "COLOR" line reads and its wordmark is at least as large as Neo Geo Pocket's). Logos whose colours sit close to the dark card (Nintendo 64, Game Boy, Game Boy Color, 32X, Xbox One) get a faint light outline (`LOGO_LIFT`, `.glossy-logo-lift`) instead of being recoloured. The logo script trims a margin wider than 2% from a logo's drawn pixels, and PS3 uses the 2009 logo.
 
-Consoles that read small (low, wide hardware fills its width long before its height) are larger in their own placement, `grow(base, k, lift)` in `glossy-themes.ts`: Saturn, PS4, PS5, PSP, Vita, Wii, Switch, Master System, Game Gear, 32X, SG-1000, Dreamcast, Atari 2600, 7800, Jaguar and Lynx. The counter pill keeps its pixel size while the card scales, so on a 288 px card (a 320 px phone) it covers 41% of the card's width; a console that grows past it is raised (`lift`) to stand above the counter on its own shadow. Each value was chosen by the console's opaque pixels so that it stays clear of the logo and of a "999 games" counter at 288, 340 and 400 px card widths. The art files are unchanged.
+Consoles that read small (low, wide hardware fills its width long before its height) are larger in their own placement, `grow(base, k, lift)` in `glossy-themes.ts`: Saturn, PS4, PS5, PSP, Vita, Wii, Switch, Master System, Game Gear, 32X, SG-1000, Dreamcast, Atari 2600, 7800, Jaguar and Lynx. On a narrow card the counter takes a larger share of the width (below), so a console that grows past it is raised (`lift`) to stand above the counter on its own shadow. Each value was chosen by the console's opaque pixels so that it stays clear of the logo and of a "999 games" counter at 288, 340 and 400 px card widths. The art files are unchanged.
+
+### The counter on narrow cards
+
+The counter fits itself beside the card's console, in CSS (`globals.css`, "7. Counter"), with no script:
+
+- **Size.** On a card 380 px wide or wider the pill is exactly the V1.2 pill. On a narrower card its type, icon, padding, height and inset step down in proportion: type to 11 px at least, inset from 4.5% to 2.5%. The pill keeps about the same share of a phone card as of a desktop one.
+- **Room.** `COUNTER_ROOM` in `glossy-themes.ts` gives, per console, how far right the counter may reach: one value on one line, one wrapped to two. Each is the console's leftmost opaque pixel in the band that counter covers (from 75% and from 67.5% of the card's height), measured with `~/.my-game-dex/ux/v16-room.mjs` (`MGD_BANDS`). Re-measure when art or a placement changes. A console lifted off the floor (32X, Jaguar, Saturn, SG-1000, 7800) leaves the one-line band open.
+- **Count width.** `counter-fit.ts` estimates the count's width in em from the font's measured advances (3% margin, errs wide) and passes it to the CSS as `--count-line` (whole) and `--count-part` (widest part).
+- **Choice.**
+  - The whole count stays on one line when it fits the one-line room. Otherwise its parts ("1,308 games", "1,500 copies") wrap, games over copies, within the two-line room.
+  - The decorative icon is drawn only when the count fits with it.
+  - Each choice is a `clamp()` that flips at zero.
+
+Counts are never shortened or hidden. On a wrapped line the " · " separator is clipped visually, and screen readers still read the whole count. Counts that fit look as before.
+
+Checked with `~/.my-game-dex/ux/v16-counter-matrix.mjs`: all 59 cards at viewports 320, 390, 768, 1280 and 1440 px, on Explore, My Systems and /collection/systems, with 1 game · 1 copy, 99 · 120, 999 · 1,200, 1,308 games, 1,308 · 1,500 and 10,000 · 12,000. For each card it checks:
+
+- the count reads in full;
+- the text stays inside the pill;
+- the pill stays inside the card;
+- type is at least 11 px;
+- no logo or opaque console pixel lies under the pill.
 
 ## Console art (V1.3)
 

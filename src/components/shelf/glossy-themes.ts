@@ -322,7 +322,70 @@ export function accentTheme([accent, accentLight]: [string, string]): GlossyThem
   };
 }
 
-/** The theme and the console's box, as the CSS variables globals.css reads. */
+/**
+ * V1.5: how far right the counter may reach on each card, in cqw (percent of the card's width),
+ * before it would meet the console: [on one line, wrapped to two]. Each is the console's
+ * leftmost opaque pixel in the band that counter covers (one line: from 75% of the card's
+ * height down; two lines: from 67.5%), at card widths 260 to 440, less a 0.5% gap; globals.css
+ * ("7. Counter") takes off the counter's own inset and picks between them. A console lifted off
+ * the floor leaves the one-line band open (99.5). Measured from the art with
+ * ~/.my-game-dex/ux/v16-room.mjs (MGD_BANDS); re-measure when a console's art or placement changes.
+ */
+export const COUNTER_ROOM: Record<ConsoleKind, [line: number, wrapped: number]> = {
+  snes: [52.8, 52.8],
+  nes: [51.5, 51.5],
+  n64: [64.8, 64.8],
+  gameboy: [55.4, 55.4],
+  gbc: [55.9, 55.9],
+  gba: [43.4, 43.1],
+  megadrive: [42.2, 42.2],
+  playstation: [52.1, 52.1],
+  ps2: [49.8, 49.8],
+  saturn: [99.5, 38.7],
+  ps4: [50.1, 38],
+  ps5: [42.1, 42.1],
+  psp: [42.1, 39.7],
+  vita: [42.4, 39.6],
+  ds: [51.5, 51.5],
+  n3ds: [51.6, 51.6],
+  wii: [46.3, 46.3],
+  wiiu: [42.3, 42.3],
+  switch: [42.2, 40.1],
+  gamecube: [49.8, 42.3],
+  virtualboy: [49.8, 49.8],
+  fds: [42.3, 42.3],
+  n64dd: [42.2, 42.2],
+  mastersystem: [46.8, 38.1],
+  gamegear: [41.6, 39.6],
+  sega32x: [99.5, 36.1],
+  megacd: [42.3, 42.3],
+  sg1000: [99.5, 39],
+  dreamcast: [53.5, 37.1],
+  atari2600: [43.2, 38.9],
+  atari5200: [43.3, 42.2],
+  atari7800: [99.5, 39.7],
+  jaguar: [99.5, 36.1],
+  lynx: [41.5, 39.8],
+  xbox: [65, 42.4],
+  xbox360: [49.9, 49.9],
+  xboxone: [54.9, 54.9],
+  xboxseries: [55.1, 55.1],
+  pcengine: [42.4, 42.2],
+  pcenginecd: [56.4, 42.3],
+  supergrafx: [43.8, 42.3],
+  pcfx: [42.2, 42.2],
+  neogeoaes: [42.2, 42.2],
+  neogeomvs: [42.3, 42.3],
+  neogeocd: [42.2, 42.2],
+  ngp: [43.7, 43.2],
+  ngpc: [44.4, 44],
+  threedo: [42.2, 42.2],
+};
+
+/** A card without console art keeps the muted controller on the right: the counter may use half the card. */
+const FALLBACK_COUNTER_ROOM: [number, number] = [56, 56];
+
+/** The theme, the console's box and the counter's room, as the CSS variables globals.css reads. */
 export function glossyStyle(theme: GlossyTheme, kind: ConsoleKind | null, imageAspect: number | null): React.CSSProperties {
   const vars: Record<string, string> = {
     "--bg-1": theme.bg[0],
@@ -349,5 +412,8 @@ export function glossyStyle(theme: GlossyTheme, kind: ConsoleKind | null, imageA
     vars["--console-r"] = `${(p.right * 100).toFixed(1)}%`;
     vars["--console-b"] = `${(p.bottom * 100).toFixed(1)}%`;
   }
+  const [line, wrapped] = kind ? COUNTER_ROOM[kind] : FALLBACK_COUNTER_ROOM;
+  vars["--counter-room-line"] = String(line);
+  vars["--counter-room-wrap"] = String(wrapped);
   return vars as React.CSSProperties;
 }

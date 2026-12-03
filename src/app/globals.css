@@ -551,29 +551,89 @@
   mix-blend-mode: screen;
 }
 
-/* 7. Counter: a dark translucent pill, bottom left. */
+/* 7. Counter: a dark translucent pill, bottom left.
+   V1.5: it fits itself beside the card's console. Its type, icon, padding and height are the V1.2
+   values on a card 380 px wide or wider and step down in proportion on a narrower one (type to
+   11 px at least; the inset from 4.5% to 2.5%), so the pill keeps about the same share of a
+   phone card as of a desktop one. Its
+   width is bounded by the room the console leaves (COUNTER_ROOM in glossy-themes.ts, as
+   --counter-room-line and --counter-room-wrap), compared with the count's own width
+   (--count-line, --count-part: em, from counter-fit.ts):
+   - the whole count on one line when it fits the one-line room (a console lifted off the floor
+     leaves that band open); otherwise it wraps, games over copies, within the two-line room;
+   - the decorative icon only when the count fits with it, one way or the other.
+   Each choice is a clamp() that flips between its two values at 0 (x 1000), so it is made
+   in CSS, per card width, with no script. Counts are never shortened or hidden. */
 .glossy-counter {
+  --pad-y: clamp(0.15rem, 1.26cqw, 0.3rem);
+  --pad-l: clamp(0.3rem, 2.1cqw, 0.6rem);
+  --pad-r: clamp(0.4rem, 2.6cqw, 0.75rem);
+  --gap: clamp(0.25rem, 1.6cqw, 0.45rem);
+  /* Never taller than the text, so it does not raise a one-line pill on a narrow card. */
+  --icon-size: min(1rem, 4.21cqw);
+  /* 4.5% of the panel (V1.2), easing to 2.5% of the card on a narrower one, in cqw so the icon can use it too. */
+  --left: clamp(2.5cqw, 4.5cqw - 0.09 * var(--rim) - (380px - 100cqw) * 0.15, 4.5cqw - 0.09 * var(--rim));
+  --room-line: calc(var(--counter-room-line, 56) * 1cqw - var(--rim) - var(--left));
+  --room-wrap: calc(var(--counter-room-wrap, 56) * 1cqw - var(--rim) - var(--left));
+  --chrome: calc(var(--pad-l) + var(--pad-r) + 2px);
+  /* > 0 when the count, icon included, fits on one line or wrapped. */
+  --icon-room: calc(
+    max(var(--room-line) - var(--count-line, 0) * 1em, var(--room-wrap) - var(--count-part, 0) * 1em) - var(--chrome) -
+      var(--icon-size) - var(--gap)
+  );
+  --icon-now: clamp(0px, var(--icon-room) * 1000, var(--icon-size) + var(--gap));
+  /* > 0 when the whole count fits on one line. */
+  --line-fits: calc((var(--room-line) - var(--count-line, 0) * 1em - var(--chrome) - var(--icon-now)) * 1000);
   position: absolute;
-  left: 4.5%;
+  left: var(--left);
   bottom: 7%;
   display: inline-flex;
   align-items: center;
-  gap: clamp(0.3rem, 1.6cqw, 0.45rem);
   border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 999px;
   background: rgb(12 10 18 / 62%);
-  padding: 0.3rem clamp(0.55rem, 2.6cqw, 0.75rem) 0.3rem clamp(0.45rem, 2.1cqw, 0.6rem);
+  padding: var(--pad-y) var(--pad-r) var(--pad-y) var(--pad-l);
   color: #fff;
-  /* Steps down on a narrow card, so a long count keeps clear of the console. */
-  font-size: clamp(0.75rem, 3.9cqw, 0.9375rem);
+  font-size: clamp(0.6875rem, 3.9cqw, 0.9375rem);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 1.25rem;
+  line-height: min(1.25rem, 5.27cqw);
   white-space: nowrap;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 12%),
     0 2px 8px rgb(0 0 0 / 45%);
   backdrop-filter: blur(6px);
+  /* The one-line room when the whole count fits there, else the two-line room. */
+  max-width: max(var(--room-wrap), clamp(0px, var(--line-fits), var(--room-line)));
+}
+
+/* V1.5: the count's parts ("1,308 games", "1,500 copies") share a line while they fit and wrap,
+   games over copies, when they don't; nothing is cut. The " · " between them is drawn before
+   each part and clipped where a part starts a line (the negative margin puts every line's
+   first dot in the clipped strip), so a wrapped line never begins with a dot. Screen readers
+   get the full count from the text, " · " included. One line keeps the pill's height. */
+.glossy-counter-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  min-width: 0;
+  min-height: min(1.25rem, 5.27cqw);
+  margin-left: -0.85em;
+  line-height: 1.15em;
+  /* Wrapped, as wide as its widest part (a wrapped flex box would keep the full room). */
+  max-width: max((var(--count-part, 0) + 0.85) * 1em, clamp(0px, var(--line-fits), 100cqw));
+  clip-path: inset(-0.5em -0.5em -0.5em 0.85em);
+}
+
+.glossy-counter-part {
+  position: relative;
+  padding-left: 0.85em;
+}
+
+.glossy-counter-part::before {
+  content: "·" / "";
+  position: absolute;
+  left: 0.3em;
 }
 
 .glossy-counter-empty {
@@ -592,8 +652,10 @@
 }
 
 .glossy-counter-icon {
-  width: 1rem;
-  height: 1rem;
+  /* V1.5: its size and gap when the count fits with it (--icon-room), else nothing. */
+  width: clamp(0px, var(--icon-room) * 1000, var(--icon-size));
+  height: var(--icon-size);
+  margin-right: clamp(0px, var(--icon-room) * 1000, var(--gap));
   flex: none;
   color: #c4b5fd;
 }
