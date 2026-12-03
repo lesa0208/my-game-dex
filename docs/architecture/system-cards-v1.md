@@ -67,7 +67,7 @@ Console art is also used as small icons in other components (search suggestions,
 
 ## Status at the close of V1 (2026-12-03)
 
-The V1 branch holds V1.3 (console art), V1.4 (logos), V1.5 (visual balancing and the responsive counter) and the PS3 illustration. It awaits the product owner's final approval and is not yet merged or on the demo. Coverage at the close:
+The V1 branch holds V1.3 (console art), V1.4 (logos), V1.5 (visual balancing and the responsive counter) and the PS3 illustration. The product owner approved it on 2026-12-03 for merge and demo integration. Coverage at the close:
 
 - **Console art.** 49 of 59 platforms; the ten deferred platforms keep the fallback card.
 - **Logos.** 57 of 59, each with its source and license in [system-logos-sources.md](system-logos-sources.md). Odyssey² and PC Engine CD-ROM² keep the text wordmark.
@@ -99,6 +99,7 @@ Added at the close of V1:
 
 - Illustrations for the ten deferred platforms (Switch 2, WonderSwan, WonderSwan Color, CD-i, Intellivision, Jaguar CD, ColecoVision, Odyssey², Channel F, Vectrex).
 - Freely licensed logos for Odyssey² and PC Engine CD-ROM², if they become available.
+- The "PLAYSTATION 3" lettering on the PS3 illustration's lid is slightly distorted. The product owner accepted it at the V1 approval; it is optional polish for a future revision of that illustration.
 - On cards narrower than 380 px the counter is drawn proportionally smaller than on desktop (desktop Explore at 1280 px: 282–322 px cards).
 - Switch Lite, Xbox Series S and the five V1.3 alternatives (Nomad, TurboGrafx-16, DSi, 2DS, GBA SP) are prepared but unused.
 
