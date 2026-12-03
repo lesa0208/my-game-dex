@@ -9,6 +9,7 @@ import { GlossySystemTile } from "./glossy-system-tile";
  */
 export function SystemTile({
   href,
+  platform,
   shortName,
   maker,
   console: consoleKind,
@@ -18,6 +19,8 @@ export function SystemTile({
   empty = false,
 }: {
   href: string;
+  /** The platform slug, which picks the system's logo. */
+  platform: string;
   shortName: string;
   maker: string | null;
   console: ConsoleKind | null;
@@ -35,6 +38,7 @@ export function SystemTile({
   return (
     <GlossySystemTile
       href={href}
+      platform={platform}
       shortName={shortName}
       maker={maker}
       console={consoleKind}
