@@ -192,7 +192,7 @@ try {
       .map((l) => l.split("=")),
   );
   const tiles = await guest.locator("[data-explore-systems] a").evaluateAll((as) =>
-    as.filter((a) => a.getClientRects().length).map((a) => ({ href: a.getAttribute("href"), text: a.innerText.replace(/\s+/g, " "), art: Boolean(a.querySelector("img")) })),
+    as.filter((a) => a.getClientRects().length).map((a) => ({ href: a.getAttribute("href"), text: a.innerText.replace(/\s+/g, " "), art: Boolean(a.querySelector(".glossy-console img")) })), // V1.4: the logo is an image too
   );
   check("Browse by System: exactly the systems with games", tiles.length === Object.keys(counts).length && tiles.every((t) => counts[t.href.split("=")[1]]), `${tiles.length} vs ${Object.keys(counts).length}`);
   // The count as the app writes it: "1 game", "742 games", "1,308 games".

@@ -1,4 +1,5 @@
 import { Gamepad2, Plus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 import type { ConsoleKind } from "@/features/shelf/browse";
@@ -6,17 +7,31 @@ import { cn } from "@/lib/utils";
 
 import { ConsoleArt, consoleAspect } from "./console-art";
 import { accentTheme, glossyStyle, THEMES } from "./glossy-themes";
-import { GenericWordmark, WORDMARKS } from "./system-wordmarks";
+import { SYSTEM_LOGOS } from "./system-logos";
+import { GenericWordmark } from "./system-wordmarks";
+
+/**
+ * V1.4: a logo's width on the card, in container units, so every logo covers about the same
+ * area whatever its shape: a wide wordmark and a stacked emblem carry the same weight, within
+ * the logo box (44 × 17 cqw), then 10% smaller (the product owner's V1.3 review).
+ */
+const LOGO_SCALE = 0.9;
+
+function logoWidth({ width, height }: { width: number; height: number }) {
+  const ratio = width / height;
+  return (LOGO_SCALE * Math.min(44, Math.sqrt(360 * ratio), 17 * ratio)).toFixed(2);
+}
 
 /**
  * V1.2: a system tile as a polished acrylic plaque, shared by every system. The material is
- * the same for all; each system's colours, wordmark and console placement come from
- * glossy-themes.ts and system-wordmarks.tsx, and a system without console art keeps the
- * fallback controller, in its tile accent. Each visual layer is its own element (globals.css,
+ * the same for all; each system's colours and console placement come from glossy-themes.ts,
+ * its real logo from system-logos.ts (V1.4; a system without one keeps a text wordmark), and
+ * a system without console art keeps the fallback controller, in its tile accent. Each visual layer is its own element (globals.css,
  * "the glossy acrylic system card"), so it can be tuned on its own.
  */
 export function GlossySystemTile({
   href,
+  platform,
   shortName,
   maker,
   console: consoleKind,
@@ -26,6 +41,7 @@ export function GlossySystemTile({
   empty,
 }: {
   href: string;
+  platform: string;
   shortName: string;
   maker: string | null;
   console: ConsoleKind | null;
@@ -34,8 +50,8 @@ export function GlossySystemTile({
   fullName: string;
   empty: boolean;
 }) {
-  const mark = consoleKind ? (WORDMARKS[consoleKind] ?? null) : null;
-  const words = mark ? mark.words : [maker, shortName].filter(Boolean).join(" ");
+  const logo = SYSTEM_LOGOS[platform];
+  const words = logo ? logo.words : [maker, shortName].filter(Boolean).join(" ");
   // The mark is read first; the short and full names follow unless the mark already says
   // them, so voice control finds the card by any of them.
   const also = [shortName, fullName].filter(
@@ -68,7 +84,17 @@ export function GlossySystemTile({
           <Gamepad2 aria-hidden="true" strokeWidth={1.25} data-layer="console" className="glossy-fallback-icon" />
         )}
         <span data-layer="logo" className="glossy-logo">
-          {mark ? <mark.Mark /> : <GenericWordmark maker={maker} shortName={shortName} accentLight={accent[1]} />}
+          {logo ? (
+            <Image
+              src={logo.src}
+              alt={words}
+              sizes="(min-width: 1280px) 180px, (min-width: 640px) 20vw, 42vw"
+              className="glossy-logo-image"
+              style={{ width: `${logoWidth(logo.src)}cqw` }}
+            />
+          ) : (
+            <GenericWordmark maker={maker} shortName={shortName} accentLight={accent[1]} />
+          )}
         </span>
         <span aria-hidden="true" data-layer="gloss" className="glossy-layer glossy-gloss" />
         {empty ? (

@@ -155,6 +155,7 @@ function BrowseBySystem({ platforms, makers }: { platforms: CatalogPlatform[]; m
           <li key={p.slug}>
             <SystemTile
               href={`/explore?platform=${p.slug}`}
+              platform={p.slug}
               shortName={p.shortName}
               maker={makers[p.slug] ?? null}
               console={consoleFor(p.slug)}
