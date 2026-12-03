@@ -61,6 +61,7 @@ export const CONSOLE_PLACEMENT: Record<ConsoleKind, ConsolePlacement> = {
   gameboy: HANDHELD,
   gbc: HANDHELD,
   gba: { maxWidth: 0.54, maxHeight: 0.6, right: 0.04, bottom: 0.1 },
+  ps3: grow(HOME, 1.25, 0.16), // V1 final: above the counter, as 32X and Jaguar
   ps4: grow(HOME, 1.08, 0.075),
   ps5: grow(TOWER_PAIR, 1.08),
   psp: grow(WIDE_HANDHELD, 1.08, 0.07),
@@ -265,6 +266,8 @@ export const THEMES: Record<ConsoleKind, GlossyTheme> = {
     glow: "203 213 225",
     glowWarm: "147 197 253",
   },
+  // V1 final: PlayStation 3 keeps the violet it had as a fallback card (systemAccent's default).
+  ps3: accentTheme(["#8b5cf6", "#c4b5fd"]),
   // V1.3: each system in its own colours (main, accent).
   ps4: paletteTheme("blue", "sky"), // PlayStation 4
   ps5: paletteTheme("sky", "blue"), // PlayStation 5
@@ -342,6 +345,7 @@ export const COUNTER_ROOM: Record<ConsoleKind, [line: number, wrapped: number]> 
   playstation: [52.1, 52.1],
   ps2: [49.8, 49.8],
   saturn: [99.5, 38.7],
+  ps3: [99.5, 28.9],
   ps4: [50.1, 38],
   ps5: [42.1, 42.1],
   psp: [42.1, 39.7],

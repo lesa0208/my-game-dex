@@ -10,6 +10,7 @@ import playstation from "@/assets/collection/consoles/playstation.webp";
 import playstation2 from "@/assets/collection/consoles/playstation-2.webp";
 import saturn from "@/assets/collection/consoles/saturn.webp";
 import snes from "@/assets/collection/consoles/snes.webp";
+import artPlaystation3 from "@/assets/collection/consoles/playstation-3.webp";
 import artPlaystation4 from "@/assets/collection/consoles/playstation-4.webp";
 import artPlaystation5 from "@/assets/collection/consoles/playstation-5.webp";
 import artPsp from "@/assets/collection/consoles/psp.webp";
@@ -66,6 +67,7 @@ const CONSOLES: Record<ConsoleKind, StaticImageData> = {
   playstation,
   ps2: playstation2,
   saturn,
+  ps3: artPlaystation3,
   ps4: artPlaystation4,
   ps5: artPlaystation5,
   psp: artPsp,

@@ -33,6 +33,7 @@ const CONSOLES: Record<string, ConsoleKind> = {
   "game-boy-color": "gbc",
   "game-boy-advance": "gba",
   "playstation-2": "ps2",
+  "playstation-3": "ps3",
   "playstation-4": "ps4",
   "playstation-5": "ps5",
   "playstation-portable": "psp",

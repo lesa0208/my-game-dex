@@ -10,6 +10,7 @@ export type ConsoleKind =
   // V1.1: the ten approved illustrations.
   | "snes" | "nes" | "gameboy" | "gbc" | "gba" | "n64" | "megadrive" | "playstation" | "ps2" | "saturn"
   // V1.3: cleaned, reconstructed and newly drawn illustrations.
+  | "ps3"
   | "ps4"
   | "ps5"
   | "psp"

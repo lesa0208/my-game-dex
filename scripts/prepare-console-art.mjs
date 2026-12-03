@@ -22,7 +22,10 @@
 //   5. fitted inside 720 × 720 without enlarging, lightly sharpened, transparent WebP q90.
 // Nothing is recoloured, regenerated or reshaped, and the aspect ratio is the object's own.
 //
-//   node scripts/prepare-console-art.mjs <design-references> <completed folder> <masters folder>
+//   node scripts/prepare-console-art.mjs <design-references> <completed folder> <masters folder> [--only=<name>,...]
+//
+// --only prepares just the named assets (V1 final: the PS3 illustration, without rewriting the
+// approved files).
 //
 // Writes src/assets/collection/consoles/<name>.webp and <masters>/<name>.png. Alternatives
 // (another model of a platform that already has its illustration) go to <masters>/alternatives
@@ -30,13 +33,16 @@
 //
 // INCOMPLETE lists the references whose hardware the artwork itself cuts off (found by
 // inspecting each at full resolution): cleanup can't make them complete, so no asset is written
-// for them until a completed illustration replaces them.
+// for them until a completed illustration replaces them. PlayStation 3 was the last (its V1.3a
+// original cut the DualShock's right grip); the owner's restored illustration in COMPLETED
+// replaced it in V1.
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import sharp from "sharp";
 
-const [source, completed, masters] = process.argv.slice(2);
+const [source, completed, masters, ...flags] = process.argv.slice(2);
+const only = flags.find((f) => f.startsWith("--only="))?.slice("--only=".length).split(",");
 if (!source || !completed || !masters) {
   console.error("Usage: node scripts/prepare-console-art.mjs <design-references> <completed folder> <masters folder>");
   process.exit(1);
@@ -49,7 +55,7 @@ const APPROVED = ["snes", "nes", "n64", "game-boy", "mega-drive", "playstation",
 
 /** Hardware cut off in the artwork and not yet completed: skipped. */
 const INCOMPLETE = {
-  "playstation-3": "DualShock's right grip tip cut at the bottom (no completed illustration supplied)",
+  "playstation-3": "DualShock's right grip tip cut at the bottom (replaced by the restored illustration in COMPLETED)",
 };
 
 /** V1.3a: reference file → asset name. */
@@ -88,6 +94,8 @@ const COMPLETED = [
   ["restored/Neon Atari 7800 Console and Controller.png", "atari-7800", "reconstructed", { alpha: [128, 200] }],
   ["restored/Original Xbox Console and Controller.png", "xbox", "reconstructed"],
   ["restored/PS5 and DualSense on Glowing Stand.png", "playstation-5", "reconstructed"],
+  // V1 final: the PS3 and DualShock 3, complete (the V1.3a original cut the right grip).
+  ["restored/playstation-3.png", "playstation-3", "reconstructed"],
   // Newly generated: platforms that had no illustration.
   ["restored/Glossy Famicom and Disk System Render.png", "famicom-disk-system", "new"],
   ["restored/Nintendo 64 and 64DD Console Set.png", "nintendo-64dd", "new"],
@@ -233,10 +241,11 @@ async function prepare(input, name, { kind = "original", alpha = [24, 40] } = {}
 
 mkdirSync(masters, { recursive: true });
 for (const [file, name] of ORIGINALS) {
+  if (only && !only.includes(name)) continue;
   if (INCOMPLETE[name]) {
     console.log(`${name.padEnd(22)}\tSKIPPED, incomplete: ${INCOMPLETE[name]}`);
     continue;
   }
   await prepare(readOriginal(file), name);
 }
-for (const [file, name, kind, options] of COMPLETED) await prepare(join(completed, file), name, { kind, ...options });
+for (const [file, name, kind, options] of COMPLETED) if (!only || only.includes(name)) await prepare(join(completed, file), name, { kind, ...options });

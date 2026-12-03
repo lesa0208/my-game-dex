@@ -26,14 +26,14 @@ Two systems have no freely licensed logo (Odyssey², PC Engine CD-ROM²) and kee
 
 Logos share one size rule (`logoWidth` in `logo-sizing.ts`: about the same area whatever the shape, at `LOGO_SCALE` 0.9). Where a logo still reads lighter than the rest, `LOGO_ADJUST` gives that platform its own factor (3DO 1.7; SNES, NES, Switch, PS3 1.1; PS2 1.12; PSP 1.15; Neo Geo Pocket Color 1.25, so its "COLOR" line reads and its wordmark is at least as large as Neo Geo Pocket's). Logos whose colours sit close to the dark card (Nintendo 64, Game Boy, Game Boy Color, 32X, Xbox One) get a faint light outline (`LOGO_LIFT`, `.glossy-logo-lift`) instead of being recoloured. The logo script trims a margin wider than 2% from a logo's drawn pixels, and PS3 uses the 2009 logo.
 
-Consoles that read small (low, wide hardware fills its width long before its height) are larger in their own placement, `grow(base, k, lift)` in `glossy-themes.ts`: Saturn, PS4, PS5, PSP, Vita, Wii, Switch, Master System, Game Gear, 32X, SG-1000, Dreamcast, Atari 2600, 7800, Jaguar and Lynx. On a narrow card the counter takes a larger share of the width (below), so a console that grows past it is raised (`lift`) to stand above the counter on its own shadow. Each value was chosen by the console's opaque pixels so that it stays clear of the logo and of a "999 games" counter at 288, 340 and 400 px card widths. The art files are unchanged.
+Consoles that read small (low, wide hardware fills its width long before its height) are larger in their own placement, `grow(base, k, lift)` in `glossy-themes.ts`: Saturn, PS3, PS4, PS5, PSP, Vita, Wii, Switch, Master System, Game Gear, 32X, SG-1000, Dreamcast, Atari 2600, 7800, Jaguar and Lynx. On a narrow card the counter takes a larger share of the width (below), so a console that grows past it is raised (`lift`) to stand above the counter on its own shadow. Each value was chosen by the console's opaque pixels so that it stays clear of the logo and of a "999 games" counter at 288, 340 and 400 px card widths. The art files are unchanged.
 
 ### The counter on narrow cards
 
 The counter fits itself beside the card's console, in CSS (`globals.css`, "7. Counter"), with no script:
 
 - **Size.** On a card 380 px wide or wider the pill is exactly the V1.2 pill. On a narrower card its type, icon, padding, height and inset step down in proportion: type to 11 px at least, inset from 4.5% to 2.5%. The pill keeps about the same share of a phone card as of a desktop one.
-- **Room.** `COUNTER_ROOM` in `glossy-themes.ts` gives, per console, how far right the counter may reach: one value on one line, one wrapped to two. Each is the console's leftmost opaque pixel in the band that counter covers (from 75% and from 67.5% of the card's height), measured with `~/.my-game-dex/ux/v16-room.mjs` (`MGD_BANDS`). Re-measure when art or a placement changes. A console lifted off the floor (32X, Jaguar, Saturn, SG-1000, 7800) leaves the one-line band open.
+- **Room.** `COUNTER_ROOM` in `glossy-themes.ts` gives, per console, how far right the counter may reach: one value on one line, one wrapped to two. Each is the console's leftmost opaque pixel in the band that counter covers (from 75% and from 67.5% of the card's height), measured with `~/.my-game-dex/ux/v16-room.mjs` (`MGD_BANDS`). Re-measure when art or a placement changes. A console lifted off the floor (32X, Jaguar, Saturn, SG-1000, 7800, PS3) leaves the one-line band open.
 - **Count width.** `counter-fit.ts` estimates the count's width in em from the font's measured advances (3% margin, errs wide) and passes it to the CSS as `--count-line` (whole) and `--count-part` (widest part).
 - **Choice.**
   - The whole count stays on one line when it fits the one-line room. Otherwise its parts ("1,308 games", "1,500 copies") wrap, games over copies, within the two-line room.
@@ -52,7 +52,7 @@ Checked with `~/.my-game-dex/ux/v16-counter-matrix.mjs`: all 59 cards at viewpor
 
 ## Console art (V1.3)
 
-48 of the 59 platforms have an illustration: the ten approved in V1.1–V1.2 and 38 added in V1.3 (14 cleaned originals, 9 reconstructed by the product owner where the originals cut hardware off, 15 newly drawn). PlayStation 3 (its original cuts the controller's grip; no completed one yet) and the ten deferred platforms (Switch 2, WonderSwan, WonderSwan Color, CD-i, Intellivision, Jaguar CD, ColecoVision, Odyssey², Channel F, Vectrex) keep the fallback card. Switch Lite and Xbox Series S are alternative illustrations in the assets, not used: Switch and Series X are the primary ones.
+49 of the 59 platforms have an illustration: the ten approved in V1.1–V1.2, 38 added in V1.3 (14 cleaned originals, 9 reconstructed by the product owner where the originals cut hardware off, 15 newly drawn) and PlayStation 3 at the close of V1. Its V1.3a original cut the DualShock's grip, so it waited for the owner's restored illustration (`restored/playstation-3.png`). That illustration went through the same pipeline (`prepare-console-art.mjs --only=playstation-3`): one piece, nothing touching the image's edge, no halo or shadow outside the hardware. The PS3 card keeps the violet it had as a fallback and its 2009 logo. The console is placed like the 32X and Jaguar: larger (`grow(HOME, 1.25, 0.16)`) and raised above the counter, because its controller stands to the left of the console, where the counter is. The ten deferred platforms keep the fallback card: Switch 2, WonderSwan, WonderSwan Color, CD-i, Intellivision, Jaguar CD, ColecoVision, Odyssey², Channel F and Vectrex. Switch Lite and Xbox Series S are alternative illustrations in the assets, not used: Switch and Series X are the primary ones.
 
 ## Adding console art for another system
 
@@ -65,13 +65,41 @@ New console illustrations come from the product owner; none are generated in the
 
 Console art is also used as small icons in other components (search suggestions, game cards, the quick add, statistics); a new kind appears there too.
 
+## Status at the close of V1 (2026-12-03)
+
+The V1 branch holds V1.3 (console art), V1.4 (logos), V1.5 (visual balancing and the responsive counter) and the PS3 illustration. It awaits the product owner's final approval and is not yet merged or on the demo. Coverage at the close:
+
+- **Console art.** 49 of 59 platforms; the ten deferred platforms keep the fallback card.
+- **Logos.** 57 of 59, each with its source and license in [system-logos-sources.md](system-logos-sources.md). Odyssey² and PC Engine CD-ROM² keep the text wordmark.
+- **Data and permissions.** The branch changes only components, styles, assets, scripts and docs. It has no migration and no change to the catalog, collector data, authentication or permissions.
+
+Checks at the close (review preview on the scratch stack):
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| `shelf:test` | 22/22 |
+| Card checks: every card glossy, art, logo, no overlap, focus, reduced motion, axe WCAG 2.2 AA; 5 widths | 85/85 |
+| Counter matrix: 59 cards × 6 counts × 5 widths × 3 pages | 5,310 checks, 0 failed |
+| Signed-out Explore (`app:explore-checks`) | 39/39 |
+| `app:shelf-checks` | 95/95 |
+
+The counter matrix's narrowest type is 11 px. Every card's art, theme, placement and logo matches its platform. The ten V1.1 consoles are unchanged since their approval.
+
 ## Deferred polish (not blockers)
 
-Recorded at the V1.2 approval (2026-12-02), to be done later:
+Recorded at the V1.2 approval (2026-12-02), still open:
 
 - Slightly larger Saturn and Game Boy Advance illustrations.
 - Final refinements to the acrylic material.
 - Spacing between the cards and the shelf.
 - Ambient lighting and reflections.
+
+Added at the close of V1:
+
+- Illustrations for the ten deferred platforms (Switch 2, WonderSwan, WonderSwan Color, CD-i, Intellivision, Jaguar CD, ColecoVision, Odyssey², Channel F, Vectrex).
+- Freely licensed logos for Odyssey² and PC Engine CD-ROM², if they become available.
+- On cards narrower than 380 px the counter is drawn proportionally smaller than on desktop (desktop Explore at 1280 px: 282–322 px cards).
+- Switch Lite, Xbox Series S and the five V1.3 alternatives (Nomad, TurboGrafx-16, DSi, 2DS, GBA SP) are prepared but unused.
 
 The wooden shelves are redesigned separately (V2).
