@@ -11,7 +11,8 @@ import type { ConsoleKind } from "@/features/shelf/browse";
 
 type Wordmark = { words: string; Mark: () => React.ReactNode };
 
-export const WORDMARKS: Record<ConsoleKind, Wordmark> = {
+/** V1.3: the newer systems have no styled mark yet and use GenericWordmark. */
+export const WORDMARKS: Partial<Record<ConsoleKind, Wordmark>> = {
   snes: {
     words: "Super Nintendo Entertainment System",
     Mark: function SnesWordmark() {

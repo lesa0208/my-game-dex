@@ -6,7 +6,48 @@
 export type MediaKind = "snes-cart" | "nes-cart" | "gb-cart" | "gba-cart" | "n64-cart" | "md-cart" | "hucard" | "ps1-case" | "saturn-case";
 
 /** A console drawing in src/components/shelf/console-art.tsx. */
-export type ConsoleKind = "snes" | "nes" | "gameboy" | "gbc" | "gba" | "n64" | "megadrive" | "playstation" | "ps2" | "saturn";
+export type ConsoleKind =
+  // V1.1: the ten approved illustrations.
+  | "snes" | "nes" | "gameboy" | "gbc" | "gba" | "n64" | "megadrive" | "playstation" | "ps2" | "saturn"
+  // V1.3: cleaned, reconstructed and newly drawn illustrations.
+  | "ps4"
+  | "ps5"
+  | "psp"
+  | "vita"
+  | "ds"
+  | "n3ds"
+  | "wii"
+  | "wiiu"
+  | "switch"
+  | "gamecube"
+  | "virtualboy"
+  | "fds"
+  | "n64dd"
+  | "mastersystem"
+  | "gamegear"
+  | "sega32x"
+  | "megacd"
+  | "sg1000"
+  | "dreamcast"
+  | "atari2600"
+  | "atari5200"
+  | "atari7800"
+  | "jaguar"
+  | "lynx"
+  | "xbox"
+  | "xbox360"
+  | "xboxone"
+  | "xboxseries"
+  | "pcengine"
+  | "pcenginecd"
+  | "supergrafx"
+  | "pcfx"
+  | "neogeoaes"
+  | "neogeomvs"
+  | "neogeocd"
+  | "ngp"
+  | "ngpc"
+  | "threedo";
 
 /** The regional shells the media art distinguishes (only the SNES cartridge differs). */
 export type Region = "NTSC-U" | "PAL" | "NTSC-J";

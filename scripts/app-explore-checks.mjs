@@ -202,13 +202,15 @@ try {
     tiles.every((t) => new RegExp(`(^|\\D)${gamesText(counts[t.href.split("=")[1]])}(\\D|$)`).test(t.text)),
     JSON.stringify(tiles.filter((t) => !t.text.includes(gamesText(counts[t.href.split("=")[1]]))).map((t) => t.text)),
   );
-  // The catalog has systems without console art since ACP-2: the ten with approved art
-  // (CONSOLES in src/features/shelf/copies.ts) show it, and every other shows no picture.
-  const WITH_ART = ["snes", "nes", "nintendo-64", "game-boy", "mega-drive", "playstation", "sega-saturn", "game-boy-color", "game-boy-advance", "playstation-2"];
+  // The catalog has systems without console art since ACP-2: those with art (CONSOLES in
+  // src/features/shelf/copies.ts: the ten approved, and 38 more since V1.3) show it, and every
+  // other shows no picture.
+  const WITH_ART = ["snes", "nes", "nintendo-64", "game-boy", "mega-drive", "playstation", "sega-saturn", "game-boy-color", "game-boy-advance", "playstation-2", "playstation-4", "playstation-5", "playstation-portable", "playstation-vita", "nintendo-ds", "nintendo-3ds", "wii", "wii-u", "nintendo-switch", "gamecube", "virtual-boy", "famicom-disk-system", "nintendo-64dd", "master-system", "game-gear", "sega-32x", "mega-cd", "sg-1000", "dreamcast", "atari-2600", "atari-5200", "atari-7800", "atari-jaguar", "atari-lynx", "xbox", "xbox-360", "xbox-one", "xbox-series", "pc-engine", "pc-engine-cd", "supergrafx", "pc-fx", "neo-geo-aes", "neo-geo-mvs", "neo-geo-cd", "neo-geo-pocket", "neo-geo-pocket-color", "3do"];
   const slugOf = (t) => t.href.split("=")[1];
   check(
-    "the ten systems with approved console art show it, and no other system shows a picture",
-    WITH_ART.every((s) => tiles.some((t) => slugOf(t) === s && t.art)) && tiles.every((t) => t.art === WITH_ART.includes(slugOf(t))),
+    "the systems with console art show it, and no other system shows a picture",
+    // (A system with art but no games, such as the Neo Geo AES, has no card here.)
+    WITH_ART.some((s) => tiles.some((t) => slugOf(t) === s && t.art)) && tiles.every((t) => t.art === WITH_ART.includes(slugOf(t))),
     tiles.filter((t) => t.art !== WITH_ART.includes(slugOf(t))).map(slugOf).join(", "),
   );
   // UX-1: no dropdown of every supported platform (empty systems included), no "On the Most Systems".

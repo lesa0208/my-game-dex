@@ -32,6 +32,10 @@ export const GLOSSY_ASPECT = 5 / 3;
 
 const HOME: ConsolePlacement = { maxWidth: 0.56, maxHeight: 0.85, right: 0.03, bottom: 0.05 };
 const HANDHELD: ConsolePlacement = { maxWidth: 0.42, maxHeight: 0.8, right: 0.07, bottom: 0.05 };
+/** V1.3: landscape handhelds (as the Game Boy Advance), tall consoles, and a tall console beside its controller. */
+const WIDE_HANDHELD: ConsolePlacement = { maxWidth: 0.54, maxHeight: 0.6, right: 0.04, bottom: 0.1 };
+const TOWER: ConsolePlacement = { maxWidth: 0.44, maxHeight: 0.84, right: 0.07, bottom: 0.05 };
+const TOWER_PAIR: ConsolePlacement = { maxWidth: 0.5, maxHeight: 0.84, right: 0.05, bottom: 0.05 };
 
 export const CONSOLE_PLACEMENT: Record<ConsoleKind, ConsolePlacement> = {
   snes: HOME,
@@ -44,7 +48,98 @@ export const CONSOLE_PLACEMENT: Record<ConsoleKind, ConsolePlacement> = {
   gameboy: HANDHELD,
   gbc: HANDHELD,
   gba: { maxWidth: 0.54, maxHeight: 0.6, right: 0.04, bottom: 0.1 },
+  ps4: HOME,
+  ps5: TOWER_PAIR,
+  psp: WIDE_HANDHELD,
+  vita: WIDE_HANDHELD,
+  ds: HANDHELD,
+  n3ds: HANDHELD,
+  wii: TOWER,
+  wiiu: HOME,
+  switch: WIDE_HANDHELD,
+  gamecube: HOME,
+  virtualboy: TOWER,
+  fds: HOME,
+  n64dd: HOME,
+  mastersystem: HOME,
+  gamegear: WIDE_HANDHELD,
+  sega32x: HOME,
+  megacd: HOME,
+  sg1000: HOME,
+  dreamcast: HOME,
+  atari2600: HOME,
+  atari5200: HOME,
+  atari7800: HOME,
+  jaguar: HOME,
+  lynx: WIDE_HANDHELD,
+  xbox: HOME,
+  xbox360: TOWER,
+  xboxone: HOME,
+  xboxseries: TOWER,
+  pcengine: HOME,
+  pcenginecd: HOME,
+  supergrafx: HOME,
+  pcfx: HOME,
+  neogeoaes: HOME,
+  neogeomvs: HOME,
+  neogeocd: HOME,
+  ngp: WIDE_HANDHELD,
+  ngpc: WIDE_HANDHELD,
+  threedo: HOME,
 };
+
+const triplet = (hex: string) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+};
+
+/** V1.3: Tailwind colour scales (100, 300, 400, 500, 600, 700, 800, 900) the newer themes are built from. */
+const SCALES = {
+  amber: ["#fef3c7", "#fcd34d", "#fbbf24", "#f59e0b", "#d97706", "#b45309", "#92400e", "#78350f"],
+  blue: ["#dbeafe", "#93c5fd", "#60a5fa", "#3b82f6", "#2563eb", "#1d4ed8", "#1e40af", "#1e3a8a"],
+  cyan: ["#cffafe", "#67e8f9", "#22d3ee", "#06b6d4", "#0891b2", "#0e7490", "#155e75", "#164e63"],
+  emerald: ["#d1fae5", "#6ee7b7", "#34d399", "#10b981", "#059669", "#047857", "#065f46", "#064e3b"],
+  fuchsia: ["#fae8ff", "#f0abfc", "#e879f9", "#d946ef", "#c026d3", "#a21caf", "#86198f", "#701a75"],
+  green: ["#dcfce7", "#86efac", "#4ade80", "#22c55e", "#16a34a", "#15803d", "#166534", "#14532d"],
+  indigo: ["#e0e7ff", "#a5b4fc", "#818cf8", "#6366f1", "#4f46e5", "#4338ca", "#3730a3", "#312e81"],
+  orange: ["#ffedd5", "#fdba74", "#fb923c", "#f97316", "#ea580c", "#c2410c", "#9a3412", "#7c2d12"],
+  pink: ["#fce7f3", "#f9a8d4", "#f472b6", "#ec4899", "#db2777", "#be185d", "#9d174d", "#831843"],
+  purple: ["#f3e8ff", "#d8b4fe", "#c084fc", "#a855f7", "#9333ea", "#7e22ce", "#6b21a8", "#581c87"],
+  red: ["#fee2e2", "#fca5a5", "#f87171", "#ef4444", "#dc2626", "#b91c1c", "#991b1b", "#7f1d1d"],
+  rose: ["#ffe4e6", "#fda4af", "#fb7185", "#f43f5e", "#e11d48", "#be123c", "#9f1239", "#881337"],
+  sky: ["#e0f2fe", "#7dd3fc", "#38bdf8", "#0ea5e9", "#0284c7", "#0369a1", "#075985", "#0c4a6e"],
+  slate: ["#f1f5f9", "#cbd5e1", "#94a3b8", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a"],
+  violet: ["#ede9fe", "#c4b5fd", "#a78bfa", "#8b5cf6", "#7c3aed", "#6d28d9", "#5b21b6", "#4c1d95"],
+  yellow: ["#fef9c3", "#fde047", "#facc15", "#eab308", "#ca8a04", "#a16207", "#854d0e", "#713f12"],
+} as const satisfies Record<string, readonly string[]>;
+
+type Scale = keyof typeof SCALES;
+
+const mix = (a: string, b: string, t: number) => {
+  const [x, y] = [a, b].map((h) => parseInt(h.slice(1), 16));
+  const channel = (shift: number) => Math.round(((x >> shift) & 255) * (1 - t) + ((y >> shift) & 255) * t);
+  return `#${[16, 8, 0].map((s) => channel(s).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/**
+ * V1.3: a system's theme from its two colours (main, accent), laid out as the hand-tuned
+ * themes above: a dark panel tinted by the main colour, the main colour's light and band,
+ * the accent in the second band and the warm glow.
+ */
+function paletteTheme(main: Scale, accent: Scale): GlossyTheme {
+  const [m100, , m400, m500, , m700, m800, m900] = SCALES[main];
+  const [, a300, a400, , a600, a700] = SCALES[accent];
+  return {
+    bg: [mix("#221f28", m900, 0.1), mix("#1b1922", m900, 0.08), mix("#1b1a26", m900, 0.35)],
+    ambient: triplet(m500),
+    top: triplet(m800),
+    wash: triplet(a700),
+    stripes: [triplet(m700), triplet(m400), triplet(a600), triplet(a300)],
+    edge: [m100, m400, m500, m800],
+    glow: triplet(m400),
+    glowWarm: triplet(a400),
+  };
+}
 
 export const THEMES: Record<ConsoleKind, GlossyTheme> = {
   // SNES (approved V1.1b): purple and magenta.
@@ -157,11 +252,45 @@ export const THEMES: Record<ConsoleKind, GlossyTheme> = {
     glow: "203 213 225",
     glowWarm: "147 197 253",
   },
-};
-
-const triplet = (hex: string) => {
-  const n = parseInt(hex.replace("#", ""), 16);
-  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+  // V1.3: each system in its own colours (main, accent).
+  ps4: paletteTheme("blue", "sky"), // PlayStation 4
+  ps5: paletteTheme("sky", "blue"), // PlayStation 5
+  psp: paletteTheme("indigo", "blue"), // PSP
+  vita: paletteTheme("blue", "cyan"), // PS Vita
+  ds: paletteTheme("rose", "pink"), // Nintendo DS
+  n3ds: paletteTheme("red", "rose"), // Nintendo 3DS
+  wii: paletteTheme("sky", "slate"), // Wii
+  wiiu: paletteTheme("cyan", "sky"), // Wii U
+  switch: paletteTheme("red", "cyan"), // Nintendo Switch
+  gamecube: paletteTheme("violet", "indigo"), // GameCube
+  virtualboy: paletteTheme("red", "rose"), // Virtual Boy
+  fds: paletteTheme("red", "amber"), // Famicom Disk System
+  n64dd: paletteTheme("emerald", "blue"), // Nintendo 64DD
+  mastersystem: paletteTheme("red", "slate"), // Master System
+  gamegear: paletteTheme("blue", "indigo"), // Game Gear
+  sega32x: paletteTheme("red", "orange"), // 32X
+  megacd: paletteTheme("blue", "indigo"), // Mega-CD
+  sg1000: paletteTheme("red", "sky"), // SG-1000
+  dreamcast: paletteTheme("orange", "slate"), // Dreamcast
+  atari2600: paletteTheme("orange", "amber"), // Atari 2600
+  atari5200: paletteTheme("slate", "violet"), // Atari 5200
+  atari7800: paletteTheme("orange", "fuchsia"), // Atari 7800
+  jaguar: paletteTheme("red", "rose"), // Atari Jaguar
+  lynx: paletteTheme("amber", "orange"), // Atari Lynx
+  xbox: paletteTheme("green", "emerald"), // Xbox
+  xbox360: paletteTheme("green", "slate"), // Xbox 360
+  xboxone: paletteTheme("green", "emerald"), // Xbox One
+  xboxseries: paletteTheme("green", "emerald"), // Xbox Series X
+  pcengine: paletteTheme("orange", "red"), // PC Engine
+  pcenginecd: paletteTheme("orange", "amber"), // PC Engine CD-ROM²
+  supergrafx: paletteTheme("blue", "orange"), // SuperGrafx
+  pcfx: paletteTheme("purple", "fuchsia"), // PC-FX
+  neogeoaes: paletteTheme("amber", "yellow"), // Neo Geo AES
+  neogeomvs: paletteTheme("red", "orange"), // Neo Geo MVS
+  neogeocd: paletteTheme("yellow", "blue"), // Neo Geo CD
+  ngp: paletteTheme("slate", "indigo"), // Neo Geo Pocket
+  ngpc: paletteTheme("indigo", "rose"), // Neo Geo Pocket Color
+  threedo: paletteTheme("amber", "red"), // 3DO
 };
 
 /** A system without console art: the same card in its tile accent (systemAccent). */

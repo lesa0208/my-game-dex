@@ -34,7 +34,7 @@ export function GlossySystemTile({
   fullName: string;
   empty: boolean;
 }) {
-  const mark = consoleKind ? WORDMARKS[consoleKind] : null;
+  const mark = consoleKind ? (WORDMARKS[consoleKind] ?? null) : null;
   const words = mark ? mark.words : [maker, shortName].filter(Boolean).join(" ");
   // The mark is read first; the short and full names follow unless the mark already says
   // them, so voice control finds the card by any of them.
