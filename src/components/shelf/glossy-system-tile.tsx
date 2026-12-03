@@ -7,20 +7,9 @@ import { cn } from "@/lib/utils";
 
 import { ConsoleArt, consoleAspect } from "./console-art";
 import { accentTheme, glossyStyle, THEMES } from "./glossy-themes";
+import { LOGO_LIFT, logoWidth } from "./logo-sizing";
 import { SYSTEM_LOGOS } from "./system-logos";
 import { GenericWordmark } from "./system-wordmarks";
-
-/**
- * V1.4: a logo's width on the card, in container units, so every logo covers about the same
- * area whatever its shape: a wide wordmark and a stacked emblem carry the same weight, within
- * the logo box (44 × 17 cqw), then 10% smaller (the product owner's V1.3 review).
- */
-const LOGO_SCALE = 0.9;
-
-function logoWidth({ width, height }: { width: number; height: number }) {
-  const ratio = width / height;
-  return (LOGO_SCALE * Math.min(44, Math.sqrt(360 * ratio), 17 * ratio)).toFixed(2);
-}
 
 /**
  * V1.2: a system tile as a polished acrylic plaque, shared by every system. The material is
@@ -89,8 +78,8 @@ export function GlossySystemTile({
               src={logo.src}
               alt={words}
               sizes="(min-width: 1280px) 180px, (min-width: 640px) 20vw, 42vw"
-              className="glossy-logo-image"
-              style={{ width: `${logoWidth(logo.src)}cqw` }}
+              className={cn("glossy-logo-image", LOGO_LIFT.has(platform) && "glossy-logo-lift")}
+              style={{ width: `${logoWidth(platform, logo.src)}cqw` }}
             />
           ) : (
             <GenericWordmark maker={maker} shortName={shortName} accentLight={accent[1]} />

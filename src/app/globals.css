@@ -440,9 +440,15 @@
 
 .glossy-logo-image {
   display: block;
-  height: auto; /* the width comes from logoWidth() in glossy-system-tile.tsx */
+  height: auto; /* the width comes from logoWidth() in logo-sizing.ts */
   filter: drop-shadow(0 2px 5px rgb(0 0 0 / 55%));
   user-select: none;
+}
+
+/* V1.5: a logo whose colours sit close to the dark card (logo-sizing.ts, LOGO_LIFT) gets a
+   faint light outline under the same shadow, so it reads without being recoloured. */
+.glossy-logo-lift {
+  filter: drop-shadow(0 0 0.3cqw rgb(255 255 255 / 85%)) drop-shadow(0 0 1.4cqw rgb(255 255 255 / 25%)) drop-shadow(0 2px 5px rgb(0 0 0 / 55%));
 }
 
 /* 5. Acrylic frame: an illuminated edge in the system's colour under the panel (hover and

@@ -55,7 +55,7 @@ const LOGOS = {
   "nintendo-3ds": ["3ds", "reverse"],
   playstation: ["playstation", "reverse"],
   "playstation-2": ["ps2", "reverse"],
-  "playstation-3": ["ps3", "reverse"],
+  "playstation-3": ["ps3--2009", "reverse"], // V1.5: the 2009 logo, in the PS2 and PSP family
   "playstation-4": ["ps4", "reverse"],
   "playstation-5": ["ps5", "reverse"],
   "playstation-portable": ["psp", "reverse"],
@@ -203,6 +203,50 @@ async function processSvg(page, file, reverse) {
   }, reverse);
 }
 
+/**
+ * V1.5: the bounding box counts invisible geometry too (glyph boxes, transparent shapes), so a
+ * logo can keep an empty band. Here the logo is drawn and its visible pixels measured; when a
+ * side has more than 2% of empty margin, the viewBox is trimmed to the drawing plus 1.5%. A
+ * logo already tight is returned unchanged. The drawing itself is untouched.
+ */
+async function trimToPixels(page, svg) {
+  return page.evaluate(async (svg) => {
+    const [x, y, w, h] = /viewBox="([^"]+)"/.exec(svg)[1].trim().split(/[\s,]+/).map(Number);
+    const scale = 2000 / Math.max(w, h);
+    const cw = Math.round(w * scale), ch = Math.round(h * scale);
+    const img = new Image(cw, ch);
+    img.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+    await img.decode();
+    // The page is the last SVG file, so the canvas is made in the HTML namespace.
+    const canvas = Object.assign(document.createElementNS("http://www.w3.org/1999/xhtml", "canvas"), { width: cw, height: ch });
+    const g = canvas.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, cw, ch);
+    const data = g.getImageData(0, 0, cw, ch).data;
+    let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+    for (let py = 0; py < ch; py++)
+      for (let px = 0; px < cw; px++)
+        if (data[(py * cw + px) * 4 + 3] > 8) {
+          if (px < x0) x0 = px;
+          if (px > x1) x1 = px;
+          if (py < y0) y0 = py;
+          if (py > y1) y1 = py;
+        }
+    if (x1 < 0) return { svg, trimmed: false };
+    const margins = [x0 / cw, y0 / ch, (cw - 1 - x1) / cw, (ch - 1 - y1) / ch];
+    if (Math.max(...margins) <= 0.02) return { svg, trimmed: false };
+    const pad = Math.max(x1 - x0, y1 - y0) * 0.015;
+    const nx = Math.max(0, x0 - pad), ny = Math.max(0, y0 - pad);
+    const nr = Math.min(cw, x1 + 1 + pad), nb = Math.min(ch, y1 + 1 + pad);
+    const box = [x + nx / scale, y + ny / scale, (nr - nx) / scale, (nb - ny) / scale].map((n) => +n.toFixed(3));
+    const root = /<svg\b[^>]*>/.exec(svg)[0];
+    const trimmed = root
+      .replace(/viewBox="[^"]+"/, `viewBox="${box.join(" ")}"`)
+      .replace(/(\s)width="[^"]*"/, `$1width="${box[2]}"`)
+      .replace(/(\s)height="[^"]*"/, `$1height="${box[3]}"`);
+    return { svg: svg.replace(root, trimmed), trimmed: true };
+  }, svg);
+}
+
 async function reverseRaster(buffer) {
   const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   let changed = 0;
@@ -259,6 +303,9 @@ for (const [slug, [key, mode]] of Object.entries(LOGOS)) {
       if (!r.changed) throw new Error(`${slug}: nothing to reverse`);
       note += ` (${r.changed} paints)`;
     }
+    const t = await trimToPixels(page, svg);
+    svg = t.svg;
+    if (t.trimmed) note += "; empty margin trimmed";
     assertSafe(svg, slug);
     writeFileSync(join(OUT, out), svg);
   }

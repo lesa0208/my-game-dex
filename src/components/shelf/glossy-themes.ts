@@ -37,6 +37,19 @@ const WIDE_HANDHELD: ConsolePlacement = { maxWidth: 0.54, maxHeight: 0.6, right:
 const TOWER: ConsolePlacement = { maxWidth: 0.44, maxHeight: 0.84, right: 0.07, bottom: 0.05 };
 const TOWER_PAIR: ConsolePlacement = { maxWidth: 0.5, maxHeight: 0.84, right: 0.05, bottom: 0.05 };
 
+/**
+ * V1.5: the same placement, larger by `k` (and raised by `lift` of the card's height), for an
+ * illustration that reads smaller than the rest: a low, wide console fills its width long
+ * before its height, leaving empty card above it. Measured by each image's opaque pixels; the
+ * console still stays clear of the logo and the counter (v13-card-checks).
+ */
+const grow = (p: ConsolePlacement, k: number, lift = 0): ConsolePlacement => ({
+  maxWidth: +(p.maxWidth * k).toFixed(3),
+  maxHeight: +(p.maxHeight * k).toFixed(3),
+  right: p.right,
+  bottom: +(p.bottom + lift).toFixed(3),
+});
+
 export const CONSOLE_PLACEMENT: Record<ConsoleKind, ConsolePlacement> = {
   snes: HOME,
   nes: HOME,
@@ -44,34 +57,34 @@ export const CONSOLE_PLACEMENT: Record<ConsoleKind, ConsolePlacement> = {
   playstation: HOME,
   megadrive: HOME,
   ps2: { maxWidth: 0.5, maxHeight: 0.82, right: 0.05, bottom: 0.05 },
-  saturn: { maxWidth: 0.54, maxHeight: 0.6, right: 0.025, bottom: 0.08 },
+  saturn: grow({ maxWidth: 0.54, maxHeight: 0.6, right: 0.025, bottom: 0.08 }, 1.12, 0.155),
   gameboy: HANDHELD,
   gbc: HANDHELD,
   gba: { maxWidth: 0.54, maxHeight: 0.6, right: 0.04, bottom: 0.1 },
-  ps4: HOME,
-  ps5: TOWER_PAIR,
-  psp: WIDE_HANDHELD,
-  vita: WIDE_HANDHELD,
+  ps4: grow(HOME, 1.08, 0.075),
+  ps5: grow(TOWER_PAIR, 1.08),
+  psp: grow(WIDE_HANDHELD, 1.08, 0.07),
+  vita: grow(WIDE_HANDHELD, 1.08, 0.06),
   ds: HANDHELD,
   n3ds: HANDHELD,
-  wii: TOWER,
+  wii: grow(TOWER, 1.08),
   wiiu: HOME,
-  switch: WIDE_HANDHELD,
+  switch: grow(WIDE_HANDHELD, 1.06, 0.075),
   gamecube: HOME,
   virtualboy: TOWER,
   fds: HOME,
   n64dd: HOME,
-  mastersystem: HOME,
-  gamegear: WIDE_HANDHELD,
-  sega32x: HOME,
+  mastersystem: grow(HOME, 1.08),
+  gamegear: grow(WIDE_HANDHELD, 1.07, 0.04),
+  sega32x: grow(HOME, 1.12, 0.195),
   megacd: HOME,
-  sg1000: HOME,
-  dreamcast: HOME,
-  atari2600: HOME,
+  sg1000: grow(HOME, 1.08, 0.185),
+  dreamcast: grow(HOME, 1.1, 0.15),
+  atari2600: grow(HOME, 1.06, 0.085),
   atari5200: HOME,
-  atari7800: HOME,
-  jaguar: HOME,
-  lynx: WIDE_HANDHELD,
+  atari7800: grow(HOME, 1.06, 0.175),
+  jaguar: grow(HOME, 1.12, 0.19),
+  lynx: grow(WIDE_HANDHELD, 1.07, 0.055),
   xbox: HOME,
   xbox360: TOWER,
   xboxone: HOME,
