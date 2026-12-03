@@ -1,0 +1,98 @@
+import type { CSSProperties, ReactNode } from "react";
+
+import wall from "@/assets/shelf/wall.webp";
+import woodFront from "@/assets/shelf/wood-front.webp";
+import woodTop from "@/assets/shelf/wood-top.webp";
+import { cn } from "@/lib/utils";
+
+/**
+ * V2.1: the open shelf environment (prototype). Materials and lighting are separate layers,
+ * each its own element and CSS rule (globals.css, "V2 open shelves"), so that the Systems
+ * shelves, cartridge and box shelves, the wishlist and the hero can share them:
+ *
+ *   material  WoodBoard     a floating board: top surface, bevel, front edge, its cast shadow
+ *                           and the light it bounces onto the wall
+ *             OpenShelfWall the dark wall behind, with its texture
+ *   lighting  ShelfFixture  the warm light under the board above a bay, its downlight on the
+ *                           wall and the bay's ambient wash; .shelf-spill, the downlight on the
+ *                           card's top; ShelfFooting: the light pooled on the board in front
+ *                           of the item, its reflection on the edge, the item's contact shadow
+ *
+ * Layout (how many items a bay holds, columns per width) belongs to each shelf, not here.
+ * The textures are custom properties, so a final texture replaces an interim one in one place.
+ */
+const TEXTURES = {
+  "--wood-top": `url(${woodTop.src})`,
+  "--wood-front": `url(${woodFront.src})`,
+  "--shelf-wall": `url(${wall.src})`,
+} as CSSProperties;
+
+/** The wall: dark textured plaster, lit only by the shelves' own lights. */
+export function OpenShelfWall({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("open-shelf-wall", className)} style={TEXTURES}>
+      {children}
+    </div>
+  );
+}
+
+/** A floating wooden board seen from just above: its top, the lit arris, the front edge and its ends. */
+export function WoodBoard({ className, style }: { className?: string; style?: CSSProperties }) {
+  return (
+    <div aria-hidden="true" className={cn("wood-board", className)} style={style}>
+      <div className="wood-board-bounce" />
+      <div className="wood-board-shadow" />
+      <div className="wood-board-top" />
+      <div className="wood-board-front" />
+    </div>
+  );
+}
+
+/** The light fixture under the board above a bay, its downlight, and the warm wash it puts on the wall. */
+export function ShelfFixture() {
+  return (
+    <div aria-hidden="true" className="shelf-fixture">
+      <div className="shelf-fixture-wash" />
+      <div className="shelf-fixture-cone" />
+      <div className="shelf-fixture-bar" />
+    </div>
+  );
+}
+
+/** Where an item meets the board: the pool of light in front of it, its reflection on the edge, its contact shadow. */
+export function ShelfFooting() {
+  return (
+    <div aria-hidden="true" className="shelf-footing">
+      <div className="shelf-footing-pool" />
+      <div className="shelf-footing-edge" />
+      <div className="shelf-footing-contact" />
+    </div>
+  );
+}
+
+/**
+ * The open Systems shelf: system cards in bays, one, two or three to a board (the grid's
+ * columns, as on the current shelf). Each row's first bay draws the row's board, so a board
+ * always spans its whole row, with no seam, whatever the width.
+ */
+export function OpenSystemsShelf({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <OpenShelfWall className={className}>
+      <WoodBoard className="open-shelf-ceiling" />
+      <ul className="open-shelf-grid">{children}</ul>
+    </OpenShelfWall>
+  );
+}
+
+/** One bay of the open Systems shelf: its light, the card standing on the board, and the board. */
+export function OpenShelfBay({ children }: { children: ReactNode }) {
+  return (
+    <li className="open-shelf-bay">
+      <ShelfFixture />
+      <WoodBoard className="open-shelf-board" />
+      <ShelfFooting />
+      <div className="open-shelf-item">{children}</div>
+      <div aria-hidden="true" className="shelf-spill" />
+    </li>
+  );
+}
