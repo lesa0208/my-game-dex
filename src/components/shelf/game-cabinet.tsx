@@ -2,7 +2,7 @@
 
 import { Lock, Star } from "lucide-react";
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { MediaKind, ShelfItem } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
@@ -117,9 +117,103 @@ function CabinetStand({
 }
 
 /**
+ * V2.3c: what a copy's information panel says under its title, only what is recorded: its region,
+ * completeness and condition, short on screen ("PAL", then "Loose · Good") and in full words for screen
+ * readers (or the caller's own detail line, on a wishlist-style shelf); which copy it is, when the
+ * shelf has several of the same game.
+ */
+function copyFacts(item: ShelfItem, copy: { n: number; of: number } | null) {
+  const detail = item.detail ? [item.detail] : null;
+  const state = [item.completeness?.short, item.condition?.label].filter((x): x is string => !!x).join(" · ");
+  const shown = detail ?? [item.region, state].filter((x): x is string => !!x);
+  const spoken = item.detail
+    ? [item.detailLabel ?? item.detail]
+    : [item.region, item.completeness?.label, item.condition ? `${item.condition.label} condition` : null].filter((x): x is string => !!x);
+  return { facts: shown, spoken, copy: copy ? `Copy ${copy.n} of ${copy.of}` : null };
+}
+
+/**
+ * V2.3c: the contextual information panel of a game on the physical presentation: dark graphite,
+ * anchored to the bottom of the shell and growing upward with its content (the full title, then
+ * the recorded facts, one line each). It never takes space in the layout. Its reach
+ * (`.cabinet-info-area`) is the shell's own height and the bay's space above it, up to the board of
+ * the row above, so it never covers another game. The title comes first: within that reach it gets
+ * every line it needs, and a fact line that no longer fits is left out (never cut in half). Only a
+ * title too long for the whole reach is cut short. The link's text, read by screen readers, and the
+ * game's page always have everything.
+ *
+ * Shown on hover (devices that hover) and keyboard focus. `titles` keeps a compact form showing:
+ * its title on one line, the facts folded away until hover or focus expand it (Variant B, and
+ * Variant A's "Show titles"). Decorative: the link's own text says all of it.
+ */
+/** The expanded panel's vertical padding and border, in px (globals.css .cabinet-info: 3px, 4px, two 1px borders). */
+const EXPANDED_FRAME = 9;
+
+function CabinetInfo({ title, facts, copy, privateGame }: { title: string; facts: string[]; copy: string | null; privateGame: boolean }) {
+  const areaRef = useRef<HTMLSpanElement>(null);
+  const lines = [...facts.map((text) => ({ key: text, text })), ...(copy ? [{ key: "copy", text: copy }] : []), ...(privateGame ? [{ key: "private", text: "Private game" }] : [])];
+  const [fit, setFit] = useState({ title: 8, meta: lines.length });
+
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    const info = area?.firstElementChild as HTMLElement | null;
+    const titleEl = info?.querySelector<HTMLElement>("[data-info-title]");
+    const metaEl = info?.querySelector<HTMLElement>("[data-info-meta]");
+    if (!area || !info || !titleEl || !metaEl) return;
+    const count = metaEl.dataset.lines ? Number(metaEl.dataset.lines) : 0;
+    const measure = () => {
+      const lh = parseFloat(getComputedStyle(titleEl).lineHeight);
+      const mlh = parseFloat(getComputedStyle(metaEl).lineHeight);
+      // The expanded panel's padding and border (globals.css .cabinet-info), whatever form shows now.
+      const room = area.clientHeight - EXPANDED_FRAME - (count ? 1 : 0);
+      // The title's own lines, unclamped, at the panel's text width: a hidden copy measured once.
+      const probe = titleEl.cloneNode(true) as HTMLElement;
+      probe.style.cssText = `position:absolute;visibility:hidden;display:block;-webkit-line-clamp:none;width:${titleEl.clientWidth}px`;
+      info.appendChild(probe);
+      const natural = Math.max(1, Math.round(probe.offsetHeight / lh));
+      probe.remove();
+      const t = Math.max(1, Math.min(natural, Math.floor((room + 0.5) / lh)));
+      const m = Math.max(0, Math.min(count, Math.floor((room - t * lh + 0.5) / mlh)));
+      setFit((old) => (old.title === t && old.meta === m ? old : { title: t, meta: m }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [title, lines.length]);
+
+  return (
+    <span ref={areaRef} aria-hidden="true" className="cabinet-info-area">
+      <span className="cabinet-info" data-cabinet-info="">
+        <span className="cabinet-info-title" data-info-title="" style={{ "--title-lines": fit.title } as CSSProperties}>
+          {title}
+        </span>
+        <span className="cabinet-info-meta" data-info-meta="" data-lines={lines.length || undefined}>
+          {lines.slice(0, fit.meta).map((line) => (
+            <span key={line.key} className="cabinet-info-line">
+              {line.key === "private" ? <Lock className="mr-1 inline size-2.5 -translate-y-px" /> : null}
+              {line.text}
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * How a cabinet presents its games.
+ * - "stand" (V2.3b): each shell on a graphite stand with its title.
+ * - "physical" (V2.3c): only the shells, resting on the wood; the information panel on hover and
+ *   focus. With `titles`, each shell also keeps a compact title over its lower edge (Variant B, or
+ *   Variant A's "Show titles"). Row heights depend only on the shells.
+ */
+export type CabinetPresentation = "stand" | "physical";
+
+/**
  * The items in the cabinet. `frame` is the shell the shelf is framed for (mixed regional shells
  * share one box and baseline); null for a shelf of mixed systems, where each item stands at its
- * real size relative to the others. Each item is one link: its shell and its stand.
+ * real size relative to the others. Each item is one link.
  *
  * `owned` (V2.3b): keys of the items the signed-in collector is confirmed to own, marked with the
  * ownership indicator (a small amber star on the shell's corner, never in the title). For a shelf
@@ -132,16 +226,29 @@ export function CabinetView({
   frame,
   systemLabel,
   owned,
+  presentation = "stand",
+  titles = false,
 }: {
   items: readonly ShelfItem[];
   frame: MediaKind | null;
   systemLabel: string;
   owned?: ReadonlySet<string>;
+  presentation?: CabinetPresentation;
+  titles?: boolean;
 }) {
-  const repeated = useMemo(() => {
+  const copies = useMemo(() => {
+    const total = new Map<string, number>();
+    for (const item of items) total.set(item.title, (total.get(item.title) ?? 0) + 1);
     const seen = new Map<string, number>();
-    for (const item of items) seen.set(item.title, (seen.get(item.title) ?? 0) + 1);
-    return new Set([...seen].filter(([, n]) => n > 1).map(([title]) => title));
+    const byKey = new Map<string, { n: number; of: number }>();
+    for (const item of items) {
+      const of = total.get(item.title)!;
+      if (of < 2) continue;
+      const n = (seen.get(item.title) ?? 0) + 1;
+      seen.set(item.title, n);
+      byKey.set(item.key, { n, of });
+    }
+    return byKey;
   }, [items]);
   const widest = frame ? 1 : Math.max(...items.map((item) => shelfShape(item.media?.kind ?? null)).map((s) => s.height * s.aspect));
   const share = (item: ShelfItem) => {
@@ -149,17 +256,66 @@ export function CabinetView({
     return (s.height * s.aspect) / widest;
   };
   const widthOf = (item: ShelfItem) => (frame ? undefined : `${share(item) * 100}%`);
+  const ownPad = (item: ShelfItem) => SHELL_BOTTOM_PAD[item.media?.kind ?? ""] ?? DEFAULT_SHELL_PAD;
   /** The shell's transparent bottom margin as a percentage of its bay's width (it is narrower on a mixed shelf). */
-  const shellPad = (item: ShelfItem, framed: MediaKind | null) => {
-    const own = SHELL_BOTTOM_PAD[item.media?.kind ?? ""] ?? DEFAULT_SHELL_PAD;
-    return (framed ? own : own * share(item)).toFixed(3);
-  };
+  const shellPad = (item: ShelfItem, framed: MediaKind | null) => (framed ? ownPad(item) : ownPad(item) * share(item)).toFixed(3);
+  const physical = presentation === "physical";
+
+  const media = (item: ShelfItem, isOwned: boolean) => (
+    <>
+      <GameMedia
+        media={item.media}
+        frame={frame}
+        seed={item.labelSeed}
+        title={item.title}
+        systemLabel={item.systemLabel ?? systemLabel}
+        sizes="(min-width: 1280px) 150px, (min-width: 768px) 17vw, 32vw"
+        interactive
+        blank={item.privateGame || item.blank}
+        label={item.label}
+      />
+      <span aria-hidden="true" className="cabinet-media-light" />
+      {isOwned ? (
+        <span aria-hidden="true" data-owned-marker="" className="cabinet-owned">
+          <Star className="size-2.5 fill-amber-300 text-amber-300" strokeWidth={2.5} />
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
-    <GameCabinet>
-      <ul className="cabinet-grid">
+    <GameCabinet className={cn(physical && "cabinet-physical", physical && titles && "cabinet-titles")}>
+      <ul className="cabinet-grid" data-presentation={physical ? (titles ? "physical-titles" : "physical") : "stand"}>
         {items.map((item) => {
-          const detail = item.detail || (repeated.has(item.title) ? copyDetail(item) : undefined);
           const isOwned = owned?.has(item.key) ?? false;
+          const copy = copies.get(item.key) ?? null;
+          if (physical) {
+            const { facts, spoken: spokenFacts, copy: copyLine } = copyFacts(item, copy);
+            // What the link says, for screen readers: the full title and everything recorded, in full words.
+            const spoken = [
+              `${item.title}${isOwned ? " (in your collection)" : ""}${item.privateGame ? " (private game, only you can see it)" : ""}`,
+              ...spokenFacts,
+              ...(copyLine ? [copyLine] : []),
+            ].join(", ");
+            return (
+              <li key={item.key} className="cabinet-bay">
+                <ShelfFixture />
+                <WoodBoard className="cabinet-board" />
+                <ShelfFooting />
+                <Link href={item.href} data-shelf-item="" className="cabinet-item group" style={widthOf(item) ? { width: widthOf(item) } : undefined}>
+                  <span
+                    className={cn("cabinet-object", item.media && "cabinet-media-shell")}
+                    style={{ "--shell-pad": item.media ? ownPad(item).toFixed(3) : "0" } as CSSProperties}
+                  >
+                    {media(item, isOwned)}
+                    <CabinetInfo title={item.title} facts={facts} copy={copyLine} privateGame={item.privateGame ?? false} />
+                  </span>
+                  <span className="sr-only">{spoken}</span>
+                </Link>
+              </li>
+            );
+          }
+          const detail = item.detail || (copy ? copyDetail(item) : undefined);
           return (
             <li key={item.key} className="cabinet-bay">
               <ShelfFixture />
@@ -168,26 +324,10 @@ export function CabinetView({
               <Link href={item.href} data-shelf-item="" className="cabinet-item group">
                 <span
                   className={cn("cabinet-media", item.media && "cabinet-media-shell")}
-                  style={item.media ? ({ "--shell-pad": shellPad(item, frame) } as React.CSSProperties) : undefined}
+                  style={item.media ? ({ "--shell-pad": shellPad(item, frame) } as CSSProperties) : undefined}
                 >
                   <span className="relative mx-auto block w-full" style={widthOf(item) ? { width: widthOf(item) } : undefined}>
-                    <GameMedia
-                      media={item.media}
-                      frame={frame}
-                      seed={item.labelSeed}
-                      title={item.title}
-                      systemLabel={item.systemLabel ?? systemLabel}
-                      sizes="(min-width: 1280px) 150px, (min-width: 768px) 17vw, 32vw"
-                      interactive
-                      blank={item.privateGame || item.blank}
-                      label={item.label}
-                    />
-                    <span aria-hidden="true" className="cabinet-media-light" />
-                    {isOwned ? (
-                      <span aria-hidden="true" data-owned-marker="" className="cabinet-owned">
-                        <Star className="size-2.5 fill-amber-300 text-amber-300" strokeWidth={2.5} />
-                      </span>
-                    ) : null}
+                    {media(item, isOwned)}
                   </span>
                 </span>
                 <CabinetStand

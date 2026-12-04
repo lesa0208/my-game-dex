@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | prototype (V2.3b display stands), awaiting visual approval |
+| V2.3 | Physical game collection cabinet | prototype (V2.3c: Variants A and B), awaiting visual approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -267,6 +267,103 @@ The one failing Systems check is a timing one. At 320 px the reflection's 300 ms
 - A DVD-style case shell (PlayStation 2, GameCube, Xbox, Wii), for V3's media models.
 - More approved release labels (the label pilot); without them, labels stay blank.
 - Optionally, end-grain and corner textures for a heavier cabinet frame.
+
+## V2.3c: two physical presentations for review
+
+The product owner accepted the cabinet's structure, wood and lighting, but not the V2.3b stands. V2.3c reconsiders how each game and its information are shown, and offers two variants for the product owner to choose from. The prototype at `/design/cabinet` shows every sample collection three times, on the same cabinet, lights, shells and data: V2.3b, Variant A and Variant B. `?show=v23b`, `?show=a` or `?show=b` shows one; `?only=<collection>` shows one collection.
+
+Collections: a dense SNES shelf (33, a single item in its last row), Game Boy, Nintendo 64 (a partial row), Mega Drive, PlayStation jewel cases, the DVD-format fallback (PS2, the neutral placeholder), mixed physical formats, several copies of one game, very long titles, private games, and the ownership indicator.
+
+### The variants
+
+`CabinetView` takes `presentation`: `"stand"` (V2.3b) or `"physical"` (V2.3c), and, for `"physical"`, `titles`. The two variants differ only in `titles`.
+
+- **Variant A, the pure physical collection** (`titles` off). Only the shells, standing on the wood. No title, region, completeness or condition shows until a game is hovered or focused.
+- **Variant B, the minimal title overlay** (`titles` on). Each shell also carries its title on one line, on a light translucent strip over its lower edge. Hover or focus expands that same strip into the information panel, so no text is drawn twice.
+
+In both:
+
+- **Resting on the wood.** There is no stand. Each shell is lowered by its image's transparent bottom margin (`SHELL_BOTTOM_PAD`), so its visible bottom sits on the board's surface, where the footing's contact shadow is. The checks hold this to within 1.2 px.
+- **Rows sized by the shells.** A bay is only the fixture's space and the shell, so a row's height doesn't depend on any text. SNES rows are the same height with short titles, very long titles and repeated copies, and A's rows are exactly B's. The only row that differs is one holding the neutral placeholder, which is taller than an SNES cartridge.
+- **The information panel** (`CabinetInfo`):
+  - **Look.** Dark graphite, a fine border, 3 px corners and compact padding.
+  - **Position.** It is anchored to the shell's visible bottom and grows upward with its content. It takes no space in the layout, so it never shifts a neighbour or a row.
+  - **Reach.** It can grow over the shell and the bay's space above it, up to the board of the row above, so it never covers another game.
+  - **Content.** The full title comes first. The recorded facts follow, short on screen: the region, then completeness and condition ("Loose · Good"), then "Copy 2 of 3" when the shelf has several of the same game, and "Private game" with its lock. Only what is recorded is shown, with no empty labels.
+  - **Fitting.** The title gets every line it needs within the reach. A fact line that no longer fits is left out whole, never cut in half. Only a title too long for the whole reach is cut short, and the link's text and the game's page always have it in full.
+- **Screen readers.** The link's text is the full title, "(in your collection)" or "(private game, only you can see it)" where they apply, and every recorded fact in full words, for example "PAL, Loose cartridge, Good condition, Copy 2 of 3". The panel itself is decorative and adds no tab stop.
+- **Hover and focus.**
+  - **Hover** (on devices that hover) shows the panel, a violet outline traced around the shell's own silhouette, and the violet reflection on the wood under it.
+  - **Keyboard focus** shows the panel and a clear 1.5 px violet line traced around the shell, in place of a ring around the bay's box.
+  - The outline is drawn on the shell's image, or the placeholder's block, whose alpha is exactly the object. On the whole media it would follow its soft shadows into a haze.
+  - With reduced motion, nothing fades.
+- **Ownership indicator.** It is unchanged from V2.3b: shown only for confirmed ownership, and never in My Collection.
+
+### Touch
+
+A tap opens the game, at once and on the first tap; nothing is added to the link. Panels appear only on devices that hover (`@media (hover: hover)`) and on keyboard focus, so a tap never leaves a panel showing after scrolling or after going back. Long press is not used.
+
+- **Variant A** has a proposed **Show titles** switch (`aria-pressed`). It is the viewer's choice to keep every compact title showing, as in Variant B, with the facts still only on the game's page. On a phone, where nothing hovers, it is how titles are seen at a glance. After approval, it would sit with the collection's Shelf and List switch.
+- **Variant B** shows the compact titles by default. A game's full title and facts are on its page.
+
+The product owner approves the final interaction before integration.
+
+### Measured row heights (Variant A = Variant B, against V2.3b)
+
+| Width | SNES row | SNES cabinet, 33 games | Game Boy row | PlayStation row |
+| --- | --- | --- | --- | --- |
+| 1440 | 115 px (V2.3b: 135–149) | 623 px (775) | 179 (210) | 145 (177) |
+| 1280 | 101 (133–134) | 544 (712) | 155 (186) | 126 (158) |
+| 768 | 99 (118–133) | 722 (929) | 158 (174–189) | 126 (158) |
+| 390 | 91 (110–124) | 1,032 (1,308) | 144 (174) | 115 (133–147) |
+| 320 | 76 (95–109) | 869 (1,200) | 118 (147) | 95 (127) |
+
+Bay padding is unchanged from V2.3b: 9–13 px above each shell for its light, and 2–5 px at each side. The shells are lowered by their transparent margins, and the titles' and facts' space is gone.
+
+### Checks (V2.3c)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks (V2.3c), 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 16,740/16,740 |
+| Systems prototype checks (bounded wait, below), five runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+The cabinet checks cover:
+
+- **Structure.** The frame, one light per game, one board per row, post to post.
+- **Resting.** Each shell resting on the wood.
+- **Row heights.** A row's bays share one height, A's are B's, and SNES rows are equal across short, long and repeated titles and shorter than V2.3b's.
+- **Default state.** In A, no text; in B, one line and no facts.
+- **Hover.** Every game of the copies, long-title, private, mixed, DVD and ownership shelves, and the first three of the others, each:
+  - the panel shows;
+  - no layout shift;
+  - anchored to the shell's bottom;
+  - within its own reach;
+  - as tall as its content;
+  - the full title unless it fills the reach;
+  - a fact left out only when it doesn't fit;
+  - the traced outline;
+  - no other panel expanded;
+  - the reflection only under it;
+  - no fade with reduced motion.
+- **Link text.** A copy's facts and copy number spoken in full; nothing invented for a copy with nothing recorded.
+- **Keyboard.** Tab order, the traced focus line and the panel on focus, no shift.
+- **Touch.** A tap opens the game; no panel is left showing; "Show titles" shows every title and changes no row.
+- **Ownership and favourites.** The ownership indicator only where confirmed; no favourite star.
+- **Accessibility.** No horizontal scroll; axe WCAG 2.2 AA on the page and on a shown panel's contrast.
+
+**The Systems timing check.** The Systems prototype check "hover reflection only under the focused card" waited a fixed 400 ms for a 300 ms fade, and on a loaded machine it sometimes read 0.98. It now waits, for at most 2 s, until the reflection reaches its final state (opacity 1), then checks the same requirement. It still fails if the reflection never gets there. The same change is in the V2.2 real-page checks. Both scripts are review scripts outside the repository. The cabinet checks wait the same way for the panel and the focus line.
+
+**Systems shelves.** The CSS diff only adds cabinet rules. Against a build of V2.3b, 12 of 16 Systems screenshots are identical. The other four are the fixture close-ups and the hover fade, which also differ between two runs of the same build (up to 12,053 channels, by 1–3 levels).
+
+### Remaining differences from the reference
+
+- **Labels.** The reference's labels are illustrated. Here labels are blank unless the exact release has an approved one, and Variant A then shows plain shells. Its look depends most on label coverage (V3).
+- **Titles.** The reference shows a title under every game, on a plate. Variant A shows none until hover or focus; Variant B shows one line over the shell, cut short where long. Neither reserves space for text.
+- **Frame and page.** The reference's posts and beam are heavier, and its heading, pagination and rug belong to later milestones.
 
 ## Future: System Collection Hero
 
