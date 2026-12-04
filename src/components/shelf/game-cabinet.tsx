@@ -148,8 +148,22 @@ function copyFacts(item: ShelfItem, copy: { n: number; of: number } | null) {
  */
 /** The expanded panel's vertical padding and border, in px (globals.css .cabinet-info: 3px, 4px, two 1px borders). */
 const EXPANDED_FRAME = 9;
+/** V2.3d's title-only panel: 3px above and below its title, two 1px borders (globals.css .cabinet-title-only). */
+const TITLE_ONLY_FRAME = 8;
 
-function CabinetInfo({ title, facts, copy, privateGame }: { title: string; facts: string[]; copy: string | null; privateGame: boolean }) {
+function CabinetInfo({
+  title,
+  facts,
+  copy,
+  privateGame,
+  frame = EXPANDED_FRAME,
+}: {
+  title: string;
+  facts: string[];
+  copy: string | null;
+  privateGame: boolean;
+  frame?: number;
+}) {
   const areaRef = useRef<HTMLSpanElement>(null);
   const lines = [...facts.map((text) => ({ key: text, text })), ...(copy ? [{ key: "copy", text: copy }] : []), ...(privateGame ? [{ key: "private", text: "Private game" }] : [])];
   const [fit, setFit] = useState({ title: 8, meta: lines.length });
@@ -165,7 +179,7 @@ function CabinetInfo({ title, facts, copy, privateGame }: { title: string; facts
       const lh = parseFloat(getComputedStyle(titleEl).lineHeight);
       const mlh = parseFloat(getComputedStyle(metaEl).lineHeight);
       // The expanded panel's padding and border (globals.css .cabinet-info), whatever form shows now.
-      const room = area.clientHeight - EXPANDED_FRAME - (count ? 1 : 0);
+      const room = area.clientHeight - frame - (count ? 1 : 0);
       // The title's own lines, unclamped, at the panel's text width: a hidden copy measured once.
       const probe = titleEl.cloneNode(true) as HTMLElement;
       probe.style.cssText = `position:absolute;visibility:hidden;display:block;-webkit-line-clamp:none;width:${titleEl.clientWidth}px`;
@@ -180,7 +194,7 @@ function CabinetInfo({ title, facts, copy, privateGame }: { title: string; facts
     const observer = new ResizeObserver(measure);
     observer.observe(area);
     return () => observer.disconnect();
-  }, [title, lines.length]);
+  }, [title, lines.length, frame]);
 
   return (
     <span ref={areaRef} aria-hidden="true" className="cabinet-info-area">
@@ -207,6 +221,11 @@ function CabinetInfo({ title, facts, copy, privateGame }: { title: string; facts
  * - "physical" (V2.3c): only the shells, resting on the wood; the information panel on hover and
  *   focus. With `titles`, each shell also keeps a compact title over its lower edge (Variant B, or
  *   Variant A's "Show titles"). Row heights depend only on the shells.
+ *
+ * `details` (V2.3d): false shows only each game's identity on the shelf. The compact title stays
+ * (with `titles`), and hover and focus show the full title and nothing else: no region,
+ * completeness, condition, copy or private-game line. A shelf of physical games should look like a
+ * real collection on a shelf, not a table of metadata; a copy's details belong on the game's page.
  */
 export type CabinetPresentation = "stand" | "physical";
 
@@ -228,6 +247,7 @@ export function CabinetView({
   owned,
   presentation = "stand",
   titles = false,
+  details = true,
 }: {
   items: readonly ShelfItem[];
   frame: MediaKind | null;
@@ -235,6 +255,7 @@ export function CabinetView({
   owned?: ReadonlySet<string>;
   presentation?: CabinetPresentation;
   titles?: boolean;
+  details?: boolean;
 }) {
   const copies = useMemo(() => {
     const total = new Map<string, number>();
@@ -284,15 +305,23 @@ export function CabinetView({
   );
 
   return (
-    <GameCabinet className={cn(physical && "cabinet-physical", physical && titles && "cabinet-titles")}>
-      <ul className="cabinet-grid" data-presentation={physical ? (titles ? "physical-titles" : "physical") : "stand"}>
+    <GameCabinet className={cn(physical && "cabinet-physical", physical && titles && "cabinet-titles", physical && !details && "cabinet-title-only")}>
+      <ul
+        className="cabinet-grid"
+        data-presentation={physical ? (titles ? "physical-titles" : "physical") : "stand"}
+        data-details={physical ? (details ? "facts" : "title-only") : undefined}
+      >
         {items.map((item) => {
           const isOwned = owned?.has(item.key) ?? false;
           const copy = copies.get(item.key) ?? null;
           if (physical) {
             const { facts, spoken: spokenFacts, copy: copyLine } = copyFacts(item, copy);
-            // What the link says, for screen readers: the full title and everything recorded, in full words.
-            const spoken = [
+            // What the link says, for screen readers: what the shelf shows. With details, the full
+            // title and everything recorded, in full words; title-only, the full title (and the
+            // ownership the star shows).
+            const spoken = !details
+              ? `${item.title}${isOwned ? " (in your collection)" : ""}`
+              : [
               `${item.title}${isOwned ? " (in your collection)" : ""}${item.privateGame ? " (private game, only you can see it)" : ""}`,
               ...spokenFacts,
               ...(copyLine ? [copyLine] : []),
@@ -308,7 +337,11 @@ export function CabinetView({
                     style={{ "--shell-pad": item.media ? ownPad(item).toFixed(3) : "0" } as CSSProperties}
                   >
                     {media(item, isOwned)}
-                    <CabinetInfo title={item.title} facts={facts} copy={copyLine} privateGame={item.privateGame ?? false} />
+                    {details ? (
+                      <CabinetInfo title={item.title} facts={facts} copy={copyLine} privateGame={item.privateGame ?? false} />
+                    ) : (
+                      <CabinetInfo title={item.title} facts={[]} copy={null} privateGame={false} frame={TITLE_ONLY_FRAME} />
+                    )}
                   </span>
                   <span className="sr-only">{spoken}</span>
                 </Link>

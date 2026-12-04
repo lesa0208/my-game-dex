@@ -16,14 +16,16 @@ import { VariantACabinet } from "./variant-a";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Cabinet prototype (V2.3c)",
+  title: "Cabinet prototype (V2.3d)",
   robots: { index: false, follow: false },
 };
 
 /**
- * V2.3c: the physical game cabinet prototype, each sample collection in three presentations on the
- * same cabinet, lights, shells and data: V2.3b (stands), Variant A (the physical collection, its
- * information on hover and focus) and Variant B (a compact title over each shell). Sample data only
+ * V2.3d: the physical game cabinet prototype. The candidate (shown by default) is Variant B
+ * simplified: a compact title over each shell, and on hover and focus the full title only. Each
+ * sample collection can also be shown in the earlier presentations, on the same cabinet, lights,
+ * shells and data: V2.3b (stands), Variant A (no title until hover or focus) and Variant B (a compact
+ * title, the copy's details on hover and focus). Sample data only
  * (getPreviewShelf: the seed shelf, never catalog or collector records) and a few fixed sample
  * items; served only where sample data is enabled (development, or ENABLE_SEED_DATA on a preview build).
  */
@@ -137,8 +139,11 @@ function collections(): Collection[] {
   ];
 }
 
+// V2.3d: the candidate (Variant B, title-only) first and by default; the earlier presentations stay for comparison.
 const SHOWS = [
-  { key: "all", label: "Compare all three" },
+  { key: "d", label: "V2.3d candidate" },
+  { key: "compare", label: "Variant B → V2.3d" },
+  { key: "all", label: "Compare all four" },
   { key: "v23b", label: "V2.3b" },
   { key: "a", label: "Variant A" },
   { key: "b", label: "Variant B" },
@@ -146,20 +151,25 @@ const SHOWS = [
 type Show = (typeof SHOWS)[number]["key"];
 
 const PRESENTATIONS = [
+  { key: "d", heading: "V2.3d candidate: Variant B, title only" },
+  { key: "b", heading: "Variant B (V2.3c): minimal title overlay with details" },
   { key: "v23b", heading: "V2.3b: stands" },
-  { key: "a", heading: "Variant A: pure physical collection" },
-  { key: "b", heading: "Variant B: minimal title overlay" },
+  { key: "a", heading: "Variant A (V2.3c): pure physical collection" },
 ] as const;
+
+/** Which presentations a view shows: one, the candidate against Variant B, or all four. */
+const showsPresentation = (show: Show, key: (typeof PRESENTATIONS)[number]["key"]) =>
+  show === "all" || show === key || (show === "compare" && (key === "b" || key === "d"));
 
 export default async function CabinetPrototypePage({ searchParams }: { searchParams: Promise<{ show?: string; only?: string; titles?: string }> }) {
   await connection();
   if (!isSeedDataEnabled) notFound();
   const { show: requested, only, titles } = await searchParams;
-  const show: Show = SHOWS.some((v) => v.key === requested) ? (requested as Show) : "all";
+  const show: Show = SHOWS.some((v) => v.key === requested) ? (requested as Show) : "d";
   const shown = collections().filter((c) => !only || c.slug === only);
   const query = (key: Show) => {
     const params = new URLSearchParams();
-    if (key !== "all") params.set("show", key);
+    if (key !== "d") params.set("show", key);
     if (only) params.set("only", only);
     const s = params.toString();
     return s ? `/design/cabinet?${s}` : "/design/cabinet";
@@ -171,9 +181,9 @@ export default async function CabinetPrototypePage({ searchParams }: { searchPar
       <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-highlight/25 bg-highlight/5 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
         <FlaskConical aria-hidden="true" className="mt-px size-4 shrink-0 text-highlight" />
         <span>
-          <strong className="font-medium text-foreground">V2.3c visual prototype.</strong> Sample games in three presentations on the same cabinet. Not your
-          collection and not catalog data. Labels stay blank: no sample game has an approved label. Hover or focus a game for its information; on a touch
-          screen, a tap opens the game, and Variant A&apos;s &ldquo;Show titles&rdquo; shows every title.
+          <strong className="font-medium text-foreground">V2.3d visual prototype.</strong> The candidate is Variant B simplified: each game shows its title on
+          one line, and hover or focus shows its full title, nothing else. The earlier presentations stay for comparison. Sample games, not your
+          collection and not catalog data. Labels stay blank: no sample game has an approved label. On a touch screen, a tap opens the game.
         </span>
       </p>
       <nav aria-label="Prototype presentation" className="mt-4">
@@ -201,15 +211,17 @@ export default async function CabinetPrototypePage({ searchParams }: { searchPar
             {c.title}
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">{c.note}</p>
-          {PRESENTATIONS.filter((p) => show === "all" || show === p.key).map((p) => (
+          {PRESENTATIONS.filter((p) => showsPresentation(show, p.key)).map((p) => (
             <div key={p.key} className="mt-5" data-variant={p.key}>
-              {show === "all" ? <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{p.heading}</h3> : null}
+              {show === "all" || show === "compare" ? <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{p.heading}</h3> : null}
               {p.key === "v23b" ? (
                 <CabinetView items={c.items} frame={c.frame} systemLabel={c.label} owned={c.owned} />
               ) : p.key === "a" ? (
                 <VariantACabinet items={c.items} frame={c.frame} systemLabel={c.label} owned={c.owned} titlesFirst={titles === "1"} />
-              ) : (
+              ) : p.key === "b" ? (
                 <CabinetView items={c.items} frame={c.frame} systemLabel={c.label} owned={c.owned} presentation="physical" titles />
+              ) : (
+                <CabinetView items={c.items} frame={c.frame} systemLabel={c.label} owned={c.owned} presentation="physical" titles details={false} />
               )}
             </div>
           ))}

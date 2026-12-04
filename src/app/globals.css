@@ -1360,7 +1360,7 @@
   display: none;
   border: 1px solid rgb(255 255 255 / 10%);
   border-radius: 4px;
-  padding: 3px 6px;
+  padding: 3px 5px;
   text-align: center;
   font-weight: 500;
   color: #fff;
@@ -1605,6 +1605,44 @@
 .cabinet-titles .cabinet-item:focus-visible .cabinet-info-meta {
   max-height: none;
   margin-top: 1px;
+}
+
+/*
+ * V2.3d title-only (CabinetView details={false}), Variant B simplified: a shelf of physical games
+ * shows only each game's identity. At rest, the compact title on one line, quieter than Variant
+ * B's strip (fainter border, smaller corners and padding); on hover and focus the same strip grows
+ * upward into the full title and nothing else, within the same reach.
+ */
+.cabinet-title-only .cabinet-info {
+  border-color: rgb(255 255 255 / 5%);
+  border-radius: 2px;
+  padding: 1px 5px;
+  color: #ebe8e3;
+}
+
+.cabinet-title-only .cabinet-info-title {
+  color: #ebe8e3;
+}
+
+.cabinet-title-only .cabinet-info-meta {
+  display: none;
+}
+
+@media (hover: hover) {
+  .cabinet-title-only .cabinet-item:hover .cabinet-info {
+    padding: 3px 5px;
+  }
+  .cabinet-title-only .cabinet-item:hover .cabinet-info-title {
+    color: #f5f5f4;
+  }
+}
+
+.cabinet-title-only .cabinet-item:focus-visible .cabinet-info {
+  padding: 3px 5px;
+}
+
+.cabinet-title-only .cabinet-item:focus-visible .cabinet-info-title {
+  color: #f5f5f4;
 }
 
 @media (prefers-reduced-motion: reduce) {

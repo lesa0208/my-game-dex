@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | prototype (V2.3c: Variants A and B), awaiting visual approval |
+| V2.3 | Physical game collection cabinet | prototype (V2.3d candidate: Variant B, title only), awaiting visual approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -364,6 +364,54 @@ The cabinet checks cover:
 - **Labels.** The reference's labels are illustrated. Here labels are blank unless the exact release has an approved one, and Variant A then shows plain shells. Its look depends most on label coverage (V3).
 - **Titles.** The reference shows a title under every game, on a plate. Variant A shows none until hover or focus; Variant B shows one line over the shell, cut short where long. Neither reserves space for text.
 - **Frame and page.** The reference's posts and beam are heavier, and its heading, pagination and rug belong to later milestones.
+
+## V2.3d: the candidate, Variant B with the title only
+
+The product owner chose Variant B as the direction and set Variant A aside: without good label coverage, a shelf of plain shells with no titles reads as blind, while B says at once which game is which. But B's panel still said too much and looked too heavy. V2.3d is Variant B simplified.
+
+**The decision.** On the shelf view of physical games, the goal is an interface that looks like a real collection on a shelf. So the shelf shows only each game's identity, its title. A copy's details are not shown on the shelf itself. Region, completeness, condition and which copy it is stay available deeper in the interface (the game's page), without weighing down the shelf view.
+
+- **Region is not needed here.** It is often already visible from the physical format: the cartridge or the box.
+- **Completeness, condition and copy lines add clutter.** "Loose", "Boxed", "Good", "Complete" and "Copy 2 of 3" turn the shelf into a table of metadata.
+
+### What changed
+
+`CabinetView` takes `details` (default true, so V2.3b and Variants A and B are unchanged). The candidate is `presentation="physical" titles details={false}`.
+
+- **At rest.** Each game keeps Variant B's compact title, on one line over the shell's lower edge, cut short with an ellipsis when long. Its strip is quieter than B's: a fainter border, smaller corners and padding. The shell stays the main element.
+- **Hover and focus.** The same strip grows upward into the full title, and nothing else. There is no region, completeness, condition, copy or private-game line, and no badge. It grows only as far as the title needs, within the same reach as before: over the shell and the bay's space above it, never over another game or the board above. It takes no space in the layout. From 390 px up, every sample title shows whole on hover and focus. At 320 px, seven still reach the panel's limit and are cut short: the longest titles, and titles on the small Game Boy cartridges. Variant B cut the same seven there; it also left out fact lines on 26 games at 320 px and 5 to 6 at 390 to 1280 px, which the candidate no longer has.
+- **Screen readers.** The link says what the shelf shows: the full title, and "(in your collection)" where the ownership star shows. A copy's details are on the game's page.
+- **Unchanged.** The cabinet, wood, lights, shells, columns and density. The shells rest on the wood, and the rows are exactly Variant B's height. The violet outline and reflection, the focus line, reduced motion, the ownership star (never in My Collection) and touch: a tap opens the game at once, with no long press.
+
+The prototype shows the candidate by default. `?show=compare` puts Variant B (before) and the candidate (after) together; `?show=all` shows all four; `?show=v23b`, `?show=a` and `?show=b` show the earlier presentations alone.
+
+### Checks (V2.3d)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks (V2.3c's, now over the candidate too), 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 26,303/26,303 |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+For the candidate, the checks add:
+
+- **No metadata rendered.** No fact, copy or private line in any item, and no region, completeness, condition or copy words in its text.
+- **Title-only link text.** Each link says the title, plus ownership where confirmed. A repeated copy says only its title.
+- **Title-only panel.** On hover and focus, the panel holds the full title and nothing else, and is exactly as tall as the title.
+- **Rows.** Each bay is as tall as Variant B's, and the compact strip is no taller than B's.
+- **Touch.** After a tap and going back, every title is compact and none is expanded.
+
+They also run every V2.3c check on the candidate: resting on the wood, default state, the panel's bounds and anchoring, no layout shift, no horizontal scroll, keyboard focus, reduced motion, and axe, including the contrast of a shown panel.
+
+### Remaining differences
+
+- **Labels.** Labels stay blank until the exact release has an approved one (V3).
+- **Compact titles.** Long titles are cut short in the compact strip by design. The full title shows on hover, on focus and on the game's page.
+- **Touch.** On touch screens, where nothing hovers, the full title of a long game is on its page.
+- **320 px.** The longest titles still reach the panel's limit on the narrowest phones; the panel does not grow over other games to fit them.
 
 ## Future: System Collection Hero
 
