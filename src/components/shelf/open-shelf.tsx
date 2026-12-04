@@ -61,7 +61,8 @@ export function ShelfFixture() {
 }
 
 /**
- * Where an item meets the board: the pool of light in front of it, its reflection on the edge,
+ * Where an item meets the board: the pool of light in front of it (-pool brings the grain up in
+ * golden orange, -sheen is the soft light over it), its reflection on the edge,
  * its contact shadow, and the hovered item's own glow reflected on the wood (in its bay's
  * `--bay-glow`).
  */
@@ -69,6 +70,7 @@ export function ShelfFooting() {
   return (
     <div aria-hidden="true" className="shelf-footing">
       <div className="shelf-footing-pool" />
+      <div className="shelf-footing-sheen" />
       <div className="shelf-footing-edge" />
       <div className="shelf-footing-glow" />
       <div className="shelf-footing-contact" />
@@ -80,10 +82,15 @@ export function ShelfFooting() {
  * The open Systems shelf: system cards in bays, one, two or three to a board (the grid's
  * columns, as on the current shelf). Each row's first bay draws the row's board, so a board
  * always spans its whole row, with no seam, whatever the width.
+ *
+ * The top board, under which the first row's lights hang, is also where the future decorative
+ * heading stands (`heading`: objects resting on its top surface, as cards rest on theirs). It
+ * is empty until that milestone.
  */
-export function OpenSystemsShelf({ children, className }: { children: ReactNode; className?: string }) {
+export function OpenSystemsShelf({ children, className, heading }: { children: ReactNode; className?: string; heading?: ReactNode }) {
   return (
     <OpenShelfWall className={className}>
+      {heading ? <div className="open-shelf-heading">{heading}</div> : null}
       <WoodBoard className="open-shelf-ceiling" />
       <ul className="open-shelf-grid">{children}</ul>
     </OpenShelfWall>

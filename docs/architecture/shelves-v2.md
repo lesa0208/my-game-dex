@@ -11,7 +11,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| V2.1 | Wooden shelf material and lighting prototype | V2.1c polish, awaiting final visual approval |
+| V2.1 | Wooden shelf material and lighting prototype | V2.1c lighting and spacing, awaiting final visual approval |
 | V2.2 | Systems display shelf integration | not started |
 | V2.3 | Physical game collection cabinet | not started |
 | V2.4 | Wishlist shelf integration | not started |
@@ -76,6 +76,24 @@ After the product owner's second review, which accepted the textures, the archit
 - **Wood light.** The top is held a little darker between the lights, and each card has a brighter, more local golden pool in front of it, so the board is no longer evenly lit. The edge reflection under each card is a little stronger.
 - **Composition.** Desktop gaps between cards about 15% narrower (bay padding 10–15 px). The space from the fixture to the card below about 10% shorter (19–31 px). The phone layout is unchanged apart from these scaled values.
 - **Hover reflection.** A hovered or focused card reflects its own glow on the wood directly beneath it: the top in front of it and the top of the edge, never the rest of the board. The colour is the card's theme glow (purple for SNES), passed to the bay as `--bay-glow` (the `glow` prop of `OpenShelfBay`). It fades in over 300 ms, or at once with reduced motion. The card's own hover is unchanged.
+
+### Lighting and spacing (V2.1c, second pass)
+
+After the product owner's review of a54d545. Percentages are measured against that commit; the wood and wall textures and the front edge's thickness are unchanged.
+
+- **Wood light.** The board is held clearly darker between the lights (top and edge). Under each card the light now brings out the wood itself:
+  - `-pool` (colour dodge) lifts the grain in golden orange where the light falls;
+  - `-sheen` (screen) is the soft light over it;
+  - the same light reaches the upper part of the front edge.
+
+  The lit areas end before the next bay, so the board is no longer evenly lit. The contact shadows are unchanged.
+- **Light.** Golden orange rather than pale yellow, a little richer, and slightly more intense in the downlight and wall wash. The bloom stays tight, and the spill on the cards keeps its strength, so the cards don't wash out. The hovered card's own reflection on the wood is unchanged.
+- **Spacing.** At 1440 px:
+  - the horizontal gap between cards is 36 → 30 px (−17%);
+  - the vertical space from one board to the next card is 70 → 62 px (−11%), taken from the space above each card (`--bay-top` 14–22 px).
+
+  At 390 px the vertical space is 42 → 38 px (−10%). The column breakpoints are unchanged.
+- **Top shelf.** The top shelf and its lights stay. `OpenSystemsShelf` takes an optional `heading` that stands on the top board's surface (`.open-shelf-heading`), where the future decorative heading will go. Nothing is placed there yet.
 
 ### Checks (V2.1)
 
