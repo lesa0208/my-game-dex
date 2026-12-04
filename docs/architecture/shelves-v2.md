@@ -11,8 +11,8 @@ The product owner approved two visual targets (kept outside Git with the other d
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| V2.1 | Wooden shelf material and lighting prototype | V2.1c lighting and spacing, awaiting final visual approval |
-| V2.2 | Systems display shelf integration | not started |
+| V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
+| V2.2 | Systems display shelf integration | integrated, awaiting visual approval |
 | V2.3 | Physical game collection cabinet | not started |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
@@ -95,6 +95,22 @@ After the product owner's review of a54d545. Percentages are measured against th
   At 390 px the vertical space is 42 → 38 px (−10%). The column breakpoints are unchanged.
 - **Top shelf.** The top shelf and its lights stay. `OpenSystemsShelf` takes an optional `heading` that stands on the top board's surface (`.open-shelf-heading`), where the future decorative heading will go. Nothing is placed there yet.
 
+### Checks (V2.2)
+
+On a production build, on the scratch stack with a restored copy of the demo, with disposable collectors (none, 1, 4 and all 50 systems):
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| `shelf:test` | 22/22 |
+| `app:shelf-checks` | 95/95 |
+| `app:a11y-checks` | 1,233/1,233 |
+| Signed-out `app:explore-checks` | 39/39 |
+| System card checks (Explore, 5 widths) | 85/85 |
+| Counter matrix (59 cards × 6 counts × 5 widths × 3 pages) | 5,310/0 |
+| Open shelf on the real pages (Explore, My Systems, /collection/systems; 5 widths; lights, boards, resting, keyboard, reduced motion, axe) | 3,498/3,498 |
+| Prototype checks | 333/333 |
+
 ### Checks (V2.1)
 
 The checks ran against the production build of the prototype, served with sample data on and no database.
@@ -117,6 +133,28 @@ The prototype checks cover:
 - no horizontal scroll;
 - the hover reflection: only under the hovered or focused card, in its own glow, without motion when reduced;
 - axe WCAG 2.2 AA.
+
+## V2.2: the Systems display in the app
+
+Every full-size system shelf now uses the approved open shelves, through one shared component, `src/components/shelf/systems-shelf.tsx`:
+
+| Page | Where | What it shows |
+| --- | --- | --- |
+| Home | My Systems (`section[aria-labelledby="home-systems"]`) | Up to six of the collector's systems, three on a phone; the rest one link away, as before. |
+| `/collection/systems` | the systems shelf (`#systems-shelf`) | Every system the collector has a copy for. |
+| Explore | Browse by System (`[data-explore-systems]`) | Every system with published games, most games first. |
+| `/collection/preview` | Systems preview | The sample-data preview (development and preview builds only). |
+
+- **Components.**
+  - `SystemsShelf` is the open shelf (`OpenSystemsShelf`). It passes its other props to the list, so each page keeps its own data attributes and labels.
+  - `SystemBay` holds one `SystemTile` and gives its bay the card's own glow, from its theme (`THEMES`, or `accentTheme` for a fallback card), for the hover reflection on the wood.
+  - No page has its own shelf styles or layout.
+- **Layout.** One, two or three cards to a board, at the same breakpoints as before. Each row's first bay draws the row's board, so a partial row still has a whole board.
+- **Lights.** A light hangs only over a card. The cabinet's empty filler bays are gone, so no light shines on an empty place.
+- **Phones.** At 320 px the wall's edge beside the bays (`--overhang`) narrows to 8 px, so the card keeps the width it had in the V1 cabinet (252 px) and the longest count ("10,000 games · 12,000 copies") still fits on every card. From about 360 px up nothing changes.
+- **Unchanged.** Which systems a page shows, their order and their counts, and the rules for Home's phone view.
+- **Empty collections.** These keep their own empty states, with no shelf: "Your collection is empty" on `/collection/systems`, and the first-collection invitation on Home.
+- **Out of scope.** The first-collection invitation's illustration (a cabinet of consoles, not system cards) and the physical game, wishlist and system header shelves keep the V1 cabinet until their own milestones (V2.3 and later). `Cabinet`, `ShelfBoard`, `ShelfLight` and `ShelfFillers` stay for them.
 
 ## Future: System Collection Hero
 

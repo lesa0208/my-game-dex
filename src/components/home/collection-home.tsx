@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { CollectionSearch } from "@/components/collection/collection-search";
 import { CollectionViews } from "@/components/collection/collection-views";
-import { Cabinet, ShelfBoard, ShelfFillers, ShelfLight } from "@/components/shelf/shelf-parts";
+import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { Button } from "@/components/ui/button";
 import { HOME_SYSTEMS, HOME_SYSTEMS_PHONE, type HomeCollection, ownedCount } from "@/features/home/queries";
@@ -77,13 +77,10 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
           link={{ href: "/collection/systems", label: allLabel }}
         />
         {shown.length ? (
-          <Cabinet>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-              {shown.map((system, i) => (
-                <li key={system.slug} className={cn("relative flex-col", i < HOME_SYSTEMS_PHONE ? "flex" : "hidden sm:flex")}>
-                  <ShelfLight />
-                  <div className="relative px-3 pt-7 pb-3 sm:px-4">
-                    <SystemTile
+          <SystemsShelf>
+            {shown.map((system, i) => (
+              <SystemBay key={system.slug} console={system.console} accent={system.accent} className={i < HOME_SYSTEMS_PHONE ? undefined : "hidden sm:block"}>
+                <SystemTile
                       href={`/collection/systems/${system.slug}`}
                       platform={system.slug}
                       shortName={system.shortName}
@@ -91,15 +88,11 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
                       console={system.console}
                       accent={system.accent}
                       count={ownedCount(system.copies, data.systemGames?.[system.slug])}
-                      fullName={system.name}
-                    />
-                  </div>
-                  <ShelfBoard />
-                </li>
-              ))}
-              <ShelfFillers count={shown.length} columns={{ base: 1, sm: 2, xl: 3 }} />
-            </ul>
-          </Cabinet>
+                  fullName={system.name}
+                />
+              </SystemBay>
+            ))}
+          </SystemsShelf>
         ) : null}
         <p className="mt-3 text-sm text-muted-foreground">
           Collecting for another system?{" "}

@@ -738,7 +738,9 @@
   --board-top: clamp(12px, 1.4vw, 20px); /* the board's top surface, foreshortened */
   --board-front: clamp(12px, 1.37vw, 20px); /* the front edge */
   --board: calc(var(--board-top) + var(--board-front));
-  --overhang: clamp(12px, 2.2vw, 30px); /* the wall left and right of the bays */
+  /* The wall left and right of the bays. At 8px on the narrowest phones, so a 320px screen keeps
+     the card width it had in the V1 cabinet (252px) and the longest counts still fit (V2.2). */
+  --overhang: clamp(8px, 2.2vw, 30px);
   --bay-x: clamp(10px, 1.1vw, 15px);
   --bay-top: clamp(14px, 1.55vw, 22px); /* from the board above to the card */
   --sink: 0.58; /* how much of the board's top lies in front of the card */

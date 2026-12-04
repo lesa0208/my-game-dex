@@ -11,6 +11,7 @@ import { getProviderMetadata } from "@/features/catalog/provider-metadata";
 import { SystemChips as SystemChipRow } from "@/components/explore/system-chips";
 import { HomeContainer, SectionHeading } from "@/components/home/home-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
+import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -150,9 +151,9 @@ function BrowseBySystem({ platforms, makers }: { platforms: CatalogPlatform[]; m
   return (
     <section aria-labelledby="explore-systems" className="mt-8">
       <SectionHeading id="explore-systems" title="Browse by System" />
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3" data-explore-systems="">
+      <SystemsShelf data-explore-systems="">
         {systems.map((p) => (
-          <li key={p.slug}>
+          <SystemBay key={p.slug} console={consoleFor(p.slug)} accent={systemAccent(p.slug)}>
             <SystemTile
               href={`/explore?platform=${p.slug}`}
               platform={p.slug}
@@ -163,9 +164,9 @@ function BrowseBySystem({ platforms, makers }: { platforms: CatalogPlatform[]; m
               count={games(p.gameCount)}
               fullName={p.name}
             />
-          </li>
+          </SystemBay>
         ))}
-      </ul>
+      </SystemsShelf>
     </section>
   );
 }

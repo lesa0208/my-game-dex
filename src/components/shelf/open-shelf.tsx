@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import wall from "@/assets/shelf/wall.webp";
 import woodFront from "@/assets/shelf/wood-front.webp";
@@ -87,12 +87,25 @@ export function ShelfFooting() {
  * heading stands (`heading`: objects resting on its top surface, as cards rest on theirs). It
  * is empty until that milestone.
  */
-export function OpenSystemsShelf({ children, className, heading }: { children: ReactNode; className?: string; heading?: ReactNode }) {
+export function OpenSystemsShelf({
+  children,
+  className,
+  heading,
+  list,
+}: {
+  children: ReactNode;
+  className?: string;
+  heading?: ReactNode;
+  /** Props for the list itself (data attributes, labels). */
+  list?: ComponentProps<"ul">;
+}) {
   return (
     <OpenShelfWall className={className}>
       {heading ? <div className="open-shelf-heading">{heading}</div> : null}
       <WoodBoard className="open-shelf-ceiling" />
-      <ul className="open-shelf-grid">{children}</ul>
+      <ul {...list} className={cn("open-shelf-grid", list?.className)}>
+        {children}
+      </ul>
     </OpenShelfWall>
   );
 }
@@ -102,9 +115,9 @@ export function OpenSystemsShelf({ children, className, heading }: { children: R
  * `glow` is the card's hover glow as an "r g b" triplet (its theme's `glow`), reflected on the
  * wood under the card while it is hovered or focused.
  */
-export function OpenShelfBay({ children, glow }: { children: ReactNode; glow?: string }) {
+export function OpenShelfBay({ children, glow, className }: { children: ReactNode; glow?: string; className?: string }) {
   return (
-    <li className="open-shelf-bay" style={glow ? ({ "--bay-glow": glow } as CSSProperties) : undefined}>
+    <li className={cn("open-shelf-bay", className)} style={glow ? ({ "--bay-glow": glow } as CSSProperties) : undefined}>
       <ShelfFixture />
       <WoodBoard className="open-shelf-board" />
       <ShelfFooting />
