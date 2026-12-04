@@ -912,8 +912,8 @@
 .shelf-fixture-cone {
   top: 0;
   left: 50%;
-  width: 84%;
-  height: 66%;
+  width: var(--cone-w, 84%);
+  height: var(--cone-h, 66%);
   translate: -50% 0;
   background: radial-gradient(50% 100% at 50% 0%, rgb(255 178 82 / 56%), rgb(255 146 54 / 19%) 40%, rgb(255 146 54 / 0%) 78%);
   mix-blend-mode: screen;
@@ -923,8 +923,8 @@
 .shelf-fixture-bar {
   top: 0;
   left: 50%;
-  width: 34%;
-  height: 5px;
+  width: var(--fixture-w, 34%);
+  height: var(--fixture-h, 5px);
   translate: -50% 0;
   border-radius: 0 0 3px 3px;
   background: linear-gradient(180deg, #ffeac0, #ffbe5e 55%, #ff9a30);
@@ -1042,6 +1042,255 @@
 @media (prefers-reduced-motion: reduce) {
   .shelf-footing-contact,
   .shelf-footing-glow {
+    transition: none;
+  }
+}
+
+/*
+ * V2.3 the physical game cabinet (prototype; src/components/shelf/game-cabinet.tsx). The same
+ * materials and lights as the open shelves (wall, wood-board, shelf-fixture, shelf-footing),
+ * built into one piece of furniture: a top beam, two posts with upright grain (--wood-post),
+ * a dark recessed interior, a board under each row, and a plinth on the floor. Sizes are scaled
+ * for cartridges and cases; the shared rules take them as custom properties.
+ */
+.game-cabinet {
+  --post: clamp(10px, 1.25vw, 18px);
+  --beam: clamp(16px, 1.7vw, 24px);
+  --plinth: clamp(14px, 1.5vw, 22px);
+  --board-top: clamp(8px, 0.85vw, 12px);
+  --board-front: clamp(9px, 1vw, 14px);
+  --board: calc(var(--board-top) + var(--board-front));
+  --sink: 0.5;
+  --bay-x: clamp(3px, 0.45vw, 7px);
+  --bay-top: clamp(14px, 1.4vw, 22px);
+  --fixture-w: 52%;
+  --fixture-h: 3px;
+  --cone-w: 120%;
+  --cone-h: 62%;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--post) minmax(0, 1fr) var(--post);
+  grid-template-rows: var(--beam) auto var(--plinth);
+  border-radius: 6px 6px 3px 3px;
+  /* Standing on the floor: a short contact shadow and a long soft one. */
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 60%)) drop-shadow(0 22px 30px rgb(0 0 0 / 55%));
+}
+
+/* The top beam: the front of the cabinet's top, lit a little from the room. */
+.cabinet-beam {
+  grid-column: 1 / -1;
+  border-radius: 6px 6px 0 0;
+  background:
+    linear-gradient(180deg, rgb(255 222 176 / 30%) 0, rgb(255 222 176 / 0%) 2px),
+    linear-gradient(180deg, rgb(8 4 2 / 0%) 40%, rgb(8 4 2 / 45%) 100%),
+    linear-gradient(rgb(12 6 2 / 24%), rgb(12 6 2 / 24%)),
+    var(--wood-front) 0 0 / 1024px 64px repeat-x,
+    #4e301a;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 60%);
+}
+
+/* The posts: upright grain, a lit outer arris, the inner face in shade. */
+.cabinet-post {
+  background:
+    linear-gradient(90deg, rgb(255 214 160 / 22%) 0, rgb(255 214 160 / 0%) 2px, rgb(8 4 2 / 0%) 55%, rgb(8 4 2 / 50%) 100%),
+    linear-gradient(rgb(12 6 2 / 28%), rgb(12 6 2 / 28%)),
+    var(--wood-post) 0 0 / 64px 1024px repeat-y,
+    #4a2d19;
+}
+
+.cabinet-post-right {
+  background:
+    linear-gradient(270deg, rgb(255 214 160 / 22%) 0, rgb(255 214 160 / 0%) 2px, rgb(8 4 2 / 0%) 55%, rgb(8 4 2 / 50%) 100%),
+    linear-gradient(rgb(12 6 2 / 28%), rgb(12 6 2 / 28%)),
+    var(--wood-post) 32px 0 / 64px 1024px repeat-y,
+    #4a2d19;
+}
+
+/* The plinth: the cabinet's base, darker, its top edge catching the light. */
+.cabinet-plinth {
+  grid-column: 1 / -1;
+  border-radius: 0 0 3px 3px;
+  background:
+    linear-gradient(180deg, rgb(255 214 160 / 18%) 0, rgb(255 214 160 / 0%) 2px),
+    linear-gradient(180deg, rgb(8 4 2 / 20%) 0%, rgb(8 4 2 / 60%) 100%),
+    var(--wood-front) 300px 0 / 1024px 64px repeat-x,
+    #3e2414;
+}
+
+/* The interior: the wall recessed behind the posts, darker, shaded under the beam and beside
+   each post (where the boards meet the posts). */
+.cabinet-interior {
+  position: relative;
+  min-width: 0;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%) 26px),
+    linear-gradient(rgb(10 7 12 / 48%), rgb(10 7 12 / 48%)),
+    var(--shelf-wall) 0 0 / 512px 512px repeat,
+    #16121a;
+}
+
+.cabinet-interior::before,
+.cabinet-interior::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: clamp(10px, 1.4vw, 18px);
+  pointer-events: none;
+}
+
+.cabinet-interior::before {
+  left: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%));
+}
+
+.cabinet-interior::after {
+  right: 0;
+  background: linear-gradient(270deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%));
+}
+
+.cabinet-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cabinet-bay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--bay-top) var(--bay-x) calc(var(--board-front) + var(--board-top) * var(--sink));
+}
+
+/* Each row's first bay draws the row's board, from post to post. */
+.cabinet-board {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  display: none;
+  width: 300%;
+}
+
+.cabinet-bay:nth-child(3n + 1) > .cabinet-board {
+  display: block;
+}
+
+@media (width >= 40rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(3n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(4n + 1) > .cabinet-board {
+    display: block;
+    width: 400%;
+  }
+}
+
+@media (width >= 48rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(4n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(5n + 1) > .cabinet-board {
+    display: block;
+    width: 500%;
+  }
+}
+
+@media (width >= 64rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(5n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(6n + 1) > .cabinet-board {
+    display: block;
+    width: 600%;
+  }
+}
+
+@media (width >= 80rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(6n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(8n + 1) > .cabinet-board {
+    display: block;
+    width: 800%;
+  }
+}
+
+/* The display: the item and its title plate, one link, standing on the board. */
+.cabinet-item {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 6px;
+  padding: 3px 3px 0;
+  outline: none;
+  transition: box-shadow 250ms ease;
+}
+
+/* The fixture's light on the top of the item: light only, the item is drawn unchanged. */
+.cabinet-media-light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 55%;
+  pointer-events: none;
+  background: radial-gradient(60% 80% at 50% 0%, rgb(255 172 82 / 24%), rgb(255 160 70 / 6%) 55%, rgb(255 160 70 / 0%) 85%);
+  mix-blend-mode: screen;
+}
+
+/* The title plate under the item: a dark, slightly glossy plaque. */
+.cabinet-plaque {
+  position: relative;
+  margin-top: 4px;
+  border-radius: 4px;
+  padding: 3px 5px 4px;
+  background: linear-gradient(180deg, rgb(26 22 32 / 94%), rgb(14 12 18 / 96%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 7%),
+    0 0 0 1px rgb(0 0 0 / 45%),
+    0 2px 4px rgb(0 0 0 / 50%);
+}
+
+.cabinet-plaque > span {
+  margin-top: 0;
+}
+
+/* Hover and keyboard focus: a violet lit outline around the display and its glow on the wood. */
+.cabinet-item:hover,
+.cabinet-item:focus-visible {
+  box-shadow:
+    0 0 0 1.5px rgb(167 139 250 / 90%),
+    0 0 12px 1px rgb(167 139 250 / 55%),
+    0 0 28px -4px rgb(192 38 211 / 35%);
+}
+
+.cabinet-item:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+.cabinet-bay:has(.cabinet-item:hover, .cabinet-item:focus-visible) .shelf-footing-glow {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cabinet-item {
     transition: none;
   }
 }

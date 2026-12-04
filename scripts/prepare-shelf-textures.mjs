@@ -88,3 +88,12 @@ for (const t of TEXTURES) {
       .toFile(join(preview, `${t.name}-tiled.png`));
   }
 }
+
+// V2.3: the cabinet's vertical posts, whose grain runs up and down: the front edge's texture
+// (above) turned a quarter, so the posts are the same wood as the boards.
+{
+  const post = await sharp(join(OUT, "wood-front.webp")).rotate(90).webp({ quality: 82, effort: 6 }).toBuffer();
+  writeFileSync(join(OUT, "wood-post.webp"), post);
+  const meta = await sharp(post).metadata();
+  console.log(`wood-post.webp ${meta.width}×${meta.height} ${(post.length / 1024).toFixed(1)} KB; the front edge's texture turned 90°`);
+}

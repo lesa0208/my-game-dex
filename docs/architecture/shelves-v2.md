@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | not started |
+| V2.3 | Physical game collection cabinet | prototype, awaiting visual approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -174,6 +174,80 @@ The product owner approved V2.1 at fbcea36 and V2.2 at 85c60aa. The accepted Sys
 - Additional decorative objects and ambient details.
 - Optional refinements for sparsely populated shelves (one or two cards on a long board).
 - The empty collection illustration ("Your collection starts here") in the new environment; it still uses the V1 cabinet.
+
+## V2.3 prototype: the physical game cabinet
+
+The cabinet is a prototype at `/design/cabinet`. It shows six sample collections on the proposed cabinet, each with the current shelf beneath it (`?view=proposed` and `?view=current` show one). Like `/design/shelves`, it is served only where sample data is enabled. The collection pages still use the current shelf; the cabinet replaces it there only after approval.
+
+| Collection | Shows |
+| --- | --- |
+| SNES, 33 cartridges | A dense cabinet: four full rows on a desktop and one more. One game twice, so its copies get the detail line. |
+| Game Boy, 6 | A smaller collection. |
+| PlayStation, 5 | Jewel cases. |
+| PlayStation 2, 6 | DVD-style cases. There is no DVD case model yet, so they stand as the existing neutral placeholder. |
+| Nintendo 64, 6 | A partial row at most widths. |
+| Mega Drive, 6 | Two copies whose format isn't recorded (the neutral placeholder) and a private game (blank label, lock). |
+
+### Construction
+
+`GameCabinet` and `CabinetView` live in `src/components/shelf/game-cabinet.tsx`; the CSS is in `globals.css` under "V2.3 the physical game cabinet". The cabinet is one piece of furniture built from the approved V2 layers, with no second visual system:
+
+- **Frame.**
+  - A top beam and a plinth from the front-edge texture.
+  - Two posts with upright grain: `wood-post.webp`, the front-edge texture turned 90° by `prepare-shelf-textures.mjs`, so the posts are the same wood.
+  - A dark recessed interior: the wall texture, darker, shaded under the beam and beside each post where the boards meet it.
+  - The cabinet's own floor shadow.
+- **Boards.** The V2 `WoodBoard`, smaller (8–12 px top, 9–14 px edge). Each row's first bay draws the row's board from post to post, at 3, 4, 5, 6 and 8 columns (the current shelf's columns). The bottom board sits on the plinth.
+- **Lights.** The V2 `ShelfFixture`, scaled for media: the fixture's and the cone's sizes are now custom properties (`--fixture-w`, `--fixture-h`, `--cone-w`, `--cone-h`), whose defaults are the Systems values, so the Systems shelves are unchanged.
+  - One light hangs over each game, none over an empty place.
+  - The light falls on the top of the shell (`.cabinet-media-light`) and pools on the wood in front of the plate (`ShelfFooting`), with the plate's contact shadow.
+- **Items.** Each game is one link: its shell (`GameMedia`, unchanged) above a dark title plate (`ShelfCaption`, unchanged).
+  - Approved labels only, else blank; no label is generated or borrowed.
+  - Favourite, private and detail markers and long-title handling are the shelf's own.
+  - Items stand on the board, so every plate of a row shares a baseline.
+- **Hover and focus.** A violet lit outline around the shell and plate, and the violet reflection on the wood beneath. Keyboard focus adds the ring outline. There is no movement, so no layout shift, and the outline's fade stops with reduced motion.
+- **Same props.** `CabinetView` takes the same props as `ShelfView`, so the collection's Shelf view can switch to it after approval. The wishlist keeps `ShelfView` until V2.4. List view is unchanged.
+
+### Checks (V2.3 prototype)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks at 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion | 1,769/1,769 |
+| Systems prototype checks | 333/333 |
+| Systems shelves against the approved V2.1c screenshots (1440 and 1280 px, hover, close-up) | pixel-identical |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+The cabinet checks cover, for every collection and width:
+
+- the frame parts;
+- one light per item, centred over it, and none over an empty place;
+- one board per row, from post to post;
+- each plate standing on its board;
+- names;
+- keyboard order and the focus ring;
+- the reflection only under the focused item;
+- reduced motion;
+- one target for the shell and its plate;
+- no horizontal scroll;
+- axe WCAG 2.2 AA.
+
+A test fix belongs to this step: `assembled()` in `scripts/app-shelf-checks.mjs` puts the page's streamed parts back in place, but it missed the first part, whose script also defines `$RS`. A few bytes more on the page moved a chunk boundary into the Game Boy tile, and the check "each tile counts the collector's copies" read its tile without the count. The page itself was right (the browser runs that script). The check passes on this branch and on main with the fix.
+
+### Remaining differences from the reference
+
+- **Labels.** The reference shows illustrated labels. The cabinet shows a label only where the exact release has an approved one (the label pilot); the sample games have none, so their labels are blank.
+- **Plates.** The reference's plates are a little shorter. Here every plate keeps two title lines, plus the detail line when a title is on the shelf twice, so the rows stay level and nothing is hidden.
+- **Posts.** The reference's posts and beam are heavier.
+- **Page.** The reference has a decorative heading, its own pagination and a rug. These belong to the hero milestone and to existing behaviour ("Show more").
+
+### Assets for future refinement
+
+- A DVD-style case shell (PlayStation 2, GameCube, Xbox, Wii), for V3's media models.
+- More approved release labels (the label pilot); without them, labels stay blank.
+- Optionally, end-grain and corner textures for a heavier cabinet frame.
 
 ## Future: System Collection Hero
 

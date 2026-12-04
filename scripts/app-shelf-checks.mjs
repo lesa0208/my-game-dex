@@ -69,10 +69,11 @@ const plain = (html) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " 
  * placeholder (<template id="P:n">) where a part follows later in the same response (<div
  * hidden id="S:n">…</div><script>$RS("S:n","P:n")</script>), which the browser moves into
  * place. Where a chunk ends depends only on the page's size, so a tile may arrive in parts.
+ * The first such script also defines $RS (`<script>$RS=function(a,b){…};$RS("S:n","P:n")`).
  */
 const assembled = (html) => {
   const parts = new Map();
-  let out = html.replace(/<div hidden id="S:([0-9a-z]+)">([\s\S]*?)<\/div><script>\$RS\("S:\1","P:\1"\)<\/script>/g, (_, id, part) => {
+  let out = html.replace(/<div hidden id="S:([0-9a-z]+)">([\s\S]*?)<\/div><script>(?:\$RS=function[^<]*?;)?\$RS\("S:\1","P:\1"\)<\/script>/g, (_, id, part) => {
     parts.set(id, part);
     return "";
   });
