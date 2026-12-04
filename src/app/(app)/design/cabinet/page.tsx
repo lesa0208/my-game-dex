@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { isSeedDataEnabled } from "@/config/features";
 import { CabinetView } from "@/components/shelf/game-cabinet";
 import { ShelfView } from "@/components/shelf/shelf-browser";
-import { type MediaKind, sampleItem, type ShelfItem } from "@/features/shelf/browse";
+import { COMPLETENESS, type MediaKind, sampleItem, type ShelfItem } from "@/features/shelf/browse";
 import { getPreviewShelf } from "@/features/shelf/queries";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +32,11 @@ function unrecorded(base: ShelfItem, key: string, title: string, details: string
   return { ...base, key, href: href(key), title, labelSeed: key, media: null, details, format: null, ...extra };
 }
 
-function collections() {
+const complete = (value: "cib" | "boxed" | "loose") => ({ ...COMPLETENESS.find((c) => c.value === value)! });
+
+type Collection = { slug: string; title: string; note: string; items: ShelfItem[]; frame: MediaKind | null; label: string; owned?: ReadonlySet<string> };
+
+function collections(): Collection[] {
   const snes = items("snes", "snes-cart");
   // One game twice (another region): its copies get the detail line, as on a real shelf.
   const snesDense = [...snes, { ...snes[3], key: `${snes[3].key}-pal`, region: "PAL", media: { kind: "snes-cart" as const, region: "PAL" as const } }];
@@ -46,10 +50,48 @@ function collections() {
     { ...md[3], key: "md-private", href: href("md-private"), title: "My homebrew cartridge", privateGame: true },
     unrecorded(md[1], "md-unrecorded-2", "A game whose shell the record doesn't decide", "Mega Drive · format not recorded"),
   ];
+  // Long titles and several copies of one game: one-line titles keep their row one line tall; a row
+  // with a title that needs two lines takes two; copies show their region and completeness.
+  const long = (i: number, key: string, title: string, region: string, value: "cib" | "boxed" | "loose") => ({
+    ...snes[i],
+    key,
+    href: href(key),
+    title,
+    region,
+    completeness: complete(value),
+    media: { kind: "snes-cart" as const, region: (region === "PAL" ? "PAL" : "NTSC-U") as "PAL" | "NTSC-U" },
+  });
+  const longTitles = [
+    long(0, "zelda-ntsc", "The Legend of Zelda: A Link to the Past", "NTSC-U/C", "cib"),
+    long(1, "zelda-pal", "The Legend of Zelda: A Link to the Past", "PAL", "loose"),
+    long(2, "zelda-pal-2", "The Legend of Zelda: A Link to the Past", "PAL", "boxed"),
+    long(3, "tmnt", "Teenage Mutant Ninja Turtles IV: Turtles in Time", "NTSC-U/C", "cib"),
+    long(4, "yoshi", "Super Mario World 2: Yoshi's Island", "PAL", "cib"),
+    long(5, "starfox", "Star Fox", "PAL", "loose"),
+    long(6, "f-zero", "F-Zero", "PAL", "cib"),
+    long(7, "pilotwings", "Pilotwings", "PAL", "boxed"),
+    long(8, "mario-kart", "Super Mario Kart", "PAL", "cib"),
+    long(9, "dkc", "Donkey Kong Country", "PAL", "boxed"),
+    long(10, "smw", "Super Mario World", "PAL", "loose"),
+    long(11, "sf2", "Street Fighter II Turbo", "PAL", "cib"),
+    long(12, "kss", "Kirby Super Star", "NTSC-U/C", "cib"),
+    long(13, "smrpg", "Super Mario RPG: Legend of the Seven Stars", "NTSC-U/C", "boxed"),
+    long(14, "eb", "EarthBound", "NTSC-U/C", "cib"),
+    long(15, "ct", "Chrono Trigger", "NTSC-U/C", "loose"),
+  ];
+  const gb = items("game-boy", "gb-cart");
   return [
-    { slug: "snes", title: "A dense SNES collection", note: `${snesDense.length} cartridges: four full rows on a desktop and one more`, items: snesDense, frame: "snes-cart" as MediaKind | null, label: "SNES" },
-    { slug: "game-boy", title: "A smaller Game Boy collection", note: "6 cartridges", items: items("game-boy", "gb-cart"), frame: "gb-cart" as MediaKind | null, label: "Game Boy" },
-    { slug: "playstation", title: "PlayStation jewel cases", note: "5 cases", items: ps1, frame: "ps1-case" as MediaKind | null, label: "PlayStation" },
+    { slug: "snes", title: "A dense SNES collection", note: `${snesDense.length} cartridges: four full rows on a desktop and one more`, items: snesDense, frame: "snes-cart", label: "SNES" },
+    { slug: "game-boy", title: "A smaller Game Boy collection", note: "6 cartridges", items: gb, frame: "gb-cart", label: "Game Boy" },
+    {
+      slug: "long-titles",
+      title: "Long titles and several copies (SNES)",
+      note: "Three copies of one game, told apart by region and completeness; two-line titles only make their own row taller",
+      items: longTitles,
+      frame: "snes-cart",
+      label: "SNES",
+    },
+    { slug: "playstation", title: "PlayStation jewel cases", note: "5 cases", items: ps1, frame: "ps1-case", label: "PlayStation" },
     {
       slug: "ps2",
       title: "DVD-style cases (PlayStation 2)",
@@ -58,14 +100,23 @@ function collections() {
       frame: null,
       label: "PS2",
     },
-    { slug: "n64", title: "A partially filled shelf (Nintendo 64)", note: "6 cartridges: a partial row at most widths", items: items("n64", "n64-cart"), frame: "n64-cart" as MediaKind | null, label: "N64" },
+    { slug: "n64", title: "A partially filled shelf (Nintendo 64)", note: "6 cartridges: a partial row at most widths", items: items("n64", "n64-cart"), frame: "n64-cart", label: "N64" },
     {
       slug: "fallback",
       title: "Fallback models and a private game (Mega Drive)",
       note: "Two copies whose format isn't recorded, and a private game with its blank label and lock",
       items: mixed,
-      frame: "md-cart" as MediaKind | null,
+      frame: "md-cart",
       label: "Mega Drive",
+    },
+    {
+      slug: "ownership",
+      title: "The ownership indicator, as a future Explore or Wishlist shelf would use it (Game Boy)",
+      note: "Not used in My Collection, where every game is the collector's. The amber star marks the three the collector owns",
+      items: gb,
+      frame: "gb-cart",
+      label: "Game Boy",
+      owned: new Set(gb.filter((_, i) => i % 2 === 0).map((item) => item.key)),
     },
   ];
 }
@@ -122,7 +173,7 @@ export default async function CabinetPrototypePage({ searchParams }: { searchPar
           {view !== "current" ? (
             <div className="mt-4" data-shelf="proposed">
               {view === "both" ? <h3 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Proposed: cabinet</h3> : null}
-              <CabinetView items={c.items} frame={c.frame} systemLabel={c.label} favorites />
+              <CabinetView items={c.items} frame={c.frame} systemLabel={c.label} owned={c.owned} />
             </div>
           ) : null}
           {view !== "proposed" ? (

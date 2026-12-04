@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | prototype, awaiting visual approval |
+| V2.3 | Physical game collection cabinet | prototype (V2.3b display stands), awaiting visual approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -177,16 +177,18 @@ The product owner approved V2.1 at fbcea36 and V2.2 at 85c60aa. The accepted Sys
 
 ## V2.3 prototype: the physical game cabinet
 
-The cabinet is a prototype at `/design/cabinet`. It shows six sample collections on the proposed cabinet, each with the current shelf beneath it (`?view=proposed` and `?view=current` show one). Like `/design/shelves`, it is served only where sample data is enabled. The collection pages still use the current shelf; the cabinet replaces it there only after approval.
+The cabinet is a prototype at `/design/cabinet`. It shows eight sample collections on the proposed cabinet, each with the current shelf beneath it (`?view=proposed` and `?view=current` show one). Like `/design/shelves`, it is served only where sample data is enabled. The collection pages still use the current shelf; the cabinet replaces it there only after approval.
 
 | Collection | Shows |
 | --- | --- |
 | SNES, 33 cartridges | A dense cabinet: four full rows on a desktop and one more. One game twice, so its copies get the detail line. |
 | Game Boy, 6 | A smaller collection. |
+| Long titles and several copies (SNES, 16) | Three copies of one game, told apart by region and completeness; two-line titles make only their own row taller. |
 | PlayStation, 5 | Jewel cases. |
 | PlayStation 2, 6 | DVD-style cases. There is no DVD case model yet, so they stand as the existing neutral placeholder. |
 | Nintendo 64, 6 | A partial row at most widths. |
 | Mega Drive, 6 | Two copies whose format isn't recorded (the neutral placeholder) and a private game (blank label, lock). |
+| Ownership (Game Boy, 6) | The ownership indicator as a future Explore or Wishlist shelf would use it: three of the six marked as owned. |
 
 ### Construction
 
@@ -201,22 +203,33 @@ The cabinet is a prototype at `/design/cabinet`. It shows six sample collections
 - **Lights.** The V2 `ShelfFixture`, scaled for media: the fixture's and the cone's sizes are now custom properties (`--fixture-w`, `--fixture-h`, `--cone-w`, `--cone-h`), whose defaults are the Systems values, so the Systems shelves are unchanged.
   - One light hangs over each game, none over an empty place.
   - The light falls on the top of the shell (`.cabinet-media-light`) and pools on the wood in front of the plate (`ShelfFooting`), with the plate's contact shadow.
-- **Items.** Each game is one link: its shell (`GameMedia`, unchanged) above a dark title plate (`ShelfCaption`, unchanged).
+- **Items (V2.3b).** Each game is one link: its shell (`GameMedia`, unchanged) resting on a compact display stand (`CabinetStand`), and the stand resting on the board.
   - Approved labels only, else blank; no label is generated or borrowed.
-  - Favourite, private and detail markers and long-title handling are the shelf's own.
-  - Items stand on the board, so every plate of a row shares a baseline.
-- **Hover and focus.** A violet lit outline around the shell and plate, and the violet reflection on the wood beneath. Keyboard focus adds the ring outline. There is no movement, so no layout shift, and the outline's fade stops with reduced motion.
+  - **The stand** is a block of dark graphite, its top edge catching the fixture's warm light, the shell's shadow on its top and its own small shadow on the board. The title is centred on its front, at the shelf's text size.
+  - **No gap.** Each shell image has a transparent margin under the object (17 px on a 600 px wide image). The shell is lowered by exactly that margin, per shell (`SHELL_BOTTOM_PAD`), so it stands on the stand. The neutral placeholder has no margin and is not lowered.
+  - **Height.** A stand is one line tall. Each bay is a CSS subgrid of the cabinet grid's two rows per shelf, the shells' and the stands', so the stands of a row share the row's height: two lines only in a row where a title needs them. All shells of a row rest at the same height.
+  - **Copies.** A copy that shares its title with another on the shelf shows its title on one line and its region and completeness under it. Other items reserve no detail line. A stand is never taller than two lines.
+  - **Full title.** A title cut short shows in full over its stand on hover and keyboard focus. The link's text, which screen readers read, always has the full title and the copy's detail.
+  - A private game keeps its lock before the title.
+  - **Measured.** Stands are 20 px (one line) or 34–35 px (two lines) at 1440 px, against 57 px plates in V2.3 (two title lines plus the detail line on that shelf). The dense SNES cabinet is 19% shorter at 1440 px and 24% shorter at 390 px.
+- **Ownership indicator (V2.3b).** The amber star means "you own this game", never "favourite".
+  - `CabinetView` takes `owned`, the keys of the items the signed-in collector is confirmed to own. The indicator is a 16 px graphite disc with an amber star on the shell's top right corner, never in the title. Screen readers hear "(in your collection)" after the title.
+  - **My Collection** passes no `owned`: every item there is the collector's, and the indicator would say nothing.
+  - **Explore and Wishlist, later.** Pass `owned` only from confirmed ownership (the collector's own copies, signed in); never for signed-out visitors and never guessed. A wishlist item the collector already owns would show it. These pages are not changed in this milestone.
+  - **Favourites** are not drawn in the cabinet. Their data, fields, filters and the list view are unchanged. If favourites are shown on a cabinet later, they need a different symbol from the star.
+- **Density (V2.3b).** Less space above the shells (9–13 px bay top) and between bays (2–5 px), the stands above, and the same columns (3, 4, 5, 6 and 8).
+- **Hover and focus.** A violet lit outline around the shell and stand, and the violet reflection on the wood beneath. Keyboard focus adds the ring outline. There is no movement, so no layout shift, and the outline's fade stops with reduced motion.
 - **Same props.** `CabinetView` takes the same props as `ShelfView`, so the collection's Shelf view can switch to it after approval. The wishlist keeps `ShelfView` until V2.4. List view is unchanged.
 
-### Checks (V2.3 prototype)
+### Checks (V2.3b prototype)
 
 | Check | Result |
 | --- | --- |
 | Typecheck, lint, production build, secret scans | pass |
 | `shelf:test` | 22/22 |
-| Cabinet checks at 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion | 1,769/1,769 |
-| Systems prototype checks | 333/333 |
-| Systems shelves against the approved V2.1c screenshots (1440 and 1280 px, hover, close-up) | pixel-identical |
+| Cabinet checks at 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion | 5,893/5,893 |
+| Systems prototype checks | 332/333 (see below) |
+| Systems shelves against a build of V2.3 (9f93400), at 1440, 1280, 390 and 320 px | identical (16 screenshots; see below) |
 | `app:shelf-checks` (scratch) | 95/95 |
 | `app:a11y-checks` (scratch) | 1,233/1,233 |
 
@@ -225,21 +238,27 @@ The cabinet checks cover, for every collection and width:
 - the frame parts;
 - one light per item, centred over it, and none over an empty place;
 - one board per row, from post to post;
-- each plate standing on its board;
+- each stand standing on its board;
 - names;
 - keyboard order and the focus ring;
 - the reflection only under the focused item;
 - reduced motion;
-- one target for the shell and its plate;
+- one target for the shell and its stand;
+- (V2.3b) every stand of a row the row's height, at most two lines, one line unless the row needs two;
+- (V2.3b) each shell resting on its stand with no gap (within 1.2 px), and each placeholder too;
+- (V2.3b) no favourite star; the ownership indicator only where ownership is confirmed, with its text;
+- (V2.3b) a copy line only on copies that share their title;
 - no horizontal scroll;
 - axe WCAG 2.2 AA.
 
 A test fix belongs to this step: `assembled()` in `scripts/app-shelf-checks.mjs` puts the page's streamed parts back in place, but it missed the first part, whose script also defines `$RS`. A few bytes more on the page moved a chunk boundary into the Game Boy tile, and the check "each tile counts the collector's copies" read its tile without the count. The page itself was right (the browser runs that script). The check passes on this branch and on main with the fix.
 
+The one failing Systems check is a timing one. At 320 px the reflection's 300 ms fade is checked after 400 ms, and it measured 0.98–0.998 instead of 1. A build of V2.3 (9f93400) fails it the same way on this machine today, while it passed there before. V2.3b changes no shared rule. Of the 16 Systems screenshots against that V2.3 build, 15 are identical. The last (`default-1440`, taken while the hover fades out) differs by 2 channels by 1 level, less than two runs of the same build differ from each other.
+
 ### Remaining differences from the reference
 
 - **Labels.** The reference shows illustrated labels. The cabinet shows a label only where the exact release has an approved one (the label pilot); the sample games have none, so their labels are blank.
-- **Plates.** The reference's plates are a little shorter. Here every plate keeps two title lines, plus the detail line when a title is on the shelf twice, so the rows stay level and nothing is hidden.
+- **Stands.** The reference's stands are close in height. Here a row's stands take two lines only where a title in that row needs them. Long titles are cut short at two lines (or one, with a copy's detail) and shown in full on hover and focus. The reference's titles keep the "™" marks; ours are the catalog titles.
 - **Posts.** The reference's posts and beam are heavier.
 - **Page.** The reference has a decorative heading, its own pagination and a rug. These belong to the hero milestone and to existing behaviour ("Show more").
 
