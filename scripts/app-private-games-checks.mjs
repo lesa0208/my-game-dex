@@ -190,7 +190,10 @@ try {
   check("drawn as the platform's PAL cartridge shell", (await media.getAttribute("data-media")) === "snes-cart:PAL");
   check("with a blank label: no title, no generated art, no words on it", (await media.getAttribute("data-label")) === "blank" && (await media.innerText()).trim() === "");
   check("its title is ordinary text under it", (await item.innerText()).includes(TITLE));
-  check("with a private marker", (await item.locator("[data-private-marker]").count()) === 1 && (await item.innerText()).includes("private game, only you can see it"));
+  // V2.3g: the shelf (the physical game cabinet) shows each copy's identity only, by the product
+  // owner's decision: no "Private game" text or marker is drawn on it. The List view marks it
+  // Private (below), and its own page says so.
+  check("and nothing on the shelf says private", (await item.locator("[data-private-marker]").count()) === 0 && !/private/i.test(await item.innerText()));
   await audit(desk, "the shelf");
   await shot(desk, "3-shelf-desktop");
   {

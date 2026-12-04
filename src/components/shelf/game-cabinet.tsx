@@ -12,14 +12,16 @@ import { shelfShape } from "./media-shells";
 import { SHELF_TEXTURES, ShelfFixture, ShelfFooting, WoodBoard } from "./open-shelf";
 
 /**
- * V2.3 (prototype): the physical game cabinet. The V2 open shelf's materials and lights
+ * V2.3: the physical game cabinet. The V2 open shelf's materials and lights
  * (open-shelf.tsx, globals.css "V2 open shelves"), built into one piece of furniture: a top beam,
  * two posts, a dark recessed interior, a board under each row and a plinth. Each game stands
  * on a compact graphite display stand on its board, in its own shell (GameMedia, unchanged:
  * approved labels only, else blank), with a light over it and its contact shadow on the wood.
  *
- * It takes the same items as ShelfView and lays them out in the same columns (3, 4, 5, 6 and 8),
- * so it can replace the collection's shelf view once approved. The wishlist keeps ShelfView.
+ * It takes the same items as ShelfView and lays them out in the same columns (3, 4, 5, 6 and 8).
+ * V2.3g: the collection's Shelf view (ShelfBrowser: every system shelf, and the sample-data shelf
+ * preview) draws its copies here, in the approved presentation (APPROVED_CABINET). The wishlist
+ * keeps ShelfView until V2.4.
  */
 export function GameCabinet({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -230,6 +232,13 @@ function CabinetInfo({
 export type CabinetPresentation = "stand" | "physical";
 
 /**
+ * V2.3g: the presentation the product owner approved (V2.3d, on the V2.3f frame), as the app's
+ * shelves use it: the shells on the wood, a compact title on each, the full title alone on hover
+ * and focus. The other presentations stay for the prototype's comparisons only.
+ */
+export const APPROVED_CABINET = { presentation: "physical", titles: true, details: false } as const;
+
+/**
  * The items in the cabinet. `frame` is the shell the shelf is framed for (mixed regional shells
  * share one box and baseline); null for a shelf of mixed systems, where each item stands at its
  * real size relative to the others. Each item is one link.
@@ -318,9 +327,11 @@ export function CabinetView({
             const { facts, spoken: spokenFacts, copy: copyLine } = copyFacts(item, copy);
             // What the link says, for screen readers: what the shelf shows. With details, the full
             // title and everything recorded, in full words; title-only, the full title (and the
-            // ownership the star shows).
+            // ownership the star shows). V2.3g: a copy whose title stands more than once on the
+            // shelf is also told apart in words, by which copy it is and what is recorded about
+            // it ("copy 2 of 3: PAL, Loose cartridge"), though none of that is drawn.
             const spoken = !details
-              ? `${item.title}${isOwned ? " (in your collection)" : ""}`
+              ? `${item.title}${isOwned ? " (in your collection)" : ""}${copy ? `, copy ${copy.n} of ${copy.of}${spokenFacts.length ? `: ${spokenFacts.join(", ")}` : ""}` : ""}`
               : [
               `${item.title}${isOwned ? " (in your collection)" : ""}${item.privateGame ? " (private game, only you can see it)" : ""}`,
               ...spokenFacts,

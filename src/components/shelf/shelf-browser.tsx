@@ -18,6 +18,7 @@ import {
 } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
+import { APPROVED_CABINET, CabinetView } from "./game-cabinet";
 import { GameMedia } from "./game-media";
 import { isDiscCase, shelfShape } from "./media-shells";
 import { ShelfBoard, ShelfFillers, ShelfLight } from "./shelf-parts";
@@ -51,6 +52,10 @@ const NOT_RECORDED = "Not recorded";
  * copies. `noun` names what the items are ("games", "copies"); `sorts` are the orders
  * offered; `favorites` shows the favourites filter and stars, for data that has them.
  * `frame` is the shell the shelf is framed for, so mixed shells share a baseline.
+ *
+ * V2.3g: the Shelf view is the physical game cabinet (game-cabinet.tsx) in its approved
+ * presentation: each copy's shell and its title, nothing else. Favourites are not drawn on it
+ * (the cabinet's star means ownership); the favourites filter and the List view are unchanged.
  */
 export function ShelfBrowser({
   items,
@@ -239,7 +244,7 @@ export function ShelfBrowser({
             </Button>
           </div>
         ) : view === "shelf" ? (
-          <ShelfView items={visible} frame={frame} systemLabel={systemLabel} favorites={favorites} />
+          <CabinetView items={visible} frame={frame} systemLabel={systemLabel} {...APPROVED_CABINET} />
         ) : (
           <ListView items={visible} frame={frame} systemLabel={systemLabel} favorites={favorites} />
         )}

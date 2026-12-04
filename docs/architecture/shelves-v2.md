@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | prototype (V2.3d presentation accepted; V2.3e frame, V2.3f right post), awaiting final visual approval |
+| V2.3 | Physical game collection cabinet | V2.3f approved (bd914c3); V2.3g integrated into the collection's system shelves, awaiting visual and functional approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -469,6 +469,47 @@ Nothing else changed. The interior's width, every shell's box, the rows, title s
 | `app:a11y-checks` (scratch) | 1,233/1,233 |
 
 No check needed changing.
+
+## V2.3g: the cabinet in the app
+
+The product owner approved V2.3f (bd914c3); the cabinet's design is final for this milestone. V2.3g puts it in the app unchanged: no rule of its frame, lights, shells, titles or proportions changed.
+
+### Where
+
+| Page | Before | Now |
+| --- | --- | --- |
+| A system's shelf, `/collection/systems/<platform>` (the collector's own copies) | `ShelfView` in `ShelfBrowser` | the cabinet |
+| The shelf preview, `/collection/preview/<platform>` (sample data, development and preview builds only) | `ShelfView` in `ShelfBrowser` | the cabinet |
+| All Games, `/collection` | the list | unchanged: it has no shelf view |
+| Home's Recently Added | one sideways-scrolling row of distinct games | unchanged (Home; not a collection shelf) |
+| The wishlist | `ShelfView` | unchanged until V2.4 |
+| First-collection illustration, empty system shelf, game details | V1 parts | unchanged |
+
+- **One component.** `ShelfBrowser`'s Shelf view renders `CabinetView` with `APPROVED_CABINET` (`presentation="physical"`, `titles`, `details={false}`), exported from `game-cabinet.tsx`. There is no per-page or per-platform cabinet and no new CSS. The other presentations stay only for the prototype's comparisons.
+- **Behaviour kept.** Search, sorts, filters, the Shelf/List switch, "Show more" (48 at a time, focus on the first new copy), the counts, the empty states, regional shell selection, approved labels only, and the neutral placeholder where the shell isn't decided all work as before; they live in `ShelfBrowser` and the shelf data, which the cabinet doesn't change. Each copy is its own link to its own page; copies of the same game are never merged.
+- **What the shelf shows.** Each copy's shell and its title: compact at rest, the full title alone on hover (devices that hover) and keyboard focus. No region, completeness, condition, copy number, purchase, private-game or favourite text, and no ownership star (every copy in My Collection is the collector's). The List view and the copy's page keep all of it; the List view still marks private copies.
+- **Copies of the same game, for screen readers.** A copy whose title stands more than once on the shelf is told apart in its link's words, though none of it is drawn: "Super Metroid, copy 2 of 3: PAL, Loose cartridge, Good condition". Every other link says only its title. This refines V2.3d's rule (the link says what the shelf shows) so that identical-looking copies stay distinguishable.
+- **Favourites.** The sample preview keeps its favourites filter and the List view's stars; the cabinet draws no favourite.
+- **Payload.** The system page no longer sends the game page's facts (the platform's full name, the edition) to the shelf's browser. The rest stays: the region, completeness, condition and dates drive the search, sorts and filters and show in the List view, which the browser switches to without a new request.
+- **Layout.** The system page has the prototype's column (1320 px, 16 px gutters, 24 from 768 px), so the columns and shell sizes are the approved ones at every width. The cabinet's outward frame (5 px a side at 1440 px, 1 px on a phone) stays within the page's gutters: no clipping and no sideways scroll at 320–1440 px.
+
+### Checks (V2.3g)
+
+On a production build, on the scratch stack with a fresh copy of the demo (restored, identical fingerprint, 106 tables), with disposable collectors: empty, 1, 11 (a partial last row), 24 (full rows), 130 SNES copies (Show more; NTSC-U, PAL and NTSC-J shells; three copies of one game and two of another; the eight longest SNES titles; two private games; three copies with no region, the neutral placeholder), and a mixed collection on SNES, NES (with Famicom placeholders), Game Boy, Game Boy Advance, Nintendo 64 (with a private game), Mega Drive, PlayStation (two copies of one game) and PlayStation 2 (no DVD case model, placeholders).
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| Secret scans (900 source, 106 bundle files) | clean |
+| `shelf:test` | 22/22 |
+| Cabinet integration checks on the real pages (6 widths; every scenario above; Show more and focus; Shelf/List order; sorting; filters; copies; long-title hover and keyboard focus without shift; touch at 320, 390 and 768; reduced motion; empty states; All Games and the wishlist unaffected; axe WCAG 2.2 AA) | 975/975 |
+| Cabinet prototype checks (V2.3d's, with the copies rule above), 6 widths, with and without reduced motion, touch | 26,303/26,303 |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks`, `app:a11y-checks`, `app:collection-checks`, `app:my-collection-checks`, `app:private-games-checks`, `app:private-discovery-checks`, `app:collector-fast-add-checks`, `app:game-details-checks` (scratch) | 95, 1,233, 46, 120, 96, 88, 67, 37: all pass |
+
+**A changed check.** `app:private-games-checks` required a private marker and "private game, only you can see it" on the shelf. The product owner's V2.3g brief removes private-game text from the shelf, so it now requires that nothing on the shelf says private; its List-view check (the copy marked Private) is unchanged.
+
+**Existing failures, not from V2.3g.** On the scratch copy of the demo, `app:statistics-checks` fails 5 checks that read the Systems tiles' screen-reader text in its pre-V1 form, and `app:wishlist-checks` fails 1 search check (79–85 ms, but not 30 results on this data). Both fail identically on a build of bd914c3, and neither page changed. `app:home-checks`, `app:explore-checks`, `app:sign-up-journey-checks` and `app:demo-catalog-checks` run only against the real demo, which this step doesn't touch, so they weren't run.
 
 ## Future: System Collection Hero
 
