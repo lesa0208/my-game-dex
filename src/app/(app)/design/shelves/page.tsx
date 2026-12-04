@@ -101,7 +101,7 @@ export default async function ShelfPrototypePage({ searchParams }: { searchParam
         <FlaskConical aria-hidden="true" className="mt-px size-4 shrink-0 text-highlight" />
         <span>
           <strong className="font-medium text-foreground">V2.1 visual prototype.</strong> Six sample system cards with fixed counts, on the proposed open shelves
-          and on the current cabinet. Not your collection and not catalog data; the wood and wall textures are interim.
+          and on the current cabinet. Not your collection and not catalog data.
         </span>
       </p>
       <nav aria-label="Prototype view" className="mt-4">

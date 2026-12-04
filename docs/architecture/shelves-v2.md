@@ -11,7 +11,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| V2.1 | Wooden shelf material and lighting prototype | prototype, awaiting visual approval |
+| V2.1 | Wooden shelf material and lighting prototype | V2.1b refinement with the supplied textures, awaiting visual approval |
 | V2.2 | Systems display shelf integration | not started |
 | V2.3 | Physical game collection cabinet | not started |
 | V2.4 | Wishlist shelf integration | not started |
@@ -20,7 +20,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 
 ## V2.1 prototype
 
-The prototype lives at `/design/shelves`. It shows six sample cards (NES, SNES, Nintendo 64; Game Boy, Game Boy Advance, Mega Drive) on the proposed open shelves, and the same cards in the current cabinet below them. `?view=proposed` and `?view=current` show one shelf only.
+The prototype lives at `/design/shelves`. It shows six sample cards (NES, SNES, Nintendo 64; Game Boy, Game Boy Advance, Mega Drive) on the proposed open shelves, and the same cards in the current cabinet below them. The wood and wall use the product owner's supplied textures (V2.1b). `?view=proposed` and `?view=current` show one shelf only.
 
 - **Data.** The page uses fixed sample counts and reads no catalog or collector records. It is served only where sample data is enabled (development, or `ENABLE_SEED_DATA=true`). Everywhere else it shows the app's not-found page, with noindex.
 - **App impact.** No existing page uses the open shelf yet. The current shelf components and their CSS are unchanged; the new rules are only added after them.
@@ -40,20 +40,33 @@ Each layer is its own element with its own rule in `globals.css`, under "V2 open
 
 The layout is the only part specific to the Systems shelf. Cartridge, box, wishlist and hero shelves can reuse the wall, boards and lights with their own bay layout and their own `--board-*` and `--bay-*` sizes. There is no per-platform implementation, and no WebGL, 3D engine, animation library or new dependency.
 
-### Interim textures and the assets needed
+### Textures (V2.1b)
 
-The repository had no wood or wall textures. `scripts/prepare-shelf-textures.mjs` generates **interim** ones, which are clearly labelled stand-ins: growth-ring contours, fibres and colour drift for the wood, and a mottle for the wall. They are files in `src/assets/shelf/`, set as custom properties in one place. A final texture replaces its interim file at the same path, size and format.
+The wood and wall textures are the product owner's custom-generated originals. They are kept outside Git, unchanged; the repository holds only the prepared WebP files in `src/assets/shelf/`. `scripts/prepare-shelf-textures.mjs <source-dir>` prepares them:
 
-Textures the product owner can supply:
+| File | Size | From the original |
+| --- | --- | --- |
+| `wood-top.webp` | 2048 × 256 | The full width of `wood-top.png` (2172 × 724). A band through its middle, cropped to 8:1; knots kept. |
+| `wood-front.webp` | 2048 × 128 | The even middle of `wood-front.png` (2172 × 724), cropped to 16:1. The bevel highlight and dark edge baked into the original's top and bottom are left out, because the arris is drawn by the CSS, the same along the whole board. |
+| `wall.webp` | 1024 × 1024 | All of `wall.png` (1254 × 1254), scaled. Higher quality (92), so the dark plaster doesn't break into blocks. |
 
-| File | Size | Format | Use |
-| --- | --- | --- | --- |
-| `wood-top.webp` | 2048 × 256 px | WebP, about 80% quality, under 120 KB | The board's top. Walnut or dark oak, flat-sawn, seen straight from above, grain running horizontally. It must tile seamlessly left to right. Even, neutral lighting, with no baked shadows, highlights or vignette. |
-| `wood-front.webp` | 2048 × 128 px | same | The board's front edge. The same wood, quarter-sawn (tight straight grain), tiling left to right, evenly lit. |
-| `wall.webp` | 1024 × 1024 px | same | The wall. Very dark plaster or fine fabric (average around #1c1620), subtle, tiling in both directions, no visible repeat. |
-| optional `wood-end.webp` | 256 × 256 px | same | End grain, if boards ever show their ends (not used at present). |
+All three are cropped, never stretched: the aspect ratio is kept within 0.4%. Each is made to repeat without a seam by crossfading its end into its start over a wide band (12% of the width for the wood; 6%, in both directions, for the wall). Measured on the results, the step across the seam is now close to the step between neighbouring pixels inside the texture, and no seam is visible in a doubled tile.
+
+On the board, the top texture is drawn foreshortened, as perspective: its width at half scale, its height squeezed into the visible depth. The front texture is drawn at half scale, keeping its proportions.
 
 Decorative assets (plants, lamps, framed pixel art, collectibles, illuminated signs) belong to the hero milestone, not V2.1.
+
+### Refinements (V2.1b)
+
+After the product owner's review:
+
+- **Boards.** About 17% thinner: top surface 9–15 px, front edge 12–20 px.
+- **Spacing.** The space between the board above and the card is about 12% smaller (21–35 px).
+- **Lighting.** Warmer golden amber. The fixtures are a little larger, with a tight bloom.
+- **Light sources.** The downlight and wall wash are narrower and fall off sooner, so the wall between two lights stays dark. They are screen-blended, so the wall's texture shows where the light falls.
+- **Light on the cards.** More light reaches the top of each card.
+- **Light on the wood.** A stronger, localised pool of light lies on the wood in front of each card, and the fixture's reflection catches the top of the edge.
+- **Contact shadow.** A crisp dark line where the card stands, inside a wider soft shadow.
 
 ### Checks (V2.1)
 

@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
  *                           of the item, its reflection on the edge, the item's contact shadow
  *
  * Layout (how many items a bay holds, columns per width) belongs to each shelf, not here.
- * The textures are custom properties, so a final texture replaces an interim one in one place.
+ * The textures (the product owner's, prepared by scripts/prepare-shelf-textures.mjs) are custom
+ * properties, set in one place.
  */
 const TEXTURES = {
   "--wood-top": `url(${woodTop.src})`,
