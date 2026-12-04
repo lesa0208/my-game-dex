@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | prototype (V2.3d candidate: Variant B, title only), awaiting visual approval |
+| V2.3 | Physical game collection cabinet | prototype (V2.3d presentation accepted; V2.3e frame refinement), awaiting final visual approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -412,6 +412,41 @@ They also run every V2.3c check on the candidate: resting on the wood, default s
 - **Compact titles.** Long titles are cut short in the compact strip by design. The full title shows on hover, on focus and on the game's page.
 - **Touch.** On touch screens, where nothing hovers, the full title of a long game is on its page.
 - **320 px.** The longest titles still reach the panel's limit on the narrowest phones; the panel does not grow over other games to fit them.
+
+## V2.3e: the cabinet's frame
+
+The product owner accepted the V2.3d presentation. The cabinet's outer construction still read as a rounded UI container with wooden borders: thin posts, a beam and a plinth as separate rectangles, shelves ending flat against the posts. V2.3e refines only the frame (`globals.css`, "V2.3 the physical game cabinet"). It reuses the existing wood textures; no new texture was needed.
+
+- **Posts.** The posts are now solid boards running from the top beam to the floor.
+  - **Thickness.** The front face is wider: 23 px at 1440 px (was 18, +28%), 20.5 at 1280 and 12.3 at 768. On phones it is 11 px (was 10).
+  - **Grain and arrises.** The grain stays upright. The outer arris is lit, and a warm inner arris catches the cabinet's lights. The face falls gently into shade toward the interior.
+  - **Inner sides.** Each post's inner side is visible inside the cabinet as a narrow, foreshortened strip of the same wood (`--post-depth`), lit at the front and shaded toward the wall. The boards and the games stand in front of it, as they would in a real cabinet, so it takes no room from them.
+- **Joints.**
+  - The boards run between the posts' inner sides. Each board has a contact shadow at both ends where it meets a post.
+  - The posts cast their shade on the wall beside them.
+  - The beam rests on the posts and shades their tops.
+- **Base.**
+  - The plinth is a kick board recessed between the posts. It is in the bottom board's shadow at the top, shaded by the posts at its ends, and darkest at the floor.
+  - The posts' feet darken where they meet the floor, and the cabinet keeps its two floor shadows.
+- **Corners.** The outer corners are square: 2 px at the top, 1 px at the bottom, down from 6 and 3.
+- **The interior keeps exactly its size.** The cabinet grows outward by the posts' added thickness (`--post-before`): 5 px a side at 1440 px and 1 px on a phone, within the page's padding.
+  - **Unchanged sizes.** The interior's width and every shell's box are identical to V2.3d at 1440, 1280, 1024, 768, 390 and 320 px, as are the rows, title strips, columns and lights.
+  - **Unchanged pixels.** Close-ups of a game at rest are identical to V2.3d inside the game's own box. The first game in a row, focused, differs by at most 18 levels at its left edge, where the post's shade on the wall now reaches a little further. Hover close-ups differ only in the outline and reflection, which are caught mid-fade and vary as much between two runs of the same build.
+- **Unchanged.** Everything inside: the title strips, title-only hover and focus, the shells and their placement, columns, density, lights, reflections, the violet outline, the ownership indicator and touch. The open Systems shelves share no changed rule.
+
+### Checks (V2.3e)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks (V2.3d's), 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 26,303/26,303 |
+| Interior geometry against a V2.3d build, at the same six widths: interior width, every shell's box, rows, title strips, columns, lights, no horizontal scroll | identical |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+**A check made stable.** The touch check of Variant A's "Show titles" waited a fixed 200 ms after the tap. The titles' visibility follows a 150 ms delay by design (V2.3c), and the check failed at 320 px on this build and on a V2.3d build alike. It passed with a longer wait on both. It now waits, for at most 2 s, until every title is visible, then checks the same requirement. The script is a review script outside the repository.
 
 ## Future: System Collection Hero
 
