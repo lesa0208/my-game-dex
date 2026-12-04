@@ -735,12 +735,12 @@
  */
 
 .open-shelf-wall {
-  --board-top: clamp(9px, 1.08vw, 15px); /* the board's top surface, foreshortened */
+  --board-top: clamp(12px, 1.4vw, 20px); /* the board's top surface, foreshortened */
   --board-front: clamp(12px, 1.37vw, 20px); /* the front edge */
   --board: calc(var(--board-top) + var(--board-front));
   --overhang: clamp(12px, 2.2vw, 30px); /* the wall left and right of the bays */
-  --bay-x: clamp(10px, 1.3vw, 18px);
-  --bay-top: clamp(21px, 2.45vw, 35px); /* from the board above to the card */
+  --bay-x: clamp(10px, 1.1vw, 15px);
+  --bay-top: clamp(19px, 2.2vw, 31px); /* from the board above to the card */
   --sink: 0.58; /* how much of the board's top lies in front of the card */
   position: relative;
   isolation: isolate;
@@ -776,9 +776,11 @@
   height: var(--board-top);
   background:
     /* The back of the board, in the shade of the wall and of what stands on it. */
-    linear-gradient(180deg, rgb(12 6 2 / 50%) 0%, rgb(12 6 2 / 16%) 30%, rgb(12 6 2 / 0%) 58%),
-    /* Light from the fixtures above, strongest at the front. */
-    linear-gradient(180deg, rgb(255 180 90 / 0%) 25%, rgb(255 180 90 / 16%) 100%),
+    linear-gradient(180deg, rgb(12 6 2 / 62%) 0%, rgb(12 6 2 / 30%) 22%, rgb(12 6 2 / 8%) 50%, rgb(12 6 2 / 0%) 72%),
+    /* Between the lights the board falls into shade; the pools under each light lift it. */
+    linear-gradient(rgb(14 7 3 / 22%), rgb(14 7 3 / 22%)),
+    /* The front of the top catches the light, just behind the arris. */
+    linear-gradient(180deg, rgb(255 180 90 / 0%) 55%, rgb(255 184 96 / 12%) 100%),
     var(--wood-top) 0 0 / 1024px 100% repeat-x,
     #6a4426;
 }
@@ -788,7 +790,7 @@
   height: var(--board-front);
   background:
     /* The rounded arris catching the light, then the edge falling away from it. */
-    linear-gradient(180deg, rgb(255 226 182 / 70%) 0, rgb(255 206 150 / 30%) 1px, rgb(255 206 150 / 0%) 2.5px),
+    linear-gradient(180deg, rgb(255 232 190 / 85%) 0, rgb(255 210 150 / 40%) 1px, rgb(255 206 150 / 0%) 2px, rgb(20 10 4 / 30%) 2.5px, rgb(20 10 4 / 0%) 5px),
     linear-gradient(180deg, rgb(255 176 80 / 10%) 0%, rgb(8 4 2 / 0%) 30%, rgb(8 4 2 / 14%) 65%, rgb(8 4 2 / 42%) 100%),
     var(--wood-front) 0 0 / 1024px 64px repeat-x,
     #4e301a;
@@ -969,7 +971,9 @@
   inset-inline: -10%;
   top: 0;
   height: var(--board-top);
-  background: radial-gradient(46% 140% at 50% 85%, rgb(255 190 96 / 72%), rgb(255 164 70 / 26%) 50%, rgb(255 164 70 / 0%) 86%);
+  background:
+    radial-gradient(34% 90% at 50% 88%, rgb(255 206 120 / 55%), rgb(255 206 120 / 0%) 100%),
+    radial-gradient(48% 150% at 50% 90%, rgb(255 184 90 / 70%), rgb(255 160 64 / 24%) 52%, rgb(255 160 64 / 0%) 84%);
   mix-blend-mode: screen;
 }
 
@@ -980,8 +984,26 @@
   height: var(--board-front);
   background:
     radial-gradient(30% 22% at 50% 8%, rgb(255 214 150 / 45%), rgb(255 214 150 / 0%) 100%),
-    radial-gradient(48% 100% at 50% 0%, rgb(255 178 84 / 38%), rgb(255 178 84 / 10%) 55%, rgb(255 178 84 / 0%) 90%);
+    radial-gradient(46% 100% at 50% 0%, rgb(255 178 84 / 46%), rgb(255 178 84 / 12%) 55%, rgb(255 178 84 / 0%) 88%);
   mix-blend-mode: screen;
+}
+
+/* The hovered or focused card's glow on the wood beneath it: the top in front of it and the top
+   of the edge, never the rest of the board. Its colour is the card's (--bay-glow). */
+.shelf-footing-glow {
+  inset-inline: -4%;
+  top: 0;
+  height: calc(var(--board-top) + var(--board-front) * 0.6);
+  background:
+    radial-gradient(46% 55% at 50% 30%, rgb(var(--bay-glow, 167 139 250) / 60%), rgb(var(--bay-glow, 167 139 250) / 0%) 100%),
+    radial-gradient(40% 40% at 50% 72%, rgb(var(--bay-glow, 167 139 250) / 32%), rgb(var(--bay-glow, 167 139 250) / 0%) 100%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.open-shelf-bay:has(.glossy-tile:hover, .glossy-tile:focus-visible) .shelf-footing-glow {
+  opacity: 1;
 }
 
 /* Where the card stands: a tight dark line and a short soft shadow on the wood. */
@@ -1006,7 +1028,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shelf-footing-contact {
+  .shelf-footing-contact,
+  .shelf-footing-glow {
     transition: none;
   }
 }

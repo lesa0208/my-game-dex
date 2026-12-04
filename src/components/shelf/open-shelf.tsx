@@ -60,12 +60,17 @@ export function ShelfFixture() {
   );
 }
 
-/** Where an item meets the board: the pool of light in front of it, its reflection on the edge, its contact shadow. */
+/**
+ * Where an item meets the board: the pool of light in front of it, its reflection on the edge,
+ * its contact shadow, and the hovered item's own glow reflected on the wood (in its bay's
+ * `--bay-glow`).
+ */
 export function ShelfFooting() {
   return (
     <div aria-hidden="true" className="shelf-footing">
       <div className="shelf-footing-pool" />
       <div className="shelf-footing-edge" />
+      <div className="shelf-footing-glow" />
       <div className="shelf-footing-contact" />
     </div>
   );
@@ -85,10 +90,14 @@ export function OpenSystemsShelf({ children, className }: { children: ReactNode;
   );
 }
 
-/** One bay of the open Systems shelf: its light, the card standing on the board, and the board. */
-export function OpenShelfBay({ children }: { children: ReactNode }) {
+/**
+ * One bay of the open Systems shelf: its light, the card standing on the board, and the board.
+ * `glow` is the card's hover glow as an "r g b" triplet (its theme's `glow`), reflected on the
+ * wood under the card while it is hovered or focused.
+ */
+export function OpenShelfBay({ children, glow }: { children: ReactNode; glow?: string }) {
   return (
-    <li className="open-shelf-bay">
+    <li className="open-shelf-bay" style={glow ? ({ "--bay-glow": glow } as CSSProperties) : undefined}>
       <ShelfFixture />
       <WoodBoard className="open-shelf-board" />
       <ShelfFooting />

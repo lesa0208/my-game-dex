@@ -11,7 +11,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| V2.1 | Wooden shelf material and lighting prototype | V2.1b refinement with the supplied textures, awaiting visual approval |
+| V2.1 | Wooden shelf material and lighting prototype | V2.1c polish, awaiting final visual approval |
 | V2.2 | Systems display shelf integration | not started |
 | V2.3 | Physical game collection cabinet | not started |
 | V2.4 | Wishlist shelf integration | not started |
@@ -68,6 +68,15 @@ After the product owner's review:
 - **Light on the wood.** A stronger, localised pool of light lies on the wood in front of each card, and the fixture's reflection catches the top of the edge.
 - **Contact shadow.** A crisp dark line where the card stands, inside a wider soft shadow.
 
+### Polish (V2.1c)
+
+After the product owner's second review, which accepted the textures, the architecture, the fixtures and the contact shadows:
+
+- **Depth.** The board's visible top is about 30% deeper (12–20 px); the front edge is unchanged. A brighter arris with a short shade under it separates the top from the edge. The cards still stand on the top.
+- **Wood light.** The top is held a little darker between the lights, and each card has a brighter, more local golden pool in front of it, so the board is no longer evenly lit. The edge reflection under each card is a little stronger.
+- **Composition.** Desktop gaps between cards about 15% narrower (bay padding 10–15 px). The space from the fixture to the card below about 10% shorter (19–31 px). The phone layout is unchanged apart from these scaled values.
+- **Hover reflection.** A hovered or focused card reflects its own glow on the wood directly beneath it: the top in front of it and the top of the edge, never the rest of the board. The colour is the card's theme glow (purple for SNES), passed to the bay as `--bay-glow` (the `glow` prop of `OpenShelfBay`). It fades in over 300 ms, or at once with reduced motion. The card's own hover is unchanged.
+
 ### Checks (V2.1)
 
 The checks ran against the production build of the prototype, served with sample data on and no database.
@@ -76,7 +85,7 @@ The checks ran against the production build of the prototype, served with sample
 | --- | --- |
 | Typecheck, lint, production build | pass |
 | `shelf:test` | 22/22 |
-| Prototype checks at 320, 390, 768, 1280 and 1440 px, with and without reduced motion | 303/303 |
+| Prototype checks at 320, 390, 768, 1280 and 1440 px, with and without reduced motion | 333/333 |
 
 The prototype checks cover:
 
@@ -88,6 +97,7 @@ The prototype checks cover:
 - keyboard order through the six cards with the focus ring;
 - the top of each card still clickable;
 - no horizontal scroll;
+- the hover reflection: only under the hovered or focused card, in its own glow, without motion when reduced;
 - axe WCAG 2.2 AA.
 
 ## Future: System Collection Hero

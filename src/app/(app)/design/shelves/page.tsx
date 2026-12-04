@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { isSeedDataEnabled } from "@/config/features";
+import { accentTheme, THEMES } from "@/components/shelf/glossy-themes";
 import { OpenShelfBay, OpenSystemsShelf } from "@/components/shelf/open-shelf";
 import { Cabinet, ShelfBoard, ShelfFillers, ShelfLight } from "@/components/shelf/shelf-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
@@ -76,11 +77,17 @@ function CurrentShelf() {
   );
 }
 
+/** The card's own hover glow (its theme's), for its reflection on the wood. */
+function glowOf(slug: string) {
+  const kind = consoleFor(slug);
+  return (kind ? THEMES[kind] : accentTheme(systemAccent(slug))).glow;
+}
+
 function ProposedShelf() {
   return (
     <OpenSystemsShelf>
       {SAMPLE.map((system) => (
-        <OpenShelfBay key={system.slug}>
+        <OpenShelfBay key={system.slug} glow={glowOf(system.slug)}>
           <Tile system={system} />
         </OpenShelfBay>
       ))}
