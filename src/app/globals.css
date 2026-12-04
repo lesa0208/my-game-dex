@@ -1121,18 +1121,13 @@
     #4a2d19;
 }
 
+/* V2.3f: the right post is the left one mirrored, the same board turned around: the same
+   slice of grain, the same light on its outer and inner arrises, the same shade under the beam
+   and at the floor. (Drawn on its own, with another slice of the texture, it was a quarter
+   darker, and the inner side next to it read as a separate channel.) */
 .cabinet-post-right {
   grid-column: 3;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 1px;
-  background:
-    linear-gradient(180deg, rgb(0 0 0 / 50%) 0, rgb(0 0 0 / 0%) 7px),
-    linear-gradient(0deg, rgb(0 0 0 / 38%) 0, rgb(0 0 0 / 0%) 12px),
-    linear-gradient(90deg, rgb(255 200 140 / 22%) 0, rgb(255 200 140 / 0%) 1.5px),
-    linear-gradient(270deg, rgb(255 214 160 / 22%) 0, rgb(255 214 160 / 0%) 2px, rgb(8 4 2 / 0%) 45%, rgb(8 4 2 / 32%) 100%),
-    linear-gradient(rgb(12 6 2 / 26%), rgb(12 6 2 / 26%)),
-    var(--wood-post) 32px 0 / 64px 1024px repeat-y,
-    #4a2d19;
+  transform: scaleX(-1);
 }
 
 /* The plinth: a kick board between the posts, set back under the bottom board: in its shadow at

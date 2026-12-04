@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | prototype (V2.3d presentation accepted; V2.3e frame refinement), awaiting final visual approval |
+| V2.3 | Physical game collection cabinet | prototype (V2.3d presentation accepted; V2.3e frame, V2.3f right post), awaiting final visual approval |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -447,6 +447,28 @@ The product owner accepted the V2.3d presentation. The cabinet's outer construct
 | `app:a11y-checks` (scratch) | 1,233/1,233 |
 
 **A check made stable.** The touch check of Variant A's "Show titles" waited a fixed 200 ms after the tap. The titles' visibility follows a 150 ms delay by design (V2.3c), and the check failed at 320 px on this build and on a V2.3d build alike. It passed with a longer wait on both. It now waits, for at most 2 s, until every title is visible, then checks the same requirement. The script is a review script outside the repository.
+
+## V2.3f: the right post
+
+In V2.3e the right side did not read like the left. The right post was drawn on its own, from another slice of the wood texture, and it came out about a quarter darker than the left (mean luminance 38–40 against 48–53, at every width). Its inner side was as light as the left's, so beside a darker post it stood out as a separate board or an open channel, and the cabinet looked deeper on the right.
+
+The right post is now the left post mirrored (`transform: scaleX(-1)` on the same background): the same slice of grain, the same lit outer arris and warm inner arris, and the same shade under the beam and at the floor. The two posts now measure the same (48.3 and 48.3 at 1440 px; 52.6 and 52.6 at 320 px). Its inner side, the boards' contact shadows at the joint and the plinth's end shade were already mirror images of the left's, so with the post matching, they read as the left's do.
+
+Nothing else changed. The interior's width, every shell's box, the rows, title strips, columns, lights, posts' widths, beam and plinth are identical to V2.3e at 1440, 1280, 1024, 768, 390 and 320 px, on all 11 sample collections, with no horizontal scroll.
+
+### Checks (V2.3f)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks, 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 26,303/26,303 |
+| Interior geometry against V2.3e, the same six widths, 11 collections | identical |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+No check needed changing.
 
 ## Future: System Collection Hero
 
