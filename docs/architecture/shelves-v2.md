@@ -1,0 +1,187 @@
+# Shelves V2: the open shelf environment
+
+V2 replaces the flat CSS shelf strips and the enclosed cabinet with realistic wooden shelves, warm local lighting and depth. The approved V1 system cards ([system-cards-v1.md](system-cards-v1.md)) stand on these shelves unchanged.
+
+The product owner approved two visual targets (kept outside Git with the other design references):
+
+- **Systems display**: open floating boards on a dark wall, a warm light under the board above each card, and cards resting on the wood.
+- **Physical collection**: a wooden cabinet with denser rows for cartridges and boxes. It also sets the direction for the future System Collection Hero.
+
+## Roadmap
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
+| V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
+| V2.3 | Physical game collection cabinet | not started |
+| V2.4 | Wishlist shelf integration | not started |
+| V2.5 | Responsive and visual refinement | not started |
+| V2.6 | Final review, regression checks and integration | not started |
+
+## V2.1 prototype
+
+The prototype lives at `/design/shelves`. It shows six sample cards (NES, SNES, Nintendo 64; Game Boy, Game Boy Advance, Mega Drive) on the proposed open shelves, and the same cards in the current cabinet below them. The wood and wall use the product owner's supplied textures (V2.1b). `?view=proposed` and `?view=current` show one shelf only.
+
+- **Data.** The page uses fixed sample counts and reads no catalog or collector records. It is served only where sample data is enabled (development, or `ENABLE_SEED_DATA=true`). Everywhere else it shows the app's not-found page, with noindex.
+- **App impact.** No existing page uses the open shelf yet. The current shelf components and their CSS are unchanged; the new rules are only added after them.
+
+### Layers
+
+Each layer is its own element with its own rule in `globals.css`, under "V2 open shelves". Components are in `src/components/shelf/open-shelf.tsx`.
+
+| Kind | Element | What it draws |
+| --- | --- | --- |
+| Wall | `OpenShelfWall` (`.open-shelf-wall`) | Dark plaster texture (`--shelf-wall`) with a vignette. It sets the sizes as custom properties: `--board-top`, `--board-front`, `--overhang`, `--bay-x`, `--bay-top`, `--sink`. |
+| Material | `WoodBoard` (`.wood-board`) | A floating board, made of four parts:<br>• `-top`: the surface seen from just above, foreshortened, shaded at the back and lit at the front (`--wood-top`);<br>• `-front`: the edge, with the lit arris along its top (`--wood-front`);<br>• `-shadow`: the board's shadow on the wall below;<br>• `-bounce`: warm light the lit wood throws back onto the wall. |
+| Lighting | `ShelfFixture` (`.shelf-fixture`) | Under the board above a bay:<br>• `-bar`: the warm light and its housing;<br>• `-cone`: its downlight;<br>• `-wash`: ambient wall light. The wash reaches into the neighbouring bays, so adjacent lights meet. |
+| Lighting | `.shelf-spill` | The downlight landing on the top of the card. It is a light layer over the card (screen blend, no pointer events, hidden from assistive technology); the card itself is drawn unchanged. |
+| Lighting and shadow | `ShelfFooting` (`.shelf-footing`) | Where the card meets the board:<br>• `-pool`: light pooled on the wood in front of the card;<br>• `-edge`: that light caught on the edge;<br>• `-contact`: the contact shadow. The contact shadow softens while the card is hovered or focused, because the card rises 3 px (its V1 behaviour). |
+| Layout | `OpenSystemsShelf`, `OpenShelfBay` | The Systems grid: one, two or three cards per board, at the same breakpoints as today. Each row's first bay draws that row's board, from wall edge to wall edge, so the boards have no seams at any width. |
+
+The layout is the only part specific to the Systems shelf. Cartridge, box, wishlist and hero shelves can reuse the wall, boards and lights with their own bay layout and their own `--board-*` and `--bay-*` sizes. There is no per-platform implementation, and no WebGL, 3D engine, animation library or new dependency.
+
+### Textures (V2.1b)
+
+The wood and wall textures are the product owner's custom-generated originals. They are kept outside Git, unchanged; the repository holds only the prepared WebP files in `src/assets/shelf/`. `scripts/prepare-shelf-textures.mjs <source-dir>` prepares them:
+
+| File | Size | From the original |
+| --- | --- | --- |
+| `wood-top.webp` | 2048 × 256 | The full width of `wood-top.png` (2172 × 724). A band through its middle, cropped to 8:1; knots kept. |
+| `wood-front.webp` | 2048 × 128 | The even middle of `wood-front.png` (2172 × 724), cropped to 16:1. The bevel highlight and dark edge baked into the original's top and bottom are left out, because the arris is drawn by the CSS, the same along the whole board. |
+| `wall.webp` | 1024 × 1024 | All of `wall.png` (1254 × 1254), scaled. Higher quality (92), so the dark plaster doesn't break into blocks. |
+
+All three are cropped, never stretched: the aspect ratio is kept within 0.4%. Each is made to repeat without a seam by crossfading its end into its start over a wide band (12% of the width for the wood; 6%, in both directions, for the wall). Measured on the results, the step across the seam is now close to the step between neighbouring pixels inside the texture, and no seam is visible in a doubled tile.
+
+On the board, the top texture is drawn foreshortened, as perspective: its width at half scale, its height squeezed into the visible depth. The front texture is drawn at half scale, keeping its proportions.
+
+Decorative assets (plants, lamps, framed pixel art, collectibles, illuminated signs) belong to the hero milestone, not V2.1.
+
+### Refinements (V2.1b)
+
+After the product owner's review:
+
+- **Boards.** About 17% thinner: top surface 9–15 px, front edge 12–20 px.
+- **Spacing.** The space between the board above and the card is about 12% smaller (21–35 px).
+- **Lighting.** Warmer golden amber. The fixtures are a little larger, with a tight bloom.
+- **Light sources.** The downlight and wall wash are narrower and fall off sooner, so the wall between two lights stays dark. They are screen-blended, so the wall's texture shows where the light falls.
+- **Light on the cards.** More light reaches the top of each card.
+- **Light on the wood.** A stronger, localised pool of light lies on the wood in front of each card, and the fixture's reflection catches the top of the edge.
+- **Contact shadow.** A crisp dark line where the card stands, inside a wider soft shadow.
+
+### Polish (V2.1c)
+
+After the product owner's second review, which accepted the textures, the architecture, the fixtures and the contact shadows:
+
+- **Depth.** The board's visible top is about 30% deeper (12–20 px); the front edge is unchanged. A brighter arris with a short shade under it separates the top from the edge. The cards still stand on the top.
+- **Wood light.** The top is held a little darker between the lights, and each card has a brighter, more local golden pool in front of it, so the board is no longer evenly lit. The edge reflection under each card is a little stronger.
+- **Composition.** Desktop gaps between cards about 15% narrower (bay padding 10–15 px). The space from the fixture to the card below about 10% shorter (19–31 px). The phone layout is unchanged apart from these scaled values.
+- **Hover reflection.** A hovered or focused card reflects its own glow on the wood directly beneath it: the top in front of it and the top of the edge, never the rest of the board. The colour is the card's theme glow (purple for SNES), passed to the bay as `--bay-glow` (the `glow` prop of `OpenShelfBay`). It fades in over 300 ms, or at once with reduced motion. The card's own hover is unchanged.
+
+### Lighting and spacing (V2.1c, second pass)
+
+After the product owner's review of a54d545. Percentages are measured against that commit; the wood and wall textures and the front edge's thickness are unchanged.
+
+- **Wood light.** The board is held clearly darker between the lights (top and edge). Under each card the light now brings out the wood itself:
+  - `-pool` (colour dodge) lifts the grain in golden orange where the light falls;
+  - `-sheen` (screen) is the soft light over it;
+  - the same light reaches the upper part of the front edge.
+
+  The lit areas end before the next bay, so the board is no longer evenly lit. The contact shadows are unchanged.
+- **Light.** Golden orange rather than pale yellow, a little richer, and slightly more intense in the downlight and wall wash. The bloom stays tight, and the spill on the cards keeps its strength, so the cards don't wash out. The hovered card's own reflection on the wood is unchanged.
+- **Spacing.** At 1440 px:
+  - the horizontal gap between cards is 36 → 30 px (−17%);
+  - the vertical space from one board to the next card is 70 → 62 px (−11%), taken from the space above each card (`--bay-top` 14–22 px).
+
+  At 390 px the vertical space is 42 → 38 px (−10%). The column breakpoints are unchanged.
+- **Top shelf.** The top shelf and its lights stay. `OpenSystemsShelf` takes an optional `heading` that stands on the top board's surface (`.open-shelf-heading`), where the future decorative heading will go. Nothing is placed there yet.
+
+### Checks (V2.1)
+
+The checks ran against the production build of the prototype, served with sample data on and no database.
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| `shelf:test` | 22/22 |
+| Prototype checks at 320, 390, 768, 1280 and 1440 px, with and without reduced motion | 333/333 |
+
+The prototype checks cover:
+
+- each card resting on its board's top;
+- one board per row, spanning the wall;
+- a light and footing per card;
+- cards 5:3, and the same markup as on the current shelf;
+- light layers taking no pointer events and hidden from assistive technology;
+- keyboard order through the six cards with the focus ring;
+- the top of each card still clickable;
+- no horizontal scroll;
+- the hover reflection: only under the hovered or focused card, in its own glow, without motion when reduced;
+- axe WCAG 2.2 AA.
+
+## V2.2: the Systems display in the app
+
+Every full-size system shelf now uses the approved open shelves, through one shared component, `src/components/shelf/systems-shelf.tsx`:
+
+| Page | Where | What it shows |
+| --- | --- | --- |
+| Home | My Systems (`section[aria-labelledby="home-systems"]`) | Up to six of the collector's systems, three on a phone; the rest one link away, as before. |
+| `/collection/systems` | the systems shelf (`#systems-shelf`) | Every system the collector has a copy for. |
+| Explore | Browse by System (`[data-explore-systems]`) | Every system with published games, most games first. |
+| `/collection/preview` | Systems preview | The sample-data preview (development and preview builds only). |
+
+- **Components.**
+  - `SystemsShelf` is the open shelf (`OpenSystemsShelf`). It passes its other props to the list, so each page keeps its own data attributes and labels.
+  - `SystemBay` holds one `SystemTile` and gives its bay the card's own glow, from its theme (`THEMES`, or `accentTheme` for a fallback card), for the hover reflection on the wood.
+  - No page has its own shelf styles or layout.
+- **Layout.** One, two or three cards to a board, at the same breakpoints as before. Each row's first bay draws the row's board, so a partial row still has a whole board.
+- **Lights.** A light hangs only over a card. The cabinet's empty filler bays are gone, so no light shines on an empty place.
+- **Phones.** At 320 px the wall's edge beside the bays (`--overhang`) narrows to 8 px, so the card keeps the width it had in the V1 cabinet (252 px) and the longest count ("10,000 games · 12,000 copies") still fits on every card. From about 360 px up nothing changes.
+- **Unchanged.** Which systems a page shows, their order and their counts, and the rules for Home's phone view.
+- **Empty collections.** These keep their own empty states, with no shelf: "Your collection is empty" on `/collection/systems`, and the first-collection invitation on Home.
+- **Out of scope.** The first-collection invitation's illustration (a cabinet of consoles, not system cards) and the physical game, wishlist and system header shelves keep the V1 cabinet until their own milestones (V2.3 and later). `Cabinet`, `ShelfBoard`, `ShelfLight` and `ShelfFillers` stay for them.
+
+### Checks (V2.2)
+
+On a production build, on the scratch stack with a restored copy of the demo, with disposable collectors (none, 1, 4 and all 50 systems):
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| `shelf:test` | 22/22 |
+| `app:shelf-checks` | 95/95 |
+| `app:a11y-checks` | 1,233/1,233 |
+| Signed-out `app:explore-checks` | 39/39 |
+| System card checks (Explore, 5 widths) | 85/85 |
+| Counter matrix (59 cards × 6 counts × 5 widths × 3 pages) | 5,310/0 |
+| Open shelf on the real pages (Explore, My Systems, /collection/systems; 5 widths; lights, boards, resting, keyboard, reduced motion, axe) | 3,498/3,498 |
+| Prototype checks | 333/333 |
+
+## Accepted state (2026-12-04)
+
+The product owner approved V2.1 at fbcea36 and V2.2 at 85c60aa. The accepted Systems display:
+
+- **Materials.** The supplied walnut and wall textures, on floating boards: a 12–20 px top surface and a 12–20 px front edge, with a lit arris between them.
+- **Light.** One warm golden-orange fixture over each card, never over an empty place. The light falls on the wall and on the top of the card, and is darker between the fixtures.
+- **Wood.** A localised golden-orange pool on the wood in front of each card, the same light caught on the top of the edge, and the card's contact shadow.
+- **Hover and focus.** The card's V1 hover, with its own theme glow reflected on the wood beneath it. Without motion when reduced.
+- **Layout.** One, two or three cards to a board. Partial rows and single systems still have a whole board.
+- **Where.** Home's My Systems, `/collection/systems`, Explore's Browse by System and the Systems preview, through `systems-shelf.tsx`.
+- **Empty collections.** They keep their existing empty states.
+
+## Deferred refinements (not V2.2 blockers)
+
+- A decorative heading on the top shelf, and its composition with the page heading (the `heading` slot of `OpenSystemsShelf` is ready for it).
+- Additional decorative objects and ambient details.
+- Optional refinements for sparsely populated shelves (one or two cards on a long board).
+- The empty collection illustration ("Your collection starts here") in the new environment; it still uses the V1 cabinet.
+
+## Future: System Collection Hero
+
+This is a separate milestone and is not built in V2. It follows the physical collection reference. The hero is assembled from independent, reusable layers and assets, never from one flattened background image:
+
+- the existing console illustration;
+- the platform's logo or an illuminated sign;
+- the system name and real collection statistics;
+- platform-specific ambient light;
+- a wooden surface (the V2 board);
+- optional decorative objects: plants, lamps, framed pixel art and collectibles.

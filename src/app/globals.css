@@ -718,3 +718,330 @@
   text-transform: uppercase;
   filter: drop-shadow(0 2px 6px rgb(0 0 0 / 80%));
 }
+
+/*
+ * V2 open shelves (V2.1 prototype, src/components/shelf/open-shelf.tsx). Materials and
+ * lighting are separate layers, each its own element and rule, shared by every future shelf:
+ *   wall      .open-shelf-wall       dark plaster (texture --shelf-wall), vignette
+ *   material  .wood-board            a floating board: -shadow (cast on the wall below),
+ *                                    -top (the surface seen from just above, foreshortened),
+ *                                    -front (the edge, with the lit arris along its top)
+ *   lighting  .shelf-fixture         under the board above a bay: -bar (the warm light),
+ *                                    -cone (its downlight), -wash (ambient wall light)
+ *             .shelf-footing         under an item: -pool (light on the board in front of it),
+ *                                    -edge (that light reflected on the edge), -contact (shadow)
+ * The textures (--wood-top, --wood-front, --shelf-wall) are custom properties set by the
+ * component; sizes are custom properties on the wall, so a denser shelf can change them.
+ */
+
+.open-shelf-wall {
+  --board-top: clamp(12px, 1.4vw, 20px); /* the board's top surface, foreshortened */
+  --board-front: clamp(12px, 1.37vw, 20px); /* the front edge */
+  --board: calc(var(--board-top) + var(--board-front));
+  /* The wall left and right of the bays. At 8px on the narrowest phones, so a 320px screen keeps
+     the card width it had in the V1 cabinet (252px) and the longest counts still fit (V2.2). */
+  --overhang: clamp(8px, 2.2vw, 30px);
+  --bay-x: clamp(10px, 1.1vw, 15px);
+  --bay-top: clamp(14px, 1.55vw, 22px); /* from the board above to the card */
+  --sink: 0.58; /* how much of the board's top lies in front of the card */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: clamp(14px, 1.6vw, 22px) var(--overhang) clamp(18px, 2.4vw, 34px);
+  background:
+    radial-gradient(120% 90% at 50% 40%, rgb(0 0 0 / 0%) 55%, rgb(0 0 0 / 45%) 100%),
+    linear-gradient(180deg, rgb(10 8 13 / 35%), rgb(10 8 13 / 0%) 30%, rgb(10 8 13 / 0%) 75%, rgb(10 8 13 / 40%)),
+    linear-gradient(rgb(14 10 14 / 42%), rgb(14 10 14 / 42%)),
+    var(--shelf-wall) 0 0 / 512px 512px repeat,
+    #1c1620;
+}
+
+/* --- Material: the floating wooden board ------------------------------------------- */
+
+.wood-board {
+  position: relative;
+  height: var(--board);
+  pointer-events: none;
+}
+
+.wood-board-top,
+.wood-board-front,
+.wood-board-shadow,
+.wood-board-bounce {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.wood-board-top {
+  top: 0;
+  height: var(--board-top);
+  background:
+    /* The back of the board, in the shade of the wall and of what stands on it. */
+    linear-gradient(180deg, rgb(12 6 2 / 62%) 0%, rgb(12 6 2 / 30%) 22%, rgb(12 6 2 / 8%) 50%, rgb(12 6 2 / 0%) 72%),
+    /* Between the lights the board falls into shade; the pools under each light lift it. */
+    linear-gradient(rgb(12 6 2 / 42%), rgb(12 6 2 / 42%)),
+    var(--wood-top) 0 0 / 1024px 100% repeat-x,
+    #6a4426;
+}
+
+.wood-board-front {
+  top: var(--board-top);
+  height: var(--board-front);
+  background:
+    /* The rounded arris catching the light, then the edge falling away from it. */
+    linear-gradient(180deg, rgb(255 232 190 / 85%) 0, rgb(255 210 150 / 40%) 1px, rgb(255 206 150 / 0%) 2px, rgb(20 10 4 / 30%) 2.5px, rgb(20 10 4 / 0%) 5px),
+    linear-gradient(180deg, rgb(8 4 2 / 0%) 0%, rgb(8 4 2 / 14%) 55%, rgb(8 4 2 / 45%) 100%),
+    linear-gradient(rgb(12 6 2 / 34%), rgb(12 6 2 / 34%)),
+    var(--wood-front) 0 0 / 1024px 64px repeat-x,
+    #4e301a;
+  box-shadow:
+    inset 0 -1px 0 rgb(0 0 0 / 55%),
+    inset 0 -2px 1px rgb(255 190 130 / 6%);
+}
+
+/* The board's shadow on the wall below it. */
+.wood-board-shadow {
+  top: 100%;
+  height: clamp(14px, 1.8vw, 26px);
+  background: linear-gradient(180deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 22%) 40%, rgb(0 0 0 / 0%));
+}
+
+/* The light the lit board throws back onto the wall just above it. */
+.wood-board-bounce {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% - var(--board-top) * 0.5);
+  height: clamp(28px, 4vw, 56px);
+  background: linear-gradient(0deg, rgb(255 158 70 / 12%), rgb(255 158 70 / 3%) 45%, rgb(255 158 70 / 0%));
+}
+
+/* The future decorative heading's place: on the top board's surface. */
+.open-shelf-heading {
+  position: relative;
+  z-index: 2;
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+}
+
+/* The board above the first row: its own element, spanning the wall. */
+.open-shelf-ceiling {
+  margin-inline: calc(-1 * var(--overhang));
+  z-index: 1;
+}
+
+/* --- Layout: bays on boards ----------------------------------------------------------- */
+
+.open-shelf-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.open-shelf-bay {
+  position: relative;
+  padding: var(--bay-top) var(--bay-x) calc(var(--board-front) + var(--board-top) * var(--sink));
+}
+
+/* Each row's first bay draws the row's board, from wall edge to wall edge. */
+.open-shelf-board {
+  position: absolute;
+  bottom: 0;
+  left: calc(-1 * var(--overhang));
+  z-index: 1;
+  display: none;
+  width: calc(100% + 2 * var(--overhang));
+}
+
+.open-shelf-bay:nth-child(1n + 1) > .open-shelf-board {
+  display: block;
+}
+
+@media (width >= 40rem) {
+  .open-shelf-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .open-shelf-bay:nth-child(1n + 1) > .open-shelf-board {
+    display: none;
+  }
+  .open-shelf-bay:nth-child(2n + 1) > .open-shelf-board {
+    display: block;
+    width: calc(200% + 2 * var(--overhang));
+  }
+}
+
+@media (width >= 80rem) {
+  .open-shelf-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .open-shelf-bay:nth-child(2n + 1) > .open-shelf-board {
+    display: none;
+  }
+  .open-shelf-bay:nth-child(3n + 1) > .open-shelf-board {
+    display: block;
+    width: calc(300% + 2 * var(--overhang));
+  }
+}
+
+.open-shelf-item {
+  position: relative;
+  z-index: 3;
+}
+
+/* --- Lighting: the fixture over a bay ------------------------------------------------- */
+
+/* Above the shadow the board over it casts (the same layer, later in the page). */
+.shelf-fixture {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.shelf-fixture > div {
+  position: absolute;
+}
+
+/* Ambient light on the wall around the card. */
+.shelf-fixture-wash {
+  inset: 0 -12%;
+  background: radial-gradient(52% 62% at 50% 0%, rgb(255 146 52 / 19%), rgb(255 146 52 / 5%) 50%, rgb(255 146 52 / 0%) 78%);
+  mix-blend-mode: screen;
+}
+
+/* The downlight: a soft cone from the fixture, widening over the card. */
+.shelf-fixture-cone {
+  top: 0;
+  left: 50%;
+  width: 84%;
+  height: 66%;
+  translate: -50% 0;
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 178 82 / 56%), rgb(255 146 54 / 19%) 40%, rgb(255 146 54 / 0%) 78%);
+  mix-blend-mode: screen;
+}
+
+/* The light itself: a short warm strip under the board, its housing and its glow. */
+.shelf-fixture-bar {
+  top: 0;
+  left: 50%;
+  width: 34%;
+  height: 5px;
+  translate: -50% 0;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(180deg, #ffeac0, #ffbe5e 55%, #ff9a30);
+  box-shadow:
+    0 0 4px 1px rgb(255 200 120 / 92%),
+    0 2px 12px 3px rgb(255 146 44 / 60%),
+    0 8px 30px 8px rgb(255 130 40 / 20%);
+}
+
+.shelf-fixture-bar::before {
+  /* The housing under the board, just wider than the light. */
+  content: "";
+  position: absolute;
+  inset: -2px -7px auto;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: rgb(26 16 10 / 90%);
+  z-index: -1;
+}
+
+/* The downlight landing on the top of the card: light only, over the card, never taking pointer
+   events; the card underneath is drawn unchanged. */
+.shelf-spill {
+  position: absolute;
+  inset-inline: var(--bay-x);
+  top: var(--bay-top);
+  height: 40%;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: 18px 18px 0 0;
+  background: radial-gradient(46% 72% at 50% 0%, rgb(255 172 82 / 27%), rgb(255 160 70 / 8%) 50%, rgb(255 160 70 / 0%) 82%);
+  mix-blend-mode: screen;
+}
+
+/* --- Lighting and shadow: where the card meets the board ----------------------------- */
+
+.shelf-footing {
+  position: absolute;
+  inset-inline: var(--bay-x);
+  bottom: 0;
+  height: var(--board);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.shelf-footing > div {
+  position: absolute;
+}
+
+/* The fixture's light pooled on the board in front of the card. */
+.shelf-footing-pool {
+  inset-inline: -8%;
+  top: 0;
+  height: var(--board-top);
+  background: radial-gradient(46% 150% at 50% 92%, rgb(214 112 34 / 88%), rgb(200 100 30 / 46%) 50%, rgb(200 100 30 / 0%) 86%);
+  mix-blend-mode: color-dodge;
+}
+
+.shelf-footing-sheen {
+  inset-inline: -4%;
+  top: 0;
+  height: var(--board-top);
+  background: radial-gradient(38% 110% at 50% 95%, rgb(255 178 92 / 34%), rgb(255 160 70 / 10%) 55%, rgb(255 160 70 / 0%) 85%);
+  mix-blend-mode: screen;
+}
+
+/* The same light caught on the top of the front edge. */
+.shelf-footing-edge {
+  inset-inline: -6%;
+  top: var(--board-top);
+  height: var(--board-front);
+  background: radial-gradient(44% 75% at 50% 0%, rgb(210 108 32 / 80%), rgb(200 100 30 / 30%) 55%, rgb(200 100 30 / 0%) 92%);
+  mix-blend-mode: color-dodge;
+}
+
+/* The hovered or focused card's glow on the wood beneath it: the top in front of it and the top
+   of the edge, never the rest of the board. Its colour is the card's (--bay-glow). */
+.shelf-footing-glow {
+  inset-inline: -4%;
+  top: 0;
+  height: calc(var(--board-top) + var(--board-front) * 0.6);
+  background:
+    radial-gradient(46% 55% at 50% 30%, rgb(var(--bay-glow, 167 139 250) / 60%), rgb(var(--bay-glow, 167 139 250) / 0%) 100%),
+    radial-gradient(40% 40% at 50% 72%, rgb(var(--bay-glow, 167 139 250) / 32%), rgb(var(--bay-glow, 167 139 250) / 0%) 100%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.open-shelf-bay:has(.glossy-tile:hover, .glossy-tile:focus-visible) .shelf-footing-glow {
+  opacity: 1;
+}
+
+/* Where the card stands: a tight dark line and a short soft shadow on the wood. */
+.shelf-footing-contact {
+  inset-inline: -2%;
+  top: calc(var(--board-top) * (1 - var(--sink)) - 3px);
+  height: 9px;
+  border-radius: 50%;
+  background:
+    radial-gradient(49% 26% at 50% 40%, rgb(4 2 1 / 95%), rgb(4 2 1 / 0%) 100%),
+    radial-gradient(50% 50% at 50% 45%, rgb(6 3 1 / 70%), rgb(6 3 1 / 32%) 60%, rgb(6 3 1 / 0%));
+  filter: blur(1px);
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease;
+}
+
+/* A hovered or focused card rises 3px (its own V1 behaviour): its contact shadow softens. */
+.open-shelf-bay:has(.glossy-tile:hover, .glossy-tile:focus-visible) .shelf-footing-contact {
+  opacity: 0.6;
+  transform: scaleX(1.03);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-footing-contact,
+  .shelf-footing-glow {
+    transition: none;
+  }
+}

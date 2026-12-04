@@ -2,8 +2,9 @@ import { Copy, Gamepad2, Layers, PackageCheck, Star } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Breadcrumbs, Cabinet, ShelfBoard, ShelfFillers, ShelfLight, ShelfPreviewNotice, Stat } from "@/components/shelf/shelf-parts";
+import { Breadcrumbs, ShelfPreviewNotice, Stat } from "@/components/shelf/shelf-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
+import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { getPreviewSystems } from "@/features/shelf/queries";
 
 export const metadata: Metadata = {
@@ -73,13 +74,10 @@ export default function SystemsPreviewPage() {
         <h2 id="systems-shelf" className="sr-only">
           Your systems
         </h2>
-        <Cabinet>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-            {ordered.map((system) => (
-              <li key={system.slug} className="relative flex flex-col">
-                <ShelfLight />
-                <div className="relative px-3 pt-7 pb-3 sm:px-4">
-                  <SystemTile
+        <SystemsShelf>
+          {ordered.map((system) => (
+            <SystemBay key={system.slug} console={system.console} accent={system.accent}>
+              <SystemTile
                     href={`/collection/preview/${system.slug}`}
                     platform={system.slug}
                     shortName={system.shortName}
@@ -88,15 +86,11 @@ export default function SystemsPreviewPage() {
                     accent={system.accent}
                     count={count(system.stats.games, "game")}
                     empty={system.stats.games === 0}
-                    fullName={system.stats.games === 0 ? system.name : `${system.name}, ${count(system.stats.copies, "copy", "copies")}`}
-                  />
-                </div>
-                <ShelfBoard />
-              </li>
-            ))}
-            <ShelfFillers count={ordered.length} columns={{ base: 1, sm: 2, xl: 3 }} />
-          </ul>
-        </Cabinet>
+                fullName={system.stats.games === 0 ? system.name : `${system.name}, ${count(system.stats.copies, "copy", "copies")}`}
+              />
+            </SystemBay>
+          ))}
+        </SystemsShelf>
       </section>
     </div>
   );

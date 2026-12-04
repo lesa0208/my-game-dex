@@ -5,8 +5,9 @@ import { Suspense } from "react";
 
 import { CollectionViews } from "@/components/collection/collection-views";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Cabinet, ShelfBoard, ShelfFillers, ShelfLight, ShelfSkeleton, Stat } from "@/components/shelf/shelf-parts";
+import { ShelfSkeleton, Stat } from "@/components/shelf/shelf-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
+import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { Button } from "@/components/ui/button";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { gamesBySystem, ownedCount } from "@/features/home/queries";
@@ -113,13 +114,10 @@ async function SystemsView() {
         <h2 id="systems-shelf" className="sr-only">
           Your systems
         </h2>
-        <Cabinet>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-            {systems.map((system) => (
-              <li key={system.slug} className="relative flex flex-col">
-                <ShelfLight />
-                <div className="relative px-3 pt-7 pb-3 sm:px-4">
-                  <SystemTile
+        <SystemsShelf>
+          {systems.map((system) => (
+            <SystemBay key={system.slug} console={system.console} accent={system.accent}>
+              <SystemTile
                     href={`/collection/systems/${system.slug}`}
                     platform={system.slug}
                     shortName={system.shortName}
@@ -127,15 +125,11 @@ async function SystemsView() {
                     console={system.console}
                     accent={system.accent}
                     count={ownedCount(system.copies, games?.[system.slug])}
-                    fullName={system.name}
-                  />
-                </div>
-                <ShelfBoard />
-              </li>
-            ))}
-            <ShelfFillers count={systems.length} columns={{ base: 1, sm: 2, xl: 3 }} />
-          </ul>
-        </Cabinet>
+                fullName={system.name}
+              />
+            </SystemBay>
+          ))}
+        </SystemsShelf>
         <p className="mt-3 text-sm text-muted-foreground">
           Collecting for another system?{" "}
           <Link href="/explore" className="inline-flex items-center gap-1 font-medium text-primary-text underline underline-offset-4">
