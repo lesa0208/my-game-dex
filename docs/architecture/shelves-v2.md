@@ -12,7 +12,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | Step | Scope | Status |
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
-| V2.2 | Systems display shelf integration | integrated, awaiting visual approval |
+| V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
 | V2.3 | Physical game collection cabinet | not started |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
@@ -95,22 +95,6 @@ After the product owner's review of a54d545. Percentages are measured against th
   At 390 px the vertical space is 42 → 38 px (−10%). The column breakpoints are unchanged.
 - **Top shelf.** The top shelf and its lights stay. `OpenSystemsShelf` takes an optional `heading` that stands on the top board's surface (`.open-shelf-heading`), where the future decorative heading will go. Nothing is placed there yet.
 
-### Checks (V2.2)
-
-On a production build, on the scratch stack with a restored copy of the demo, with disposable collectors (none, 1, 4 and all 50 systems):
-
-| Check | Result |
-| --- | --- |
-| Typecheck, lint, production build | pass |
-| `shelf:test` | 22/22 |
-| `app:shelf-checks` | 95/95 |
-| `app:a11y-checks` | 1,233/1,233 |
-| Signed-out `app:explore-checks` | 39/39 |
-| System card checks (Explore, 5 widths) | 85/85 |
-| Counter matrix (59 cards × 6 counts × 5 widths × 3 pages) | 5,310/0 |
-| Open shelf on the real pages (Explore, My Systems, /collection/systems; 5 widths; lights, boards, resting, keyboard, reduced motion, axe) | 3,498/3,498 |
-| Prototype checks | 333/333 |
-
 ### Checks (V2.1)
 
 The checks ran against the production build of the prototype, served with sample data on and no database.
@@ -155,6 +139,41 @@ Every full-size system shelf now uses the approved open shelves, through one sha
 - **Unchanged.** Which systems a page shows, their order and their counts, and the rules for Home's phone view.
 - **Empty collections.** These keep their own empty states, with no shelf: "Your collection is empty" on `/collection/systems`, and the first-collection invitation on Home.
 - **Out of scope.** The first-collection invitation's illustration (a cabinet of consoles, not system cards) and the physical game, wishlist and system header shelves keep the V1 cabinet until their own milestones (V2.3 and later). `Cabinet`, `ShelfBoard`, `ShelfLight` and `ShelfFillers` stay for them.
+
+### Checks (V2.2)
+
+On a production build, on the scratch stack with a restored copy of the demo, with disposable collectors (none, 1, 4 and all 50 systems):
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| `shelf:test` | 22/22 |
+| `app:shelf-checks` | 95/95 |
+| `app:a11y-checks` | 1,233/1,233 |
+| Signed-out `app:explore-checks` | 39/39 |
+| System card checks (Explore, 5 widths) | 85/85 |
+| Counter matrix (59 cards × 6 counts × 5 widths × 3 pages) | 5,310/0 |
+| Open shelf on the real pages (Explore, My Systems, /collection/systems; 5 widths; lights, boards, resting, keyboard, reduced motion, axe) | 3,498/3,498 |
+| Prototype checks | 333/333 |
+
+## Accepted state (2026-12-04)
+
+The product owner approved V2.1 at fbcea36 and V2.2 at 85c60aa. The accepted Systems display:
+
+- **Materials.** The supplied walnut and wall textures, on floating boards: a 12–20 px top surface and a 12–20 px front edge, with a lit arris between them.
+- **Light.** One warm golden-orange fixture over each card, never over an empty place. The light falls on the wall and on the top of the card, and is darker between the fixtures.
+- **Wood.** A localised golden-orange pool on the wood in front of each card, the same light caught on the top of the edge, and the card's contact shadow.
+- **Hover and focus.** The card's V1 hover, with its own theme glow reflected on the wood beneath it. Without motion when reduced.
+- **Layout.** One, two or three cards to a board. Partial rows and single systems still have a whole board.
+- **Where.** Home's My Systems, `/collection/systems`, Explore's Browse by System and the Systems preview, through `systems-shelf.tsx`.
+- **Empty collections.** They keep their existing empty states.
+
+## Deferred refinements (not V2.2 blockers)
+
+- A decorative heading on the top shelf, and its composition with the page heading (the `heading` slot of `OpenSystemsShelf` is ready for it).
+- Additional decorative objects and ambient details.
+- Optional refinements for sparsely populated shelves (one or two cards on a long board).
+- The empty collection illustration ("Your collection starts here") in the new environment; it still uses the V1 cabinet.
 
 ## Future: System Collection Hero
 
