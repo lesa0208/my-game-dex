@@ -1,0 +1,160 @@
+// V3.1: prepares the DVD-style keep case shells from the owner's references (kept outside Git,
+// in design-references/v3/dvd-cases). Each reference is a front-view PNG on a transparent
+// background; the cases are already photographic, so nothing is redrawn or recoloured:
+//
+// - the object is found as the rows and columns that are mostly solid (alpha >= 250), and
+//   everything outside it (stray glow, coloured fringes left by the background removal) is
+//   cleared;
+// - inside it, faint haze (alpha < 24) is cleared, the near-opaque body (alpha >= 240) is made
+//   fully opaque, and each soft edge pixel takes the colour of its nearest solid neighbour, so
+//   no green, blue or magenta fringe survives on the antialiased rim;
+// - the case is cropped to its own box, framed with the shared transparent padding (3% of the
+//   larger side, as derive-collection-art.mjs), fitted into 600 px and written as WebP with
+//   the same settings. Aspect ratio is kept; the cases are never stretched to one size.
+//
+// The front cover area (`cover`, in reference pixels: the hinge line, the top of the clear
+// sleeve, and the sleeve's inner right and bottom edges) is measured by hand on zoomed corner
+// crops and written to manifest.json as percentages of the final image, with the image size.
+// It is the whole printed insert, including any header band printed on it (Xbox 360, Wii,
+// Wii U, GameCube), so a full cover scan covers that band instead of sitting under it.
+//
+//   node scripts/prepare-keep-cases.mjs <path to design-references/v3/dvd-cases>
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import sharp from "sharp";
+
+const source = process.argv[2];
+if (!source) {
+  console.error("Usage: node scripts/prepare-keep-cases.mjs <path to design-references/v3/dvd-cases>");
+  process.exit(1);
+}
+
+const OUT = join(import.meta.dirname, "..", "src", "assets", "collection");
+/** Transparent padding around every object, as a share of its larger side (as derive-collection-art.mjs). */
+const PAD = 0.03;
+/** The longer side of every shell image. */
+const FIT = 600;
+
+/** [left, top, right, bottom] of the front cover area, in reference pixels. */
+const CASES = [
+  { file: "Glossy Black Game Case.png", name: "ps2-black", cover: [63, 90, 983, 1400] },
+  { file: "Glossy Blue Game Case on Transparent Background.png", name: "ps2-blue", cover: [211, 59, 1030, 1195] },
+  { file: "Neon Green Empty Xbox Case.png", name: "xbox", cover: [56, 116, 982, 1406] },
+  { file: "Translucent Lime-Green Xbox Game Case Template.png", name: "xbox-360", cover: [50, 50, 999, 1433] },
+  { file: "Dark GameCube Case Front View.png", name: "gamecube", cover: [41, 64, 1005, 1416] },
+  { file: "Photorealistic Wii Case Template.png", name: "wii", cover: [41, 61, 1000, 1412] },
+  { file: "Blue Wii U-Style Game Case Template.png", name: "wii-u", cover: [41, 61, 1004, 1419] },
+];
+
+/** The object's box: rows and columns where at least 30% of the span is solid. */
+function solidBox(data, W, H) {
+  const solid = (x, y) => data[(y * W + x) * 4 + 3] >= 250;
+  const rows = [];
+  for (let y = 0; y < H; y++) {
+    let n = 0;
+    for (let x = 0; x < W; x++) if (solid(x, y)) n++;
+    if (n > W * 0.3) rows.push(y);
+  }
+  const cols = [];
+  for (let x = 0; x < W; x++) {
+    let n = 0;
+    for (let y = 0; y < H; y++) if (solid(x, y)) n++;
+    if (n > H * 0.3) cols.push(x);
+  }
+  // One pixel of antialiased rim on every side.
+  return { left: Math.max(0, cols[0] - 1), top: Math.max(0, rows[0] - 1), right: Math.min(W - 1, cols.at(-1) + 1), bottom: Math.min(H - 1, rows.at(-1) + 1) };
+}
+
+/** Clears everything outside the box and the faint haze, and takes the rim's colour from the solid body. */
+function clean(data, W, H, box) {
+  const inBox = (x, y) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  let cleared = 0;
+  let recoloured = 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const a = data[i + 3];
+      if (!inBox(x, y) || a < 24) {
+        if (a > 0) cleared++;
+        data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
+      } else if (a >= 240) data[i + 3] = 255;
+    }
+  }
+  const source = Buffer.from(data);
+  for (let y = box.top; y <= box.bottom; y++) {
+    for (let x = box.left; x <= box.right; x++) {
+      const i = (y * W + x) * 4;
+      const a = source[i + 3];
+      if (a === 0 || a === 255) continue;
+      let best = null;
+      for (let r = 1; r <= 3 && !best; r++) {
+        let bestD = Infinity;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (!inBox(nx, ny)) continue;
+            const j = (ny * W + nx) * 4;
+            if (source[j + 3] !== 255) continue;
+            const d = dx * dx + dy * dy;
+            if (d < bestD) {
+              bestD = d;
+              best = j;
+            }
+          }
+        }
+      }
+      if (best !== null) {
+        data[i] = source[best];
+        data[i + 1] = source[best + 1];
+        data[i + 2] = source[best + 2];
+        recoloured++;
+      }
+    }
+  }
+  return { cleared, recoloured };
+}
+
+const manifestPath = join(OUT, "manifest.json");
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+const round = (n) => Math.round(n * 100) / 100;
+
+for (const spec of CASES) {
+  const { data, info } = await sharp(readFileSync(join(source, spec.file))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width;
+  const H = info.height;
+  const box = solidBox(data, W, H);
+  const { cleared, recoloured } = clean(data, W, H, box);
+  const bw = box.right - box.left + 1;
+  const bh = box.bottom - box.top + 1;
+  const pad = Math.round(Math.max(bw, bh) * PAD);
+  const framed = await sharp(data, { raw: { width: W, height: H, channels: 4 } })
+    .extract({ left: box.left, top: box.top, width: bw, height: bh })
+    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+  const target = join(OUT, "media", `${spec.name}.webp`);
+  await sharp(framed)
+    .resize({ width: FIT, height: FIT, fit: "inside", withoutEnlargement: true, kernel: "lanczos3" })
+    .sharpen({ sigma: 0.8, m1: 0.6, m2: 1.4 })
+    .webp({ quality: 90, alphaQuality: 100, effort: 6, smartSubsample: true })
+    .toFile(target);
+  const { width, height } = await sharp(target).metadata();
+  const fw = bw + 2 * pad;
+  const fh = bh + 2 * pad;
+  const [l, t, r, b] = spec.cover;
+  const label = {
+    left: round(((l - box.left + pad) / fw) * 100),
+    top: round(((t - box.top + pad) / fh) * 100),
+    width: round(((r - l) / fw) * 100),
+    height: round(((b - t) / fh) * 100),
+  };
+  manifest.media[spec.name] = { width, height, label };
+  const bottomPad = round((pad / fw) * 100);
+  console.log(
+    `media/${spec.name}.webp\t${width}x${height}\t${Math.round(statSync(target).size / 1024)} KB\tobject ${bw}x${bh} (aspect ${(bw / bh).toFixed(4)})\tbottom pad ${bottomPad}% of width\tcover ${JSON.stringify(label)} (aspect ${((r - l) / (b - t)).toFixed(4)})\tcleared ${cleared} px, rim recoloured ${recoloured} px`,
+  );
+}
+
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);

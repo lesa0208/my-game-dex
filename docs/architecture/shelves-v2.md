@@ -802,7 +802,7 @@ No virtualization, new dependency or architectural change was needed.
 ### Remaining limitations
 
 - No approved label artwork exists (the registry is empty: D15). Every recess is blank.
-- The collection shelves offer labels only on SNES cartridges (`LABEL_KINDS`), while the wishlist offers them on any shell. This makes no difference while the registry is empty. It is recorded for whoever adds the first non-SNES label, and the eligibility rules are unchanged.
+- The collection shelves offer labels only on SNES cartridges (`LABEL_KINDS`), while the wishlist offers them on any shell. This makes no difference while the registry is empty. It is recorded for whoever adds the first non-SNES label, and the eligibility rules are unchanged. (Resolved in V3.1: both share one rule for every drawn shell, see [physical-media-v3.md](physical-media-v3.md).)
 - The demo-only suites (`home`, `explore`, `demo-catalog`, `sign-up-journey`) run only against the real demo, at an authorized demo integration.
 - Screenshots: on some repeat captures, light glow and image raster differ by a few pixels (GPU blending). The V2.5/V2.6 before and after sheets were identical in layout, and the differing pixels are noise or hover state.
 

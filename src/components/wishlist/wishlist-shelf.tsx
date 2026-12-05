@@ -53,7 +53,7 @@ function shelfItem(item: WishlistItem, params: WishlistParams): ShelfItem {
   const exact = item.kind === "release";
   const label =
     exact && drawn && item.release && item.platform && item.game.slug && region(item)
-      ? approvedLabelFor({ game: item.game.slug, platform: item.platform.slug, region: region(item)!, release: item.release.id }, recessAspect(drawn.kind, drawn.region))
+      ? approvedLabelFor({ game: item.game.slug, platform: item.platform.slug, region: region(item)!, release: item.release.id }, recessAspect(drawn.kind, drawn.region, drawn.variant))
       : null;
   // Only what the cabinet draws and says: the shell, its label and the title, with the target in words.
   return {

@@ -310,7 +310,8 @@ try {
   {
     await releasesTab(desk, GAMES.loose);
     check("an unknown region says so: Region unknown", (await card(desk, ids.ps2).getByRole("heading").innerText()).includes("Region unknown"));
-    check("a format with no drawn shell (a PlayStation 2 DVD): a plain shape", (await media(desk, ids.ps2)) === "placeholder");
+    // V3.1: the PlayStation 2's keep case serves every region, so even an unknown one is drawn in it (a format with no drawn shell, the Famicom cartridge, is checked in 3).
+    check("a PlayStation 2 DVD of unknown region: the platform's keep case", (await media(desk, ids.ps2)) === "shell:ps2-case:NTSC-U");
     check("only what's recorded: the format, and packaging Unknown as an editor recorded it; no product code", same(await facts(desk, ids.ps2), { Format: "DVD-ROM", Packaging: "Unknown" }) && (await code(desk, ids.ps2)) === null);
     check("nothing else is shown or invented: no More details, no edition or variant", (await card(desk, ids.ps2).locator("[data-release-more]").count()) === 0 && (await card(desk, ids.ps2).locator("[data-release-edition], [data-release-variant]").count()) === 0);
     check("the Game Boy card: the Game Boy shell and its product code", (await media(desk, ids.gb)) === "shell:gb-cart:NTSC-U" && (await code(desk, ids.gb)) === "DMG-ZZ-USA");

@@ -119,7 +119,42 @@ test("shells the art doesn't show are never substituted", () => {
   assert.deepEqual(physicalMedia("sega-saturn", "cd-rom", "ntsc-j")?.kind, "saturn-case");
   assert.equal(physicalMedia("sega-saturn", "cd-rom", null), null);
   assert.equal(physicalMedia("famicom-disk-system", "famicom-disk-card", "ntsc-j"), null);
-  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "pal"), null);
+  // V3.1: Japanese GameCube games came in a much smaller case than the North American and PAL one drawn.
+  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j"), null, "Japanese GameCube cases differ");
+  assert.equal(physicalMedia("gamecube", null, null), null, "a GameCube copy of no known region isn't given a case");
+  assert.equal(physicalMedia("playstation-3", "blu-ray-disc", "pal"), null, "no Blu-ray case yet");
+});
+
+test("V3.1: DVD-style keep cases for the PlayStation 2, Xbox, Xbox 360, GameCube, Wii and Wii U", () => {
+  const ntsc = (kind) => ({ kind, region: "NTSC-U" });
+  // The platform's own disc, or no recorded format, in every region.
+  for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) {
+    assert.deepEqual(physicalMedia("playstation-2", "dvd-rom", region), ntsc("ps2-case"));
+    assert.deepEqual(physicalMedia("playstation-2", "cd-rom", region), ntsc("ps2-case"), "early CD-ROM releases came in the same case");
+    assert.deepEqual(physicalMedia("playstation-2", null, region), ntsc("ps2-case"));
+    assert.deepEqual(physicalMedia("xbox", "dvd-rom", region), ntsc("xbox-case"));
+    assert.deepEqual(physicalMedia("xbox-360", null, region), ntsc("x360-case"));
+    assert.deepEqual(physicalMedia("wii", "wii-optical-disc", region), ntsc("wii-case"));
+    assert.deepEqual(physicalMedia("wii-u", "wii-u-optical-disc", region), ntsc("wiiu-case"));
+  }
+  // The GameCube case is the North American and PAL one only.
+  assert.deepEqual(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-uc"), ntsc("gc-case"));
+  assert.deepEqual(physicalMedia("gamecube", null, "pal"), ntsc("gc-case"));
+  // Another platform's or another kind of disc is never drawn in the case.
+  assert.equal(physicalMedia("wii", "gamecube-game-disc", "pal"), null);
+  assert.equal(physicalMedia("wii-u", "wii-optical-disc", "pal"), null);
+  assert.equal(physicalMedia("xbox", "cd-rom", "pal"), null);
+  assert.equal(physicalMedia("playstation-2", "blu-ray-disc", "pal"), null);
+  // A case colour is never inferred from the region: PAL is the standard black case. Blue only from verified packaging.
+  assert.equal(physicalMedia("playstation-2", "dvd-rom", "pal").variant, undefined);
+  assert.deepEqual(physicalMedia("playstation-2", "dvd-rom", "pal", "blue"), { kind: "ps2-case", region: "NTSC-U", variant: "blue" });
+  assert.deepEqual(physicalMedia("xbox", "dvd-rom", "pal", "blue"), ntsc("xbox-case"), "a variant a platform's case doesn't have is ignored");
+  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j", "blue"), null, "a variant never makes up for a missing case");
+  // Each platform's shelf is framed for its case.
+  assert.deepEqual(
+    ["playstation-2", "xbox", "xbox-360", "gamecube", "wii", "wii-u"].map(shelfFrame),
+    ["ps2-case", "xbox-case", "x360-case", "gc-case", "wii-case", "wiiu-case"],
+  );
 });
 
 test("one-shell platforms draw their shell in every region", () => {
@@ -147,7 +182,7 @@ test("consoles and shelf frames exist only for platforms with art", () => {
   assert.deepEqual(physicalMedia("game-boy-advance", null, "pal"), { kind: "gba-cart", region: "NTSC-U" });
   assert.deepEqual(physicalMedia("game-boy-advance", "gba-game-pak", null), { kind: "gba-cart", region: "NTSC-U" });
   assert.equal(physicalMedia("game-boy-advance", "nintendo-ds-game-card", null), null);
-  assert.equal(shelfFrame("xbox"), null);
+  assert.equal(shelfFrame("xbox-one"), null);
 });
 
 // ---------------------------------------------------------------------------
@@ -417,7 +452,12 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   assert.equal(physicalMedia("supergrafx", "hucard", "ntsc-j"), null);
   assert.equal(shelfFrame("pc-engine"), "hucard");
   // Platforms without a shell: the neutral placeholder, and no game named in any slot.
-  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-2", "pc-engine-cd", "__proto__"]) {
+  // V3.1: the keep-case platforms' displays are their cases (a GameCube's only in the North American and PAL form).
+  assert.deepEqual(drawn("playstation-2", { pal: 3 }), { kind: "ps2-case", region: "NTSC-U" });
+  assert.equal(lineup("wii").imageKind, "case");
+  assert.deepEqual(drawn("gamecube", {}), { kind: "gc-case", region: "NTSC-U" });
+  assert.equal(drawn("gamecube", { "ntsc-j": 2 }), null);
+  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-3", "pc-engine-cd", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);
@@ -425,4 +465,38 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   }
   // A placeholder SNES display (none today) would name no games either: nothing for artwork to match.
   assert.ok(featuredLineup("snes", {}, () => null).slots.every((slot) => slot.game === null));
+});
+
+// ---------------------------------------------------------------------------
+// V3.1: the prepared keep case images and their manifest entries
+// ---------------------------------------------------------------------------
+
+test("V3.1: every keep case image matches its manifest entry, keeps its own proportions and has a cover inside it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { default: sharp } = await import("sharp");
+  const root = new URL("../../assets/collection/", import.meta.url);
+  const { media } = JSON.parse(readFileSync(new URL("manifest.json", root), "utf8"));
+  const cases = ["ps2-black", "ps2-blue", "xbox", "xbox-360", "gamecube", "wii", "wii-u"];
+  const aspects = new Set();
+  for (const name of cases) {
+    const file = readFileSync(new URL(`media/${name}.webp`, root));
+    const meta = await sharp(file).metadata();
+    const entry = media[name];
+    assert.ok(entry, `${name}: in the manifest`);
+    assert.deepEqual([meta.width, meta.height], [entry.width, entry.height], `${name}: the manifest's size is the image's`);
+    assert.equal(meta.height, 600, `${name}: fitted to 600 px, as every shell`);
+    assert.ok(meta.hasAlpha, `${name}: a real alpha channel`);
+    const aspect = meta.width / meta.height;
+    assert.ok(aspect > 0.69 && aspect < 0.75, `${name}: a keep case's proportions (${aspect.toFixed(3)})`);
+    aspects.add(meta.width);
+    const { left, top, width, height } = entry.label;
+    assert.ok(left > 0 && top > 0 && left + width < 100 && top + height < 100, `${name}: the cover lies inside the case, with its plastic border around it`);
+    assert.ok(width > 80 && height > 80, `${name}: the cover is the whole front insert`);
+    // The transparent margin is the shared 3%: the corners are clear and the centre is solid.
+    const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const alpha = (x, y) => data[(y * info.width + x) * 4 + 3];
+    assert.equal(alpha(0, 0) + alpha(info.width - 1, info.height - 1) + alpha(info.width >> 1, info.height - 2), 0, `${name}: transparent margins`);
+    assert.equal(alpha(info.width >> 1, info.height >> 1), 255, `${name}: an opaque case`);
+  }
+  assert.ok(aspects.size > 1, "the cases were never stretched to one size");
 });

@@ -18,8 +18,9 @@ export type License = (typeof LICENSES)[number];
 
 /**
  * What the image shows. "label" (the M19 label pilot) is a flat, front-on scan of one release's
- * cartridge label, laid over the shell's label recess rather than shown as a photograph. It
- * always names its release and region.
+ * printed front: its cartridge label, or (V3.1) its case's front cover insert. It is laid over
+ * the shell's artwork area (the label recess, or the case's cover under its clear sleeve) rather
+ * than shown as a photograph, and always names its release and region.
  */
 export const KINDS = ["cartridge", "case", "box", "disc", "card", "label"] as const;
 export type ImageKind = (typeof KINDS)[number];

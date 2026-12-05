@@ -3,6 +3,14 @@
 **Status:** read-only planning document, 2026-12-05.
 **Source checked:** the repository at `187db43` (merge of PR #54), branch `v2-5-6-shelf-consolidation`. Every statement below was checked in that tree unless it is marked **uncertain**. Published pairings per platform come from a restored copy of the demo catalog (read-only query, 2026-12-05).
 
+**Since then (V3.1, [physical-media-v3.md](physical-media-v3.md)):**
+
+- The DVD-style keep cases are drawn for the PlayStation 2, Xbox, Xbox 360, GameCube (North America and PAL only), Wii and Wii U.
+- The models are defined in one place (`SHELLS` and `KINDS` in `media-shells.ts`), and the bottom padding moved there from `game-cabinet.tsx`.
+- The `LABEL_KINDS` inconsistency is resolved: the collection and the wishlist share one artwork rule for every drawn shell.
+
+The rest of this inventory describes the tree before V3.1.
+
 ---
 
 ## 1. How shells work today

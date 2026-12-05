@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ConsoleArt } from "@/components/shelf/console-art";
-import { shellFor } from "@/components/shelf/media-shells";
+import { mediaObject, shellFor } from "@/components/shelf/media-shells";
 import { CREDIT_SOURCE_DOT, CREDIT_SOURCE_NAME } from "@/components/games/credit-source";
 import type { Credit, CreditSource } from "@/features/catalog/credits";
 import { gameKindLabel } from "@/features/catalog/format";
@@ -148,20 +148,28 @@ export function GameArtwork({
   const frame = platform ? shelfFrame(platform.slug) : null;
   const shell = frame ? shellFor(frame, SHELL_REGION[region ?? ""] ?? "NTSC-U") : null;
   const noun = frame?.endsWith("case") ? "case" : "cartridge";
+  const tall = frame !== null && mediaObject(frame) === "keep-case";
   return (
     <figure className="flex flex-col items-center" data-game-image="none">
       <div className="relative flex aspect-[4/3] w-full items-center justify-center">
         <span aria-hidden="true" className="absolute inset-[6%] rounded-full bg-[radial-gradient(closest-side,rgb(196_181_253/0.14),transparent)]" />
         <span aria-hidden="true" className="absolute inset-x-[16%] bottom-[5%] h-5 rounded-[50%] bg-black/70 blur-xl" />
         {shell ? (
-          <div className="relative w-[92%] max-w-[22rem] drop-shadow-[0_28px_36px_rgb(0_0_0/0.65)]" data-neutral-shell="">
+          <div
+            className="relative w-[92%] max-w-[22rem] drop-shadow-[0_28px_36px_rgb(0_0_0/0.65)]"
+            data-neutral-shell=""
+            // V3.1: a tall keep case is sized by the stage's height (with the same 8% margin), so it stays inside it.
+            style={tall ? { width: `${(69 * shell.image.width) / shell.image.height}%` } : undefined}
+          >
             <Image src={shell.image} alt="" sizes="(min-width: 1280px) 22rem, (min-width: 768px) 17rem, 70vw" priority className="block h-auto w-full opacity-90 grayscale-[30%]" />
-            {/* The label recess, blank: no title, no generated art, no words. */}
-            <div
-              aria-hidden="true"
-              className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]"
-              style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%`, borderRadius: shell.radius }}
-            />
+            {/* The label recess, blank: no title, no generated art, no words. A keep case shows its own empty insert. */}
+            {shell.blank === "insert" ? null : (
+              <div
+                aria-hidden="true"
+                className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]"
+                style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%`, borderRadius: shell.radius }}
+              />
+            )}
           </div>
         ) : (
           <div aria-hidden="true" className="relative aspect-[3/4] w-[52%] max-w-[14rem] rounded-lg border border-white/10 bg-[linear-gradient(160deg,#2a2536,#17141f)] shadow-[0_28px_36px_rgb(0_0_0/0.6)]" data-neutral-shell="" />

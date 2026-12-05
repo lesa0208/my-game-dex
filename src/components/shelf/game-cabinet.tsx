@@ -8,7 +8,7 @@ import type { MediaKind, ShelfItem } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
 import { GameMedia } from "./game-media";
-import { shelfShape } from "./media-shells";
+import { bottomPadFor, shelfShape } from "./media-shells";
 import { SHELF_TEXTURES, ShelfFixture, ShelfFooting, WoodBoard } from "./open-shelf";
 
 /**
@@ -38,16 +38,9 @@ export function GameCabinet({ children, className }: { children: React.ReactNode
 const NOT_RECORDED = "Not recorded";
 
 /**
- * The transparent margin under each shell's object in its image, as a percentage of the image's
- * width (measured on src/assets/collection/media: 17px under a 600px-wide SNES cartridge, 18 under
- * the 519px Game Boy cartridge, 17 under the 394px HuCard, ...).
+ * The transparent margin under a placeholder, as a percentage of its width; a shell's own margin
+ * is in its model (bottomPadFor, media-shells.ts).
  */
-const SHELL_BOTTOM_PAD: Partial<Record<string, number>> = {
-  "gb-cart": 3.47,
-  hucard: 4.31,
-  "n64-cart": 3.0,
-  "nes-cart": 3.01,
-};
 const DEFAULT_SHELL_PAD = 2.83;
 
 /** What tells a copy apart from other copies of the same game: its region and completeness. */
@@ -286,7 +279,7 @@ export function CabinetView({
     return (s.height * s.aspect) / widest;
   };
   const widthOf = (item: ShelfItem) => (frame ? undefined : `${share(item) * 100}%`);
-  const ownPad = (item: ShelfItem) => SHELL_BOTTOM_PAD[item.media?.kind ?? ""] ?? DEFAULT_SHELL_PAD;
+  const ownPad = (item: ShelfItem) => (item.media ? bottomPadFor(item.media) : DEFAULT_SHELL_PAD);
   /** The shell's transparent bottom margin as a percentage of its bay's width (it is narrower on a mixed shelf). */
   const shellPad = (item: ShelfItem, framed: MediaKind | null) => (framed ? ownPad(item) : ownPad(item) * share(item)).toFixed(3);
   const physical = presentation === "physical";

@@ -191,20 +191,20 @@ async function toItems(entries: CollectionEntry[]): Promise<ShelfItem[]> {
   });
 }
 
-/** The label pilot covers the SNES cartridge only. */
-const LABEL_KINDS: ReadonlySet<MediaKind> = new Set(["snes-cart"]);
-
 /**
- * The label pilot: the approved label of exactly this copy's release, in its own region, drawn
- * on its cartridge, or null. Only a copy that names its release and whose region is known can
- * have one; an unidentified or private copy never does, and nothing is inferred from the game.
+ * The label pilot: the approved artwork of exactly this copy's release, in its own region, drawn
+ * in its shell's artwork area (a cartridge's label, a case's front cover), or null. Only a copy
+ * that names its release and whose region is known can have one; an unidentified or private copy
+ * never does, and nothing is inferred from the game. V3.1: every drawn shell is eligible, as on
+ * the wishlist (the pilot was limited to the SNES cartridge here before), and the artwork must
+ * fit the shell's artwork area (recessAspect) on both.
  */
 function releaseLabel(entry: CollectionEntry, item: ShelfItem) {
   const region = regionOf(entry);
-  if (!item.media || !LABEL_KINDS.has(item.media.kind) || item.privateGame || entry.identity !== "release" || !entry.release || !entry.game?.slug || !region) return null;
+  if (!item.media || item.privateGame || entry.identity !== "release" || !entry.release || !entry.game?.slug || !region) return null;
   return approvedLabelFor(
     { game: entry.game.slug, platform: entry.release.platform.slug, region: region.code, release: entry.release.id },
-    recessAspect(item.media.kind, item.media.region),
+    recessAspect(item.media.kind, item.media.region, item.media.variant),
   );
 }
 
