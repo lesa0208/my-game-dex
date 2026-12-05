@@ -9,7 +9,28 @@
 - The models are defined in one place (`SHELLS` and `KINDS` in `media-shells.ts`), and the bottom padding moved there from `game-cabinet.tsx`.
 - The `LABEL_KINDS` inconsistency is resolved: the collection and the wishlist share one artwork rule for every drawn shell.
 
-The rest of this inventory describes the tree before V3.1.
+V3.1 is completed (approved at f6323fa). The seven DVD-style assets now in production:
+
+| Asset | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `ps2-black.webp` | `ps2-case` (standard) | PlayStation 2 | all | integrated |
+| `ps2-blue.webp` | `ps2-case`, variant `blue` | PlayStation 2 | only from verified packaging (none recorded yet) | integrated, not selected in production |
+| `xbox.webp` | `xbox-case` | Xbox | all | integrated |
+| `xbox-360.webp` | `x360-case` | Xbox 360 | all | integrated |
+| `gamecube.webp` | `gc-case` | GameCube | North America, PAL | integrated; Japanese copies keep the placeholder |
+| `wii.webp` | `wii-case` | Wii | all | integrated |
+| `wii-u.webp` | `wiiu-case` | Wii U | all | integrated; real height unverified |
+
+Open points carried forward:
+
+- Japanese GameCube packaging (no model yet).
+- The Wii U case's physical dimensions are unverified.
+- PS2 packaging colour variants aren't recorded in the catalog.
+- Early Japanese PS2 CD packaging isn't verified.
+- The Xbox embossed text and how it meets artwork.
+- No authentic artwork exists until D15 is resolved.
+
+The sections below still describe the tree before V3.1. Their "missing" lists for these six platforms are superseded by the table above.
 
 ---
 

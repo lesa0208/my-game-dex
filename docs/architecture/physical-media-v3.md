@@ -4,7 +4,9 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 
 | Batch | Scope | Status |
 | --- | --- | --- |
-| V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | ready for review |
+| V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | approved (f6323fa), completed |
+
+Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
 ## V3.1: DVD-style keep cases
 
@@ -162,6 +164,6 @@ Every renderer draws through `GameMedia` or `shellFor`: the cabinet, the wishlis
 - **The Wii U case's real height is unconfirmed.** It is drawn as a 190 mm keep case.
 - **There is no Japanese GameCube case**, so those copies get the placeholder.
 - **Packaging variants aren't recorded in the catalog** (case colour, Platinum Hits silver, PAL Platinum, Classics, special editions). The blue PS2 case is supported but never selected in production.
-- **The Xbox "XBOX" band** is moulded in the reference. A cover scan that has its own printed header would sit under it, which needs a product decision once real covers exist.
+- **The Xbox "XBOX" band** is moulded in the reference and kept (product decision). A cover scan that has its own printed header would sit under it; this is reevaluated once authentic approved artwork exists.
 - **The PS2's early Japanese CD-ROM packaging** isn't verified case by case.
 - **Production shows no artwork** until D15 is resolved and approved artwork exists.
