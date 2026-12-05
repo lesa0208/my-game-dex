@@ -15,7 +15,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
 | V2.3 | Physical game collection cabinet | approved (V2.3f bd914c3, V2.3g d700dcc), completed |
 | V2.4 | Wishlist shelf integration | approved (d1acadc), completed |
-| V2.5 + V2.6 | Combined: shelf architecture consolidation, outdated tests, durable checks and V2 closure (visual refinement moved to V6) | ready for final approval |
+| V2.5 + V2.6 | Combined: shelf architecture consolidation, outdated tests, durable checks and V2 closure (visual refinement moved to V6) | approved (476db1e), completed |
 
 ## V2.1 prototype
 
@@ -803,12 +803,12 @@ No virtualization, new dependency or architectural change was needed.
 
 - No approved label artwork exists (the registry is empty: D15). Every recess is blank.
 - The collection shelves offer labels only on SNES cartridges (`LABEL_KINDS`), while the wishlist offers them on any shell. This makes no difference while the registry is empty. It is recorded for whoever adds the first non-SNES label, and the eligibility rules are unchanged.
-- The demo-only suites (`home`, `explore`, `demo-catalog`, `sign-up-journey`) run their corrected checks only at the next authorized demo integration.
+- The demo-only suites (`home`, `explore`, `demo-catalog`, `sign-up-journey`) run only against the real demo, at an authorized demo integration.
 - Screenshots: on some repeat captures, light glow and image raster differ by a few pixels (GPU blending). The V2.5/V2.6 before and after sheets were identical in layout, and the differing pixels are noise or hover state.
 
 ### V2 closed
 
-V2.1 to V2.4 are approved and merged. V2.5 and V2.6 are ready for final approval. The visual backlog is in the V6 section above, and the physical media work is in the V3 inventory.
+V2.1 to V2.6 are approved and merged, and the V2 milestone is complete. The documented performance limits are accepted for now. The visual backlog is in the V6 section above, and the physical media work is in the V3 inventory.
 
 ## Future: System Collection Hero
 

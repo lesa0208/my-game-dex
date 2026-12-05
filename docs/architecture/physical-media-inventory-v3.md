@@ -366,6 +366,6 @@ Recommended order:
    - A dedicated Super Famicom image.
    - Double-depth PS1 case. This needs `physicalMedia` to read `packaging_code`, so it is a signature change.
    - Big boxes, if ever wanted.
-   - Widen `LABEL_KINDS` beyond the SNES once any approved label exists.
+   - Widen `LABEL_KINDS` beyond the SNES once any approved label exists. This collection versus wishlist inconsistency must be resolved during the physical media expansion.
 
 **Independent of all of the above:** labels stay blank everywhere until D15 is resolved and a real verified release with a rights-cleared scan exists. V3 models cannot change that.
