@@ -204,8 +204,10 @@ try {
 
   section("13. Systems and their shelves");
   await page.goto(`${ORIGIN}/collection/systems`, { waitUntil: "networkidle" });
-  const systems = await mainText(page);
-  check("Systems shows the SNES, the Mega Drive and the PlayStation", ["SNES", "Mega Drive", "PS1"].every((s) => systems.includes(s)), systems.slice(0, 200));
+  // V1: each system is a card linking to its shelf, named by its logo's alt text and sr-only names
+  // (the mark is an image, so the names aren't in the visible text). Each must be there by name.
+  const named = async (slug, name) => (await page.locator(`main a[href="/collection/systems/${slug}"]`).and(page.getByRole("link", { name: new RegExp(name, "i") })).count()) === 1;
+  check("Systems shows the SNES, the Mega Drive and the PlayStation", (await named("snes", "SNES")) && (await named("mega-drive", "Mega Drive")) && (await named("playstation", "PS1")), (await mainText(page)).slice(0, 200));
   for (const [slug, title] of [["snes", "Super Mario World"], ["mega-drive", "Sonic the Hedgehog"], ["playstation", "Crash Bandicoot"]]) {
     await page.goto(`${ORIGIN}/collection/systems/${slug}`, { waitUntil: "networkidle" });
     check(`the ${slug} shelf holds ${title}`, (await mainText(page)).includes(title));

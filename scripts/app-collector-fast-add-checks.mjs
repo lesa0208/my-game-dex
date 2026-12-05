@@ -142,6 +142,18 @@ async function toSteps(page) {
 
 async function audit(page, name) {
   if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({ content: axeSource });
+  // V2.5: audit the page where it comes to rest. After a PageDown the page is still scrolling
+  // smoothly. When a frame caught the breadcrumb with only part of it below the sticky header, axe
+  // measured that part and reported the link's target size (an offset of 32 or 80 px on a phone).
+  // At the top and where PageDown comes to rest, it passes. So wait until the scroll position
+  // stops changing (up to 4 s).
+  await page.evaluate(async () => {
+    let last = -1;
+    for (let i = 0; i < 40 && window.scrollY !== last; i += 1) {
+      last = window.scrollY;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  });
   const found = await page.evaluate(async () => {
     const run = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, resultTypes: ["violations"] });
     return run.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${v.impact} ${v.id} ${String(v.nodes[0]?.target ?? "")}`);
