@@ -14,7 +14,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
 | V2.3 | Physical game collection cabinet | approved (V2.3f bd914c3, V2.3g d700dcc), completed |
-| V2.4 | Wishlist shelf integration | integrated (the wishlist in the cabinet), awaiting visual and functional approval |
+| V2.4 | Wishlist shelf integration | approved (d1acadc), completed |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
 
@@ -535,11 +535,18 @@ These refinements were noted during V2.3 and none of them blocks it. They move t
 
 The V2.2 deferred refinements above are also candidates for V6.
 
-Noted during V2.4 (the wishlist cabinet), also for V6:
+Noted during V2.4 (the wishlist cabinet), accepted by the product owner as V6 items:
 
-- On a mixed shelf, small shells (Game Boy Advance, Game Boy) stand much smaller than SNES cartridges and PlayStation cases. This is their real relative size, and at three columns on a phone their titles are cut short sooner.
+- The relative visual sizes of Game Boy and Game Boy Advance cartridges in mixed-platform cabinets. They are their real relative size, so they stand much smaller than SNES cartridges and PlayStation cases.
 - A row that holds a PlayStation case is taller than a row of cartridges, so a mixed wishlist's rows differ in height.
-- The neutral placeholder (any version, or a target with no model) is a plain dark box next to detailed shells.
+- The neutral physical model placeholder's presentation: a plain dark box next to detailed shells.
+- Long titles cut short on narrow screens. At three columns on a phone, small shells' titles are cut sooner.
+- The vertical space the wishlist's search and filters take on mobile.
+- The wishlist's heading and decorative presentation.
+- Telling several wishes for the same game apart visually. Today they differ only in their shell and in the link's words.
+- Global typography, spacing, cabinet alignment, lighting and visual consistency.
+
+Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
 ## V2.4: the wishlist in the cabinet
 
@@ -562,6 +569,23 @@ The wishlist's Shelf view is the approved cabinet, through the same component an
 - **Title only.** No target, minimum, priority, edition, heart or ownership words are drawn. The List view and each wish's page keep all of them. Hover and focus show the full title alone.
 - **Screen readers.** Each wish's link says its title and then what it wants, in words ("Super Metroid: SNES, PAL, any edition, complete in box or better"). Repeated titles also say "wish 2 of 4". An owned wish adds "(you own a copy that meets this wish)".
 - **Management.** Each wish is one link to its own page (edit, upgrade, remove, the game). There are no hover-only controls. Search, filters, sorting, the Shelf/List links and the pages of 30 are unchanged.
+
+### Platform-only wishes: model or placeholder
+
+A wish that names only a platform is drawn by `physicalMedia(platform, null, null)`, the same rule as a collector's copy with no region recorded. It uses the platform's model whenever that one model is unambiguous, and the neutral placeholder only where the shell depends on the region. Evaluated on the merged code:
+
+| Platform | Platform-only wish | Why |
+| --- | --- | --- |
+| Nintendo 64, Game Boy, Game Boy Advance | its cartridge | one shell in every region |
+| PlayStation | its jewel case | one case model for every region |
+| SNES | placeholder | the North American cartridge differs from the PAL and Japanese one |
+| NES | placeholder | the NES Game Pak differs from the Famicom cartridge |
+| Mega Drive | placeholder | the Genesis and PAL shell differs from the Japanese one |
+| Saturn | placeholder | only the Japanese and PAL case is drawn; the North American case differs |
+| PC Engine | placeholder | a HuCard or a CD is decided by the recorded format |
+| PlayStation 2 and platforms with no model | placeholder | no model yet (V3) |
+
+So the placeholder is intentional where choosing a model would mean choosing a region the wish doesn't name. The integration checks confirm both cases: the Game Boy platform wish is drawn as the Game Boy cartridge, and the SNES and Mega Drive platform wishes are drawn as placeholders. Broader model work stays in V3.
 
 ### The ownership star
 
