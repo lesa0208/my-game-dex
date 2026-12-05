@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | V2.3f approved (bd914c3); V2.3g integrated into the collection's system shelves, awaiting visual and functional approval |
+| V2.3 | Physical game collection cabinet | approved (V2.3f bd914c3, V2.3g d700dcc), completed |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -509,7 +509,31 @@ On a production build, on the scratch stack with a fresh copy of the demo (resto
 
 **A changed check.** `app:private-games-checks` required a private marker and "private game, only you can see it" on the shelf. The product owner's V2.3g brief removes private-game text from the shelf, so it now requires that nothing on the shelf says private; its List-view check (the copy marked Private) is unchanged.
 
-**Existing failures, not from V2.3g.** On the scratch copy of the demo, `app:statistics-checks` fails 5 checks that read the Systems tiles' screen-reader text in its pre-V1 form, and `app:wishlist-checks` fails 1 search check (79–85 ms, but not 30 results on this data). Both fail identically on a build of bd914c3, and neither page changed. `app:home-checks`, `app:explore-checks`, `app:sign-up-journey-checks` and `app:demo-catalog-checks` run only against the real demo, which this step doesn't touch, so they weren't run.
+**Existing failures, not from V2.3g.** On the scratch copy of the demo, `app:statistics-checks` fails 5 checks that read the Systems tiles' screen-reader text in its pre-V1 form, and `app:wishlist-checks` fails 1 search check (79–85 ms, but not 30 results on this data). Both fail identically on a build of bd914c3 and on a build of `main` (17a81db, before V2.3), and neither page changed. The statistics checks look for the M16 tile markup (`…</span><span class="sr-only">, <name></span>`), which the V1 system cards replaced. The wishlist check requires exactly one page of 30 results for a search, and on the demo catalog the search doesn't return that. `app:home-checks`, `app:explore-checks`, `app:sign-up-journey-checks` and `app:demo-catalog-checks` run only against the real demo, which this step doesn't touch, so they weren't run.
+
+## Accepted state (V2.3, 2026-12-05)
+
+The product owner approved V2.3g at d700dcc and closed V2.3 without further visual refinement. The accepted physical game cabinet:
+
+- **One component.** `CabinetView` in `game-cabinet.tsx`, with the approved preset `APPROVED_CABINET` (physical media, titles, no details), rendered by `ShelfBrowser`'s Shelf view.
+- **Where.** Every system collection page (`/collection/systems/<platform>`) and the sample shelf preview. The V1 system cards, the V2.2 open shelves, the wishlist (V2.4), the List view, All Games and Home are unchanged.
+- **What it shows.** Each copy's physical media and its title, nothing else: no region, completeness, condition, copy number, purchase, private-game text, favourite or ownership star. Screen readers can tell repeated copies of one game apart.
+- **Behaviour.** Search, sorting, filters, the Shelf and List switch and Show more are unchanged, and every copy is its own link.
+
+## V6: Global Visual Polish (deferred)
+
+These refinements were noted during V2.3 and none of them blocks it. They move to V6, which reviews the whole application together once the major visual components exist. None is implemented yet, and none is a reason to reopen V2.3.
+
+- The cabinet's alignment with the surrounding page content, including the frame's outward extension (5 px a side on desktop, 1 px on phones).
+- The cabinet's final proportions and the details of its wood construction.
+- Lighting, reflections and contact shadows.
+- The title overlay's typography, spacing and transparency.
+- Mobile visual refinements.
+- Partially occupied shelves.
+- The empty collection presentation.
+- Consistency between the system cards, open shelves, physical game cabinets, the wishlist, headers and the rest of the application.
+
+The V2.2 deferred refinements above are also candidates for V6.
 
 ## Future: System Collection Hero
 
