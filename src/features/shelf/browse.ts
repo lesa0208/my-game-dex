@@ -2,8 +2,37 @@
 // the visual preview (sample data) and the signed-in collector's real copies. No imports
 // with the "@/" alias, so `npm run shelf:test` can load it directly.
 
-/** How a system's games are physically stored, which decides how they are drawn. */
-export type MediaKind = "snes-cart" | "nes-cart" | "gb-cart" | "gba-cart" | "n64-cart" | "md-cart" | "hucard" | "ps1-case" | "saturn-case";
+/**
+ * How a system's games are physically stored, which decides how they are drawn. A case's id
+ * ends in "-case" (V3.1: the DVD-style keep cases of the PlayStation 2, Xbox, Xbox 360,
+ * GameCube, Wii and Wii U).
+ */
+export type MediaKind =
+  | "snes-cart"
+  | "nes-cart"
+  | "gb-cart"
+  | "gba-cart"
+  | "n64-cart"
+  | "md-cart"
+  | "hucard"
+  | "ps1-case"
+  | "saturn-case"
+  | "ps2-case"
+  | "xbox-case"
+  | "x360-case"
+  | "gc-case"
+  | "wii-case"
+  | "wiiu-case";
+
+/**
+ * The shell an item is drawn in. `variant` names a packaging variant of the kind's case (the
+ * PlayStation 2's blue case): only ever set from verified packaging, never guessed from the
+ * region; without it the kind's standard shell is drawn.
+ */
+export type DrawnMedia = { kind: MediaKind; region: Region; variant?: CaseVariant };
+
+/** Packaging variants a case can be drawn in (V3.1: the blue PlayStation 2 case). */
+export type CaseVariant = "blue";
 
 /** A console drawing in src/components/shelf/console-art.tsx. */
 export type ConsoleKind =
@@ -62,7 +91,7 @@ export type ShelfItem = {
   href: string;
   title: string;
   /** The shell it is drawn in. Null when the physical format isn't known: drawn as a neutral placeholder. */
-  media: { kind: MediaKind; region: Region } | null;
+  media: DrawnMedia | null;
   /** Seeds the placeholder label art, so an item's label never changes between renders. */
   labelSeed: string;
   favorite: boolean;

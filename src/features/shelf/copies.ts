@@ -8,7 +8,7 @@
 
 import type { PickerRelease, ReleasePicker } from "../catalog/types";
 import type { CollectionEntry, CopyClaim, CopyRelease, CopyStatus } from "../collection/types";
-import type { ConsoleKind, MediaKind, Region, ShelfItem } from "./browse";
+import type { CaseVariant, ConsoleKind, DrawnMedia, MediaKind, ShelfItem } from "./browse";
 
 // ---------------------------------------------------------------------------
 // Consoles and shells
@@ -90,6 +90,12 @@ const FRAMES: Record<string, MediaKind> = {
   "pc-engine": "hucard",
   playstation: "ps1-case",
   "sega-saturn": "saturn-case",
+  "playstation-2": "ps2-case",
+  xbox: "xbox-case",
+  "xbox-360": "x360-case",
+  gamecube: "gc-case",
+  wii: "wii-case",
+  "wii-u": "wiiu-case",
 };
 
 export function shelfFrame(platform: string): MediaKind | null {
@@ -101,15 +107,42 @@ const NORTH_AMERICA = "ntsc-uc";
 const JAPAN = "ntsc-j";
 const PAL = "pal";
 
-type Drawn = { kind: MediaKind; region: Region };
+type Drawn = DrawnMedia;
+
+/**
+ * V3.1: platforms whose games were sold in a DVD-style keep case. A copy is drawn in it when
+ * its format is the platform's own disc (or not recorded: the platform has no other retail
+ * packaging in these regions) and its region is one the case is right for (`regions` null:
+ * every region, recorded or not). The case stands for the platform's standard packaging;
+ * a release's own case colour is never inferred from its region.
+ */
+const KEEP_CASES: Readonly<Record<string, { kind: MediaKind; formats: readonly string[]; regions: readonly string[] | null; variants?: readonly CaseVariant[] }>> = {
+  // DVD-ROM and the early CD-ROM releases alike. Black is the standard case; blue (some later PAL releases, among others) only from verified packaging.
+  "playstation-2": { kind: "ps2-case", formats: ["dvd-rom", "cd-rom"], regions: null, variants: ["blue"] },
+  xbox: { kind: "xbox-case", formats: ["dvd-rom"], regions: null },
+  "xbox-360": { kind: "x360-case", formats: ["dvd-rom"], regions: null },
+  // North American and PAL copies; Japanese GameCube games came in a much smaller case (about 149 × 107 mm), not drawn yet.
+  gamecube: { kind: "gc-case", formats: ["gamecube-game-disc"], regions: [NORTH_AMERICA, PAL] },
+  wii: { kind: "wii-case", formats: ["wii-optical-disc"], regions: null },
+  "wii-u": { kind: "wiiu-case", formats: ["wii-u-optical-disc"], regions: null },
+};
 
 /**
  * The shell a copy is drawn in, from its platform, its release's media format (null for
  * an unidentified copy or a release without one) and its region code (null: not known).
- * Null when the record doesn't decide it.
+ * Null when the record doesn't decide it. `caseVariant` is a packaging variant known from the
+ * release's verified packaging (the blue PlayStation 2 case); nothing records one yet, so
+ * without it every case is the platform's standard one.
  */
-export function physicalMedia(platform: string, format: string | null, region: string | null): Drawn | null {
+export function physicalMedia(platform: string, format: string | null, region: string | null, caseVariant: CaseVariant | null = null): Drawn | null {
   const generic = format === null || format === "rom-cartridge";
+  const keepCase = Object.hasOwn(KEEP_CASES, platform) ? KEEP_CASES[platform]! : null;
+  if (keepCase) {
+    if (format !== null && !keepCase.formats.includes(format)) return null;
+    if (keepCase.regions && (region === null || !keepCase.regions.includes(region))) return null;
+    const variant = caseVariant && keepCase.variants?.includes(caseVariant) ? caseVariant : null;
+    return variant ? { kind: keepCase.kind, region: "NTSC-U", variant } : { kind: keepCase.kind, region: "NTSC-U" };
+  }
   switch (platform) {
     case "snes":
       // M11b-1b records the two shells as formats; the generic cartridge follows the region.

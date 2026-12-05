@@ -15,6 +15,12 @@
  *   where a qualifying copy (by target and minimum completeness) is owned, never in My Collection;
  *   long-title hover and focus without shifting anything; a single tap opens an item, nothing stays
  *   expanded; no transitions with reduced motion; empty states; axe WCAG 2.2 AA.
+ * - V3.1 keep cases: each keep-case platform's shelf in its case (the GameCube's Japanese and
+ *   region-unknown copies the placeholder), marked as the platform's representative case with no
+ *   colour inferred; Recently Added with the taller cases on one baseline, inside the shelf; axe.
+ *   (A wish names a platform its game is published on, and publishing one needs a published
+ *   release, which the fixture's games don't have on these platforms: the wishes' keep-case
+ *   models are covered by shelf:test's physicalMedia rules.)
  *
  * On fictional games (scripts/fixtures/catalog-search-fixture.sql), so it doesn't depend on any
  * catalog, and on a copy of the demo catalog too.
@@ -380,6 +386,65 @@ async function touchAndMotion(user) {
   await page.context().close();
 }
 
+// --- V3.1: DVD-style keep cases --------------------------------------------------------------------
+
+const KEEP_CASES = [
+  ["playstation-2", "ps2-case"],
+  ["xbox", "xbox-case"],
+  ["xbox-360", "x360-case"],
+  ["gamecube", "gc-case"],
+  ["wii", "wii-case"],
+  ["wii-u", "wiiu-case"],
+];
+const KEEP_TITLES = ["ClayBoxer Turbo", "Quiet Meadow", "Starfall Odyssey", "Twin Harbor", "Neon Drift Racing", "Echoes of Tessaly", "The Crystal Warden"];
+
+/** A collector with seven copies on each keep-case platform (two Japanese or region-unknown GameCube copies among them). */
+async function keepCaseCollector() {
+  const user = await collector("slk");
+  for (const [slug] of KEEP_CASES) {
+    for (const [i, title] of KEEP_TITLES.entries()) {
+      const region = slug === "gamecube" ? ["ntsc-uc", "pal", "ntsc-uc", "pal", "ntsc-uc", "ntsc-j", null][i] : ["ntsc-uc", "pal", "ntsc-j", null, "pal", "ntsc-uc", "pal"][i];
+      await claim(user, title, slug, region, i % 2 ? { completeness: "loose" } : {});
+    }
+  }
+  return user;
+}
+
+async function keepCases(user) {
+  section("V3.1 keep cases (the six platforms' shelves, Recently Added)");
+  const COPY = /^\/collection\/[0-9a-f-]{36}$/;
+  for (const vw of [320, 390, 1024, 1440]) {
+    const page = await signIn(user, vw);
+    for (const [slug, kind] of KEEP_CASES) {
+      await go(page, `/collection/systems/${slug}`);
+      const m = await measure(page);
+      structure(m, slug, vw, KEEP_TITLES.length, COPY);
+      const cases = m.media.filter((x) => x === `${kind}:NTSC-U`).length;
+      const expected = slug === "gamecube" ? KEEP_TITLES.length - 2 : KEEP_TITLES.length;
+      check(`${slug} ${vw}: its copies stand in its keep case${slug === "gamecube" ? ", Japanese and region-unknown ones the placeholder" : ""}`, cases === expected && m.media.length - cases === KEEP_TITLES.length - expected, m.media.join());
+      const marks = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media, e.dataset.mediaBasis ?? "", e.dataset.mediaVariant ?? ""]));
+      check(`${slug} ${vw}: each case marked as the platform's representative case, no colour variant inferred`, marks.every(([media, basis, variant]) => variant === "" && (media === "placeholder" ? basis === "" : basis === "representative")));
+      if (vw === 390 || vw === 1440) {
+        const violations = await axe(page);
+        check(`${slug} ${vw}: axe finds no WCAG 2.2 AA violations`, violations.length === 0, violations.join(", "));
+      }
+    }
+    // Recently Added: the keep cases are all one height, on one baseline with the others, inside the shelf.
+    await go(page, "/home");
+    const recent = await page.$$eval("[data-recent-shelf] li", (lis) =>
+      lis.map((li) => {
+        const m = li.querySelector("[data-media]");
+        const r = (m.querySelector("img") ?? m).getBoundingClientRect();
+        return { media: m.dataset.media, top: r.top, bottom: r.bottom, h: r.height, shelf: li.closest("ul").getBoundingClientRect().top };
+      }),
+    );
+    const tall = recent.filter((r) => /^(ps2|xbox|x360|gc|wii|wiiu)-case/.test(r.media));
+    check(`recently added ${vw}: keep cases on the shelf, all one height`, tall.length > 0 && Math.max(...tall.map((r) => r.h)) - Math.min(...tall.map((r) => r.h)) < 1.5, String(tall.length));
+    check(`recently added ${vw}: one baseline, nothing rising out of the shelf`, Math.max(...recent.map((r) => r.bottom)) - Math.min(...recent.map((r) => r.bottom)) < 12 && recent.every((r) => r.top >= r.shelf - 1));
+    await page.context().close();
+  }
+}
+
 async function empties(user) {
   section("Empty states");
   for (const vw of [390, 1440]) {
@@ -445,6 +510,7 @@ try {
   await wishlistCabinet(wishes, W);
   await touchAndMotion(shelves);
   await empties(empty);
+  await keepCases(await keepCaseCollector());
   check("the longest title was cut short at rest at some width, so expanding it was checked", truncatedSeen > 0, String(truncatedSeen));
   check("nothing on any wish changed because of ownership", Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(wishes.id)};`)) === W.length);
 } catch (error) {
@@ -456,7 +522,7 @@ try {
   psql(`delete from public.wishlist_items where owner_id in (${ids});`);
   psql(`delete from public.collection_items where owner_id in (${ids});`);
   const deleted = await deleteUsers();
-  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%');");
+  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%');");
   if (deleted.length) {
     psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${deleted.map(sql).join(",")}) or target_profile_id in (${deleted.map(sql).join(",")}); commit;`);
   }

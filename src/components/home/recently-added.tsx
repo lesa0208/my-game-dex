@@ -29,6 +29,8 @@ export function RecentlyAdded({ recent }: { recent: RecentGame[] | null }) {
       </p>
     );
   }
+  // The stage is a Saturn case's height. V3.1: a DVD-style keep case (1.12 stages tall) rises into
+  // the shelf's top padding, so every other item keeps its approved size and the row its height.
   return (
     <>
       <Cabinet>

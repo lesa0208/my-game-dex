@@ -60,11 +60,13 @@ export function ReleaseMedia({ release, image }: { release: PickerRelease; image
         <span className="absolute inset-x-[18%] bottom-[6%] h-3 rounded-[50%] bg-black/60 blur-md" />
         <div className="relative drop-shadow-[0_14px_18px_rgb(0_0_0/0.55)]" style={{ width: fitWidth(shell.image.width / shell.image.height) }}>
           <Image src={shell.image} alt="" sizes="(min-width: 640px) 13rem, 60vw" draggable={false} className="block h-auto w-full opacity-90 grayscale-[30%]" />
-          {/* The label recess, blank: no title, no generated art, no words. */}
-          <div
-            className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]"
-            style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%`, borderRadius: shell.radius }}
-          />
+          {/* The label recess, blank: no title, no generated art, no words. A keep case shows its own empty insert. */}
+          {shell.blank === "insert" ? null : (
+            <div
+              className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]"
+              style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%`, borderRadius: shell.radius }}
+            />
+          )}
         </div>
       </div>
     );

@@ -1,6 +1,6 @@
 import type { ImageKind } from "@/features/media/game-images";
 
-import type { MediaKind, Region } from "./browse";
+import type { DrawnMedia, MediaKind, Region } from "./browse";
 
 // The featured display at the top of every system's shelf: seven of the platform's physical
 // items (cartridges or cases) overlapping on a lit wooden shelf. Purely decorative: it is not
@@ -20,7 +20,7 @@ import type { MediaKind, Region } from "./browse";
 // docs/architecture/featured-shelf-hero.md lists what is still needed.
 
 /** How the shelves decide a copy's shell: physicalMedia in copies.ts. */
-export type MediaFor = (platform: string, format: string | null, region: string | null) => { kind: MediaKind; region: Region } | null;
+export type MediaFor = (platform: string, format: string | null, region: string | null) => DrawnMedia | null;
 
 /** One item in the display. */
 export type FeaturedSlot = {
@@ -36,7 +36,7 @@ export type FeaturedLineup = {
   /** Its catalog region code ("pal"): an approved photo must be of this region. */
   region: string;
   /** The shell every item is drawn in, or null for the neutral placeholder (no accurate shell). */
-  media: { kind: MediaKind; region: Region } | null;
+  media: DrawnMedia | null;
   /** What an approved photo must show: the cartridge itself, or the case. */
   imageKind: ImageKind;
   /** Seven slots, left to right; the middle one is the display's focal point. */
@@ -76,7 +76,8 @@ const GAMES: Readonly<Record<string, Readonly<Partial<Record<Region, readonly st
   },
 };
 
-const CASES: ReadonlySet<MediaKind> = new Set(["ps1-case", "saturn-case"]);
+/** Disc games are drawn as their case: every case kind's id ends in "-case" (MediaKind). */
+const isCase = (kind: MediaKind) => kind.endsWith("-case");
 
 /**
  * The collector's dominant region among the regional forms: the one strictly more of their
@@ -109,7 +110,7 @@ export function featuredLineup(platform: string, regionCounts: Readonly<Record<s
     shell,
     region,
     media,
-    imageKind: media && CASES.has(media.kind) ? "case" : "cartridge",
+    imageKind: media && isCase(media.kind) ? "case" : "cartridge",
     // No artwork can be matched to a placeholder: its slots name no game.
     slots: Array.from({ length: FEATURED_COUNT }, (_, i) => ({ game: media ? (games[i] ?? null) : null })),
   };

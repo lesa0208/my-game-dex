@@ -1,9 +1,9 @@
 import Image from "next/image";
 
-import type { MediaKind, Region, ShelfLabel } from "@/features/shelf/browse";
+import type { DrawnMedia, MediaKind, ShelfLabel } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
-import { frameAspect, shellFor } from "./media-shells";
+import { frameAspect, isRepresentative, type Shell, shellFor } from "./media-shells";
 
 // A game's physical media in two layers: the system's original shell, from the owner's
 // reference art (see media-shells.ts), and the label recess over it. UX-7 (product owner):
@@ -32,11 +32,22 @@ function BlankLabel({ radius, style, tone = "dark" }: { radius: string; style: R
  * reads as stuck into the plastic rather than floating on it. The shell's own highlight stays
  * underneath, as with every label.
  */
-function ApprovedLabel({ label, radius, sizes, style }: { label: ShelfLabel; radius: string; sizes: string; style: React.CSSProperties }) {
+function ApprovedLabel({ label, shell, sizes, style }: { label: ShelfLabel; shell: Shell; sizes: string; style: React.CSSProperties }) {
+  const { radius } = shell;
   return (
     <div data-label-image={label.id} className="absolute overflow-hidden" style={{ ...style, borderRadius: radius }}>
       <Image src={label.src} alt="" width={label.width} height={label.height} sizes={sizes} unoptimized={label.src.startsWith("data:")} draggable={false} className="absolute inset-0 size-full object-cover" />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(118deg,rgb(255_255_255/0.1)_0%,rgb(255_255_255/0.03)_32%,transparent_50%,transparent_80%,rgb(0_0_0/0.1)_100%)]" />
+      {shell.blank === "insert" ? (
+        // V3.1: a keep case's front cover sits under its clear sleeve: a glossier sheen than a paper
+        // label's, with the sleeve's bright edge along the hinge. Drawn, not taken from the case's
+        // photograph, so nothing printed on the empty insert (a header band) shows through the cover.
+        <div
+          data-cover-sleeve=""
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgb(255_255_255/0.14)_0%,rgb(255_255_255/0.03)_3%,transparent_6%),linear-gradient(124deg,rgb(255_255_255/0.16)_0%,rgb(255_255_255/0.05)_26%,transparent_42%,transparent_72%,rgb(255_255_255/0.06)_88%,transparent_100%)]"
+        />
+      ) : (
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(118deg,rgb(255_255_255/0.1)_0%,rgb(255_255_255/0.03)_32%,transparent_50%,transparent_80%,rgb(0_0_0/0.1)_100%)]" />
+      )}
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.35),inset_0_1px_2px_rgb(0_0_0/0.35)]" />
     </div>
   );
@@ -66,7 +77,7 @@ export function GameMedia({
   label = null,
   className,
 }: {
-  media: { kind: MediaKind; region: Region } | null;
+  media: DrawnMedia | null;
   frame?: MediaKind | null;
   seed: string;
   title: string;
@@ -103,6 +114,10 @@ export function GameMedia({
       // "approved" when the release's approved label is printed in the recess (the label pilot),
       // else "blank" (UX-7: never generated).
       data-label={printed ? "approved" : "blank"}
+      // V3.1: a case's packaging variant, when its packaging is known ("blue"); and "representative" when the
+      // shell is the platform's standard case rather than this release's verified packaging.
+      data-media-variant={media?.variant}
+      data-media-basis={media && isRepresentative(media.kind) ? "representative" : undefined}
       className={cn("relative w-full select-none", frame && "flex items-end", className)}
       style={frame ? { aspectRatio: frameAspect(frame) } : undefined}
     >
@@ -120,13 +135,13 @@ function ShellObject({
   interactive,
   label: printed,
 }: {
-  media: { kind: MediaKind; region: Region };
+  media: DrawnMedia;
   sizes: string;
   priority: boolean;
   interactive: boolean;
   label: ShelfLabel | null;
 }) {
-  const shell = shellFor(media.kind, media.region);
+  const shell = shellFor(media.kind, media.region, media.variant);
   const { label } = shell;
   const recess = { left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%`, height: `${label.height}%` };
   return (
@@ -139,9 +154,9 @@ function ShellObject({
         style={{ maskImage: `url(${shell.image.src})`, maskSize: "100% 100%", WebkitMaskImage: `url(${shell.image.src})`, WebkitMaskSize: "100% 100%" }}
       />
       {printed ? (
-        <ApprovedLabel label={printed} radius={shell.radius} sizes={sizes} style={recess} />
-      ) : (
-        <BlankLabel radius={shell.radius} tone={shell.blankTone} style={recess} />
+        <ApprovedLabel label={printed} shell={shell} sizes={sizes} style={recess} />
+      ) : shell.blank === "insert" ? null : (
+        <BlankLabel radius={shell.radius} tone={shell.blank} style={recess} />
       )}
     </div>
   );

@@ -545,6 +545,12 @@ Noted during V2.4 (the wishlist cabinet), accepted by the product owner as V6 it
 - Telling several wishes for the same game apart visually. Today they differ only in their shell and in the link's words.
 - Global typography, spacing, cabinet alignment, lighting and visual consistency.
 
+Noted during V3.1 (the DVD-style keep cases), accepted by the product owner as V6 items:
+
+- Recently Added's proportions. A keep case (1.12 stages tall) rises into the shelf's upper padding, so the other items keep their approved size (option B, approved). Whether the stage or the padding should change once taller media are common is a V6 question.
+- The title overlay over tall cases. On a keep case the compact title strip sits over the lower part of the cover; its size and placement over full-cover artwork may need refining.
+- A row with a keep case is about 23% taller than a row with a PlayStation case, so mixed rows differ more in height (current mixed-shelf sizing approved and kept).
+
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
 ## V2.4: the wishlist in the cabinet
@@ -802,7 +808,7 @@ No virtualization, new dependency or architectural change was needed.
 ### Remaining limitations
 
 - No approved label artwork exists (the registry is empty: D15). Every recess is blank.
-- The collection shelves offer labels only on SNES cartridges (`LABEL_KINDS`), while the wishlist offers them on any shell. This makes no difference while the registry is empty. It is recorded for whoever adds the first non-SNES label, and the eligibility rules are unchanged.
+- The collection shelves offer labels only on SNES cartridges (`LABEL_KINDS`), while the wishlist offers them on any shell. This makes no difference while the registry is empty. It is recorded for whoever adds the first non-SNES label, and the eligibility rules are unchanged. (Resolved in V3.1: both share one rule for every drawn shell, see [physical-media-v3.md](physical-media-v3.md).)
 - The demo-only suites (`home`, `explore`, `demo-catalog`, `sign-up-journey`) run only against the real demo, at an authorized demo integration.
 - Screenshots: on some repeat captures, light glow and image raster differ by a few pixels (GPU blending). The V2.5/V2.6 before and after sheets were identical in layout, and the differing pixels are noise or hover state.
 

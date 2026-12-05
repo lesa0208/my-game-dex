@@ -6,7 +6,7 @@ import { connection } from "next/server";
 
 import { isSeedDataEnabled } from "@/config/features";
 import { CabinetView } from "@/components/shelf/game-cabinet";
-import { COMPLETENESS, type MediaKind, type Region, sampleItem, type ShelfItem } from "@/features/shelf/browse";
+import { COMPLETENESS, type DrawnMedia, type MediaKind, type Region, sampleItem, type ShelfItem } from "@/features/shelf/browse";
 import { getPreviewShelf } from "@/features/shelf/queries";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,11 @@ export const metadata: Metadata = {
 const href = (slug: string) => `/design/cabinet#${slug}`;
 const items = (system: string, media: MediaKind) => (getPreviewShelf(system)?.games ?? []).map((game) => sampleItem(game, media, href(game.slug)));
 const complete = (value: "cib" | "boxed" | "loose") => ({ ...COMPLETENESS.find((c) => c.value === value)! });
+
+/** V3.1: a sample item in a keep case: a base item renamed, drawn in `media`. */
+function keepCase(base: ShelfItem, key: string, title: string, media: DrawnMedia): ShelfItem {
+  return { ...base, key, href: href(key), title, labelSeed: key, media, region: null };
+}
 
 /** A sample item whose physical format and facts aren't recorded: the existing neutral placeholder, nothing invented. */
 function unrecorded(base: ShelfItem, key: string, title: string, extra: Partial<ShelfItem> = {}): ShelfItem {
@@ -64,7 +69,20 @@ function collections(): Collection[] {
   // One game twice (another region), as on a real shelf.
   const snesDense = [...snes, { ...snes[3], key: `${snes[3].key}-pal`, href: href(`${snes[3].key}-pal`), region: "PAL", media: { kind: "snes-cart" as const, region: "PAL" as const } }];
   const ps2Titles = ["Shadow of the Colossus", "Ico", "Ōkami", "Katamari Damacy", "Jak and Daxter: The Precursor Legacy", "Ratchet & Clank"];
-  const ps2 = ps2Titles.map((title, i) => unrecorded(ps1[i % ps1.length], `ps2-${i}`, title, { details: "PS2 · DVD case (no model yet)" }));
+  // V3.1: the PlayStation 2's keep case, the standard black one (a blue case only from verified packaging).
+  const ps2 = ps2Titles.map((title, i) => keepCase(ps1[i % ps1.length], `ps2-${i}`, title, { kind: "ps2-case", region: "NTSC-U" }));
+  // V3.1: every keep case model, the blue PlayStation 2 variant included.
+  const cases = (
+    [
+      ["ps2-black", "PlayStation 2", { kind: "ps2-case", region: "NTSC-U" }],
+      ["ps2-blue", "PlayStation 2 (blue case)", { kind: "ps2-case", region: "NTSC-U", variant: "blue" }],
+      ["xbox", "Xbox", { kind: "xbox-case", region: "NTSC-U" }],
+      ["xbox-360", "Xbox 360", { kind: "x360-case", region: "NTSC-U" }],
+      ["gamecube", "GameCube", { kind: "gc-case", region: "NTSC-U" }],
+      ["wii", "Wii", { kind: "wii-case", region: "NTSC-U" }],
+      ["wii-u", "Wii U", { kind: "wiiu-case", region: "NTSC-U" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(ps1[0], `case-${key}`, `${system.startsWith("Xbox") ? "An" : "A"} ${system} game`, media), systemLabel: system }));
   const mixed = [
     { ...snes[0], systemLabel: "SNES" },
     ...(nes[0] ? [{ ...nes[0], systemLabel: "NES" }] : []),
@@ -115,13 +133,15 @@ function collections(): Collection[] {
     { slug: "n64", title: "Nintendo 64, a partial row", note: `${n64.length} cartridges`, items: n64, frame: "n64-cart", label: "N64" },
     { slug: "mega-drive", title: "Mega Drive", note: `${md.length} cartridges`, items: md, frame: "md-cart", label: "Mega Drive" },
     { slug: "playstation", title: "PlayStation jewel cases", note: `${ps1.length} cases`, items: ps1, frame: "ps1-case", label: "PlayStation" },
+    { slug: "ps2", title: "PlayStation 2 keep cases (V3.1)", note: `${ps2.length} cases, the platform's standard black case`, items: ps2, frame: "ps2-case", label: "PS2" },
+    { slug: "keep-cases", title: "Every keep case model (V3.1)", note: "The six platforms' cases and the blue PlayStation 2 variant, each in its own proportions", items: cases, frame: null, label: "Mixed" },
     {
-      slug: "ps2",
-      title: "DVD-format fallback (PlayStation 2)",
-      note: "No DVD case model yet (a V3 asset): the existing neutral placeholder, with nothing recorded",
-      items: ps2,
+      slug: "mixed-cases",
+      title: "Mixed cartridges, jewel cases and keep cases (V3.1)",
+      note: "Each shell at its real size relative to the others, on one baseline",
+      items: [...mixed.slice(0, 6), cases[0], cases[5], cases[3], mixed[7]],
       frame: null,
-      label: "PS2",
+      label: "Mixed",
     },
     { slug: "mixed", title: "Mixed physical formats", note: "Each shell at its real size relative to the others, on one baseline", items: mixed, frame: null, label: "Mixed" },
     { slug: "copies", title: "Several copies of the same game", note: "Three copies of one game and two of another: identical shells, separate items", items: copies, frame: "snes-cart", label: "SNES" },
