@@ -912,8 +912,8 @@
 .shelf-fixture-cone {
   top: 0;
   left: 50%;
-  width: 84%;
-  height: 66%;
+  width: var(--cone-w, 84%);
+  height: var(--cone-h, 66%);
   translate: -50% 0;
   background: radial-gradient(50% 100% at 50% 0%, rgb(255 178 82 / 56%), rgb(255 146 54 / 19%) 40%, rgb(255 146 54 / 0%) 78%);
   mix-blend-mode: screen;
@@ -923,8 +923,8 @@
 .shelf-fixture-bar {
   top: 0;
   left: 50%;
-  width: 34%;
-  height: 5px;
+  width: var(--fixture-w, 34%);
+  height: var(--fixture-h, 5px);
   translate: -50% 0;
   border-radius: 0 0 3px 3px;
   background: linear-gradient(180deg, #ffeac0, #ffbe5e 55%, #ff9a30);
@@ -1043,5 +1043,675 @@
   .shelf-footing-contact,
   .shelf-footing-glow {
     transition: none;
+  }
+}
+
+/*
+ * V2.3 the physical game cabinet (prototype; src/components/shelf/game-cabinet.tsx). The same
+ * materials and lights as the open shelves (wall, wood-board, shelf-fixture, shelf-footing),
+ * built into one piece of furniture: a top beam, two posts with upright grain (--wood-post),
+ * a dark recessed interior, a board under each row, and a plinth on the floor. Sizes are scaled
+ * for cartridges and cases; the shared rules take them as custom properties.
+ *
+ * V2.3e: the frame as one piece of solid furniture. The posts are thicker boards (their front face
+ * about 28% wider on desktop, barely wider on a phone) that run from the top beam to the floor, with
+ * their inner side visible inside the cabinet (--post-depth); the boards fit between those inner
+ * sides, with a contact shadow at each joint; the beam rests on the posts, shading their tops; the
+ * plinth is a kick board recessed between the posts. Corners are square, not rounded.
+ */
+.game-cabinet {
+  --post: clamp(11px, 1.6vw, 23px);
+  /* The V2.3d post width: the cabinet grows outward by the difference, so the interior, and
+     every shell in it, keeps exactly its size. */
+  --post-before: clamp(10px, 1.25vw, 18px);
+  --post-depth: clamp(4px, 0.5vw, 7px);
+  --beam: clamp(16px, 1.7vw, 24px);
+  --plinth: clamp(14px, 1.5vw, 22px);
+  --board-top: clamp(8px, 0.85vw, 12px);
+  --board-front: clamp(9px, 1vw, 14px);
+  --board: calc(var(--board-top) + var(--board-front));
+  --sink: 0.5;
+  --bay-x: clamp(2px, 0.3vw, 5px);
+  --bay-top: clamp(9px, 0.85vw, 13px);
+  --fixture-w: 52%;
+  --fixture-h: 3px;
+  --cone-w: 120%;
+  --cone-h: 62%;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--post) minmax(0, 1fr) var(--post);
+  grid-template-rows: var(--beam) auto var(--plinth);
+  border-radius: 2px 2px 1px 1px;
+  margin-inline: calc(var(--post-before) - var(--post));
+  /* Standing on the floor: a short contact shadow and a long soft one. */
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 60%)) drop-shadow(0 22px 30px rgb(0 0 0 / 55%));
+}
+
+/* The top beam: the front of the cabinet's top, lit a little from the room. */
+.cabinet-beam {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  border-radius: 2px 2px 0 0;
+  background:
+    linear-gradient(180deg, rgb(255 222 176 / 30%) 0, rgb(255 222 176 / 0%) 2px),
+    linear-gradient(180deg, rgb(8 4 2 / 0%) 40%, rgb(8 4 2 / 45%) 100%),
+    linear-gradient(rgb(12 6 2 / 24%), rgb(12 6 2 / 24%)),
+    var(--wood-front) 0 0 / 1024px 64px repeat-x,
+    #4e301a;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 60%);
+}
+
+/* The posts: solid boards from the beam to the floor, upright grain. A lit outer arris, a warm
+   inner arris (the lights reach it), the face falling gently into shade toward the interior; the
+   beam's shadow on their tops and the floor's at their feet. */
+.cabinet-post {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  border-bottom-left-radius: 1px;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 50%) 0, rgb(0 0 0 / 0%) 7px),
+    linear-gradient(0deg, rgb(0 0 0 / 38%) 0, rgb(0 0 0 / 0%) 12px),
+    linear-gradient(270deg, rgb(255 200 140 / 22%) 0, rgb(255 200 140 / 0%) 1.5px),
+    linear-gradient(90deg, rgb(255 214 160 / 22%) 0, rgb(255 214 160 / 0%) 2px, rgb(8 4 2 / 0%) 45%, rgb(8 4 2 / 32%) 100%),
+    linear-gradient(rgb(12 6 2 / 26%), rgb(12 6 2 / 26%)),
+    var(--wood-post) 0 0 / 64px 1024px repeat-y,
+    #4a2d19;
+}
+
+/* V2.3f: the right post is the left one mirrored, the same board turned around: the same
+   slice of grain, the same light on its outer and inner arrises, the same shade under the beam
+   and at the floor. (Drawn on its own, with another slice of the texture, it was a quarter
+   darker, and the inner side next to it read as a separate channel.) */
+.cabinet-post-right {
+  grid-column: 3;
+  transform: scaleX(-1);
+}
+
+/* The plinth: a kick board between the posts, set back under the bottom board: in its shadow at
+   the top, shaded by the posts at its ends, darkest at the floor. */
+.cabinet-plinth {
+  grid-column: 2;
+  grid-row: 3;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 62%) 0, rgb(0 0 0 / 18%) 35%, rgb(0 0 0 / 0%) 60%),
+    linear-gradient(90deg, rgb(0 0 0 / 45%) 0, rgb(0 0 0 / 0%) 10px, rgb(0 0 0 / 0%) calc(100% - 10px), rgb(0 0 0 / 45%) 100%),
+    linear-gradient(180deg, rgb(8 4 2 / 25%) 0%, rgb(8 4 2 / 62%) 100%),
+    var(--wood-front) 300px 0 / 1024px 64px repeat-x,
+    #3e2414;
+}
+
+/* The interior: the wall recessed behind the posts, darker, shaded under the beam and beside
+   each post (where the boards meet the posts). */
+.cabinet-interior {
+  position: relative;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%) 26px),
+    linear-gradient(rgb(10 7 12 / 48%), rgb(10 7 12 / 48%)),
+    var(--shelf-wall) 0 0 / 512px 512px repeat,
+    #16121a;
+}
+
+.cabinet-interior::before,
+.cabinet-interior::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The posts' inner sides, seen at an angle: narrow, upright grain, from the front arris (lit by
+   the lights) back to the wall (in shade). Behind the boards and the games, which stand in front
+   of them, so they take no room from the games. */
+.cabinet-interior::before {
+  background:
+    linear-gradient(90deg, rgb(255 196 130 / 8%) 0, rgb(8 4 2 / 46%) 35%, rgb(8 4 2 / 80%) 100%) 0 0 / var(--post-depth) 100% no-repeat,
+    linear-gradient(270deg, rgb(255 196 130 / 8%) 0, rgb(8 4 2 / 46%) 35%, rgb(8 4 2 / 80%) 100%) 100% 0 / var(--post-depth) 100% no-repeat,
+    var(--wood-post) 0 0 / var(--post-depth) 1024px repeat-y,
+    var(--wood-post) 100% 0 / var(--post-depth) 1024px repeat-y;
+  /* Only the two side strips: the upright wood texture is clipped to them. */
+  mask:
+    linear-gradient(#000, #000) 0 0 / var(--post-depth) 100% no-repeat,
+    linear-gradient(#000, #000) 100% 0 / var(--post-depth) 100% no-repeat;
+}
+
+/* The posts' shade on the wall beside them, and on the boards' ends where they meet the posts. */
+.cabinet-interior::after {
+  z-index: 2;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 50%) 0, rgb(0 0 0 / 30%) var(--post-depth), rgb(0 0 0 / 0%) calc(var(--post-depth) + clamp(8px, 1.1vw, 15px))),
+    linear-gradient(270deg, rgb(0 0 0 / 50%) 0, rgb(0 0 0 / 30%) var(--post-depth), rgb(0 0 0 / 0%) calc(var(--post-depth) + clamp(8px, 1.1vw, 15px)));
+}
+
+/* Each board fitted between the posts' inner sides: a contact shadow where its ends meet them. */
+.game-cabinet .cabinet-board::before,
+.game-cabinet .cabinet-board::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: clamp(3px, 0.45vw, 6px);
+}
+
+.game-cabinet .cabinet-board::before {
+  left: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%));
+}
+
+.game-cabinet .cabinet-board::after {
+  right: 0;
+  background: linear-gradient(270deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%));
+}
+
+/* V2.3b: each bay spans two of the grid's rows, the shells' and the stands', as a subgrid (and
+   its link too), so the stands in a row share the row's height: one line unless a title in that
+   row needs two, and the shells all rest at the same height. */
+.cabinet-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: auto;
+}
+
+.cabinet-bay {
+  position: relative;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  padding: var(--bay-top) var(--bay-x) calc(var(--board-front) + var(--board-top) * var(--sink));
+}
+
+/* Each row's first bay draws the row's board, from post to post. */
+.cabinet-board {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  display: none;
+  width: 300%;
+}
+
+.cabinet-bay:nth-child(3n + 1) > .cabinet-board {
+  display: block;
+}
+
+@media (width >= 40rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(3n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(4n + 1) > .cabinet-board {
+    display: block;
+    width: 400%;
+  }
+}
+
+@media (width >= 48rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(4n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(5n + 1) > .cabinet-board {
+    display: block;
+    width: 500%;
+  }
+}
+
+@media (width >= 64rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(5n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(6n + 1) > .cabinet-board {
+    display: block;
+    width: 600%;
+  }
+}
+
+@media (width >= 80rem) {
+  .cabinet-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .cabinet-bay:nth-child(6n + 1) > .cabinet-board {
+    display: none;
+  }
+  .cabinet-bay:nth-child(8n + 1) > .cabinet-board {
+    display: block;
+    width: 800%;
+  }
+}
+
+/* The display: the shell on its stand, one link, standing on the board. */
+.cabinet-item {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  border-radius: 4px;
+  padding-top: 3px;
+  outline: none;
+  transition: box-shadow 250ms ease;
+}
+
+/* The shell, resting on its stand: the row's shells share one baseline. */
+.cabinet-media {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  padding-inline: 3px;
+}
+
+/* A shell's image has a transparent margin under the object (17px on a 600px-wide image): the
+   shell is lowered by it, so it stands on its stand with no gap. --shell-pad is that margin as a
+   percentage of the shell's width (CabinetView, per shell), which a percentage margin is of. The
+   placeholder is drawn edge to edge and is not lowered. */
+.cabinet-media-shell {
+  margin-bottom: calc(var(--shell-pad, 2.8) * -1%);
+}
+
+/* The fixture's light on the top of the item: light only, the item is drawn unchanged. */
+.cabinet-media-light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 55%;
+  pointer-events: none;
+  background: radial-gradient(60% 80% at 50% 0%, rgb(255 172 82 / 24%), rgb(255 160 70 / 6%) 55%, rgb(255 160 70 / 0%) 85%);
+  mix-blend-mode: screen;
+}
+
+/* The ownership indicator (V2.3b): a small graphite disc with an amber star on the shell's top
+   corner, for a game the signed-in collector owns, on a shelf of other games. Never in the title. */
+.cabinet-owned {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #3a3640, #151318 80%);
+  box-shadow:
+    0 0 0 1px rgb(252 211 77 / 60%),
+    0 1px 3px rgb(0 0 0 / 75%);
+  pointer-events: none;
+}
+
+/* The display stand: a compact block of dark graphite the shell rests on, its top edge catching
+   the fixture's warm light, the shell's shadow on its top, its front face darkening downwards,
+   and its own small shadow on the board. The title is centred on its front. */
+.cabinet-stand {
+  position: relative;
+  /* Over the shell: it covers only the image's transparent margin, and keeps the shell's drop
+     shadow off the title (its own top shadow stands in for it). */
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 2px 2px 1px 1px;
+  padding: 3px 4px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  background:
+    linear-gradient(180deg, rgb(255 206 150 / 20%) 0, rgb(255 206 150 / 0%) 1.5px),
+    linear-gradient(180deg, #2c2b31 0, #232227 2px, #1c1b20 45%, #141317 100%);
+  box-shadow:
+    inset 1px 0 0 rgb(255 255 255 / 4%),
+    inset -1px 0 0 rgb(0 0 0 / 35%),
+    inset 0 -1px 0 rgb(0 0 0 / 60%),
+    0 2px 3px rgb(0 0 0 / 50%);
+}
+
+.cabinet-stand::before {
+  content: "";
+  position: absolute;
+  inset: 0 5% auto;
+  height: 4px;
+  background: linear-gradient(180deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%));
+  pointer-events: none;
+}
+
+.cabinet-stand-title {
+  text-align: center;
+  font-weight: 500;
+  color: #e7e5e4;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  transition: color 150ms ease;
+}
+
+.cabinet-item:hover .cabinet-stand-title,
+.cabinet-item:focus-visible .cabinet-stand-title {
+  color: #fff;
+}
+
+.cabinet-stand-detail {
+  display: block;
+  overflow: hidden;
+  text-align: center;
+  font-size: 0.68rem;
+  color: #a8a29e;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A title cut short, in full over the stand on hover and keyboard focus. */
+.cabinet-stand-full {
+  position: absolute;
+  inset-inline: -4px;
+  bottom: -2px;
+  z-index: 20;
+  display: none;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 4px;
+  padding: 3px 5px;
+  text-align: center;
+  font-weight: 500;
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  background: rgb(20 18 24 / 96%);
+  box-shadow: 0 8px 20px -6px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.cabinet-item:hover .cabinet-stand-full,
+.cabinet-item:focus-visible .cabinet-stand-full {
+  display: block;
+}
+
+@media (width >= 40rem) {
+  .cabinet-stand {
+    font-size: 0.75rem;
+  }
+  .cabinet-stand-detail {
+    font-size: 0.7rem;
+  }
+}
+
+/* Hover and keyboard focus: a violet lit outline around the display and its glow on the wood. */
+.cabinet-item:hover,
+.cabinet-item:focus-visible {
+  box-shadow:
+    0 0 0 1.5px rgb(167 139 250 / 90%),
+    0 0 12px 1px rgb(167 139 250 / 55%),
+    0 0 28px -4px rgb(192 38 211 / 35%);
+}
+
+.cabinet-item:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+.cabinet-bay:has(.cabinet-item:hover, .cabinet-item:focus-visible) .shelf-footing-glow {
+  opacity: 1;
+}
+
+/*
+ * V2.3c the physical presentation (CabinetView presentation="physical"): only the shells, each
+ * resting on the wood with its contact shadow, and no title area at all, so a row is as tall as
+ * its shells and its light above them, whatever the titles. Information appears in a panel over
+ * the shell's lower part (CabinetInfo) on hover and keyboard focus, or, with `titles`
+ * (.cabinet-titles), as a compact title the same panel expands from.
+ */
+.cabinet-physical .cabinet-bay {
+  display: flex;
+  grid-row: auto;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.cabinet-physical .cabinet-item {
+  display: block;
+  grid-row: auto;
+  width: 100%;
+  margin-inline: auto;
+  border-radius: 3px;
+  padding: 0;
+}
+
+/* No lit rectangle around the item: the outline follows the shell itself (below). */
+.cabinet-physical .cabinet-item:hover,
+.cabinet-physical .cabinet-item:focus-visible {
+  box-shadow: none;
+}
+
+.cabinet-object {
+  position: relative;
+  display: block;
+}
+
+/* The shell's own drawing, whose alpha is exactly the object: its image, or the placeholder's
+   block. (Not the whole media, whose soft shadows would spread the outline into a haze.) */
+.cabinet-object [data-media] img,
+.cabinet-object [data-media="placeholder"] > div:last-child {
+  transition: filter 200ms ease;
+}
+
+/* Hover (where the device hovers): a violet lit outline traced around the shell's own
+   silhouette, and its reflection on the wood (the bay's footing glow). */
+@media (hover: hover) {
+  .cabinet-physical .cabinet-item:hover [data-media] img,
+  .cabinet-physical .cabinet-item:hover [data-media="placeholder"] > div:last-child {
+    filter: drop-shadow(0 0 0.75px rgb(221 214 254)) drop-shadow(0 0 1px rgb(167 139 250)) drop-shadow(0 0 6px rgb(167 139 250 / 60%));
+  }
+}
+
+/* Keyboard focus: a clear 1.5px violet line traced around the shell (four offset copies of its
+   silhouette) and the same soft glow, instead of a ring around the bay's box. */
+.cabinet-physical .cabinet-item:focus-visible {
+  outline: none;
+}
+
+.cabinet-physical .cabinet-item:focus-visible [data-media] img,
+.cabinet-physical .cabinet-item:focus-visible [data-media="placeholder"] > div:last-child {
+  filter: drop-shadow(1.5px 0 0 rgb(196 181 253)) drop-shadow(-1.5px 0 0 rgb(196 181 253)) drop-shadow(0 1.5px 0 rgb(196 181 253)) drop-shadow(0 -1.5px 0 rgb(196 181 253)) drop-shadow(0 0 6px rgb(167 139 250 / 60%));
+}
+
+/* The panel's reach: from the shell's visible bottom (its image's transparent margin, a
+   percentage of its width like the margin) up through the shell and the bay's space above it,
+   to the board of the row above. Never another game's space. */
+.cabinet-info-area {
+  position: absolute;
+  inset-inline: 4%;
+  top: calc(-1 * (var(--bay-top) + var(--board-front)));
+  bottom: 0;
+  z-index: 4;
+  margin-bottom: calc(var(--shell-pad, 0) * 1%);
+  pointer-events: none;
+}
+
+/* The panel: dark graphite, a fine border, small corners, compact; as tall as what it says. */
+.cabinet-info {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: block;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 3px;
+  padding: 3px 5px 4px;
+  text-align: center;
+  background: rgb(17 16 21 / 92%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 150ms ease,
+    visibility 0s linear 150ms;
+}
+
+.cabinet-info-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--title-lines, 8);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #f5f5f4;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.cabinet-info-meta {
+  display: block;
+  overflow: hidden;
+  margin-top: 1px;
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: #c9c5c0;
+}
+
+.cabinet-info-meta:empty {
+  margin-top: 0;
+}
+
+/* One fact per line, never wrapped: a line that does not fit the panel is left out whole. */
+.cabinet-info-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width >= 40rem) {
+  .cabinet-info-title {
+    font-size: 0.75rem;
+  }
+  .cabinet-info-meta {
+    font-size: 0.68rem;
+  }
+}
+
+@media (hover: hover) {
+  .cabinet-physical .cabinet-item:hover .cabinet-info {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 150ms ease;
+  }
+}
+
+.cabinet-physical .cabinet-item:focus-visible .cabinet-info {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 150ms ease;
+}
+
+/* `titles`: the compact title, on one line over the shell's lower edge, lighter; the facts folded
+   away until hover or focus expand the same panel. */
+.cabinet-titles .cabinet-info {
+  border-color: rgb(255 255 255 / 7%);
+  padding: 1px 5px 2px;
+  background: rgb(14 13 18 / 70%);
+  box-shadow: none;
+  opacity: 1;
+  visibility: visible;
+}
+
+.cabinet-titles .cabinet-info-title {
+  -webkit-line-clamp: 1;
+}
+
+.cabinet-titles .cabinet-info-meta {
+  max-height: 0;
+  margin-top: 0;
+}
+
+@media (hover: hover) {
+  .cabinet-titles .cabinet-item:hover .cabinet-info {
+    border-color: rgb(255 255 255 / 12%);
+    padding: 3px 5px 4px;
+    background: rgb(17 16 21 / 92%);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+  }
+  .cabinet-titles .cabinet-item:hover .cabinet-info-title {
+    -webkit-line-clamp: var(--title-lines, 8);
+  }
+  .cabinet-titles .cabinet-item:hover .cabinet-info-meta {
+    max-height: none;
+    margin-top: 1px;
+  }
+}
+
+.cabinet-titles .cabinet-item:focus-visible .cabinet-info {
+  border-color: rgb(255 255 255 / 12%);
+  padding: 3px 5px 4px;
+  background: rgb(17 16 21 / 92%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+}
+
+.cabinet-titles .cabinet-item:focus-visible .cabinet-info-title {
+  -webkit-line-clamp: var(--title-lines, 8);
+}
+
+.cabinet-titles .cabinet-item:focus-visible .cabinet-info-meta {
+  max-height: none;
+  margin-top: 1px;
+}
+
+/*
+ * V2.3d title-only (CabinetView details={false}), Variant B simplified: a shelf of physical games
+ * shows only each game's identity. At rest, the compact title on one line, quieter than Variant
+ * B's strip (fainter border, smaller corners and padding); on hover and focus the same strip grows
+ * upward into the full title and nothing else, within the same reach.
+ */
+.cabinet-title-only .cabinet-info {
+  border-color: rgb(255 255 255 / 5%);
+  border-radius: 2px;
+  padding: 1px 5px;
+  color: #ebe8e3;
+}
+
+.cabinet-title-only .cabinet-info-title {
+  color: #ebe8e3;
+}
+
+.cabinet-title-only .cabinet-info-meta {
+  display: none;
+}
+
+@media (hover: hover) {
+  .cabinet-title-only .cabinet-item:hover .cabinet-info {
+    padding: 3px 5px;
+  }
+  .cabinet-title-only .cabinet-item:hover .cabinet-info-title {
+    color: #f5f5f4;
+  }
+}
+
+.cabinet-title-only .cabinet-item:focus-visible .cabinet-info {
+  padding: 3px 5px;
+}
+
+.cabinet-title-only .cabinet-item:focus-visible .cabinet-info-title {
+  color: #f5f5f4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cabinet-item,
+  .cabinet-stand-title,
+  .cabinet-object [data-media] img,
+  .cabinet-object [data-media="placeholder"] > div:last-child {
+    transition: none;
+  }
+  /* Over the reveal rules, which set their own transition. */
+  .cabinet-info {
+    transition: none !important;
   }
 }

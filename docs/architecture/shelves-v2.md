@@ -13,7 +13,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | --- | --- | --- |
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
-| V2.3 | Physical game collection cabinet | not started |
+| V2.3 | Physical game collection cabinet | approved (V2.3f bd914c3, V2.3g d700dcc), completed |
 | V2.4 | Wishlist shelf integration | not started |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
@@ -174,6 +174,366 @@ The product owner approved V2.1 at fbcea36 and V2.2 at 85c60aa. The accepted Sys
 - Additional decorative objects and ambient details.
 - Optional refinements for sparsely populated shelves (one or two cards on a long board).
 - The empty collection illustration ("Your collection starts here") in the new environment; it still uses the V1 cabinet.
+
+## V2.3 prototype: the physical game cabinet
+
+The cabinet is a prototype at `/design/cabinet`. It shows eight sample collections on the proposed cabinet, each with the current shelf beneath it (`?view=proposed` and `?view=current` show one). Like `/design/shelves`, it is served only where sample data is enabled. The collection pages still use the current shelf; the cabinet replaces it there only after approval.
+
+| Collection | Shows |
+| --- | --- |
+| SNES, 33 cartridges | A dense cabinet: four full rows on a desktop and one more. One game twice, so its copies get the detail line. |
+| Game Boy, 6 | A smaller collection. |
+| Long titles and several copies (SNES, 16) | Three copies of one game, told apart by region and completeness; two-line titles make only their own row taller. |
+| PlayStation, 5 | Jewel cases. |
+| PlayStation 2, 6 | DVD-style cases. There is no DVD case model yet, so they stand as the existing neutral placeholder. |
+| Nintendo 64, 6 | A partial row at most widths. |
+| Mega Drive, 6 | Two copies whose format isn't recorded (the neutral placeholder) and a private game (blank label, lock). |
+| Ownership (Game Boy, 6) | The ownership indicator as a future Explore or Wishlist shelf would use it: three of the six marked as owned. |
+
+### Construction
+
+`GameCabinet` and `CabinetView` live in `src/components/shelf/game-cabinet.tsx`; the CSS is in `globals.css` under "V2.3 the physical game cabinet". The cabinet is one piece of furniture built from the approved V2 layers, with no second visual system:
+
+- **Frame.**
+  - A top beam and a plinth from the front-edge texture.
+  - Two posts with upright grain: `wood-post.webp`, the front-edge texture turned 90° by `prepare-shelf-textures.mjs`, so the posts are the same wood.
+  - A dark recessed interior: the wall texture, darker, shaded under the beam and beside each post where the boards meet it.
+  - The cabinet's own floor shadow.
+- **Boards.** The V2 `WoodBoard`, smaller (8–12 px top, 9–14 px edge). Each row's first bay draws the row's board from post to post, at 3, 4, 5, 6 and 8 columns (the current shelf's columns). The bottom board sits on the plinth.
+- **Lights.** The V2 `ShelfFixture`, scaled for media: the fixture's and the cone's sizes are now custom properties (`--fixture-w`, `--fixture-h`, `--cone-w`, `--cone-h`), whose defaults are the Systems values, so the Systems shelves are unchanged.
+  - One light hangs over each game, none over an empty place.
+  - The light falls on the top of the shell (`.cabinet-media-light`) and pools on the wood in front of the plate (`ShelfFooting`), with the plate's contact shadow.
+- **Items (V2.3b).** Each game is one link: its shell (`GameMedia`, unchanged) resting on a compact display stand (`CabinetStand`), and the stand resting on the board.
+  - Approved labels only, else blank; no label is generated or borrowed.
+  - **The stand** is a block of dark graphite, its top edge catching the fixture's warm light, the shell's shadow on its top and its own small shadow on the board. The title is centred on its front, at the shelf's text size.
+  - **No gap.** Each shell image has a transparent margin under the object (17 px on a 600 px wide image). The shell is lowered by exactly that margin, per shell (`SHELL_BOTTOM_PAD`), so it stands on the stand. The neutral placeholder has no margin and is not lowered.
+  - **Height.** A stand is one line tall. Each bay is a CSS subgrid of the cabinet grid's two rows per shelf, the shells' and the stands', so the stands of a row share the row's height: two lines only in a row where a title needs them. All shells of a row rest at the same height.
+  - **Copies.** A copy that shares its title with another on the shelf shows its title on one line and its region and completeness under it. Other items reserve no detail line. A stand is never taller than two lines.
+  - **Full title.** A title cut short shows in full over its stand on hover and keyboard focus. The link's text, which screen readers read, always has the full title and the copy's detail.
+  - A private game keeps its lock before the title.
+  - **Measured.** Stands are 20 px (one line) or 34–35 px (two lines) at 1440 px, against 57 px plates in V2.3 (two title lines plus the detail line on that shelf). The dense SNES cabinet is 19% shorter at 1440 px and 24% shorter at 390 px.
+- **Ownership indicator (V2.3b).** The amber star means "you own this game", never "favourite".
+  - `CabinetView` takes `owned`, the keys of the items the signed-in collector is confirmed to own. The indicator is a 16 px graphite disc with an amber star on the shell's top right corner, never in the title. Screen readers hear "(in your collection)" after the title.
+  - **My Collection** passes no `owned`: every item there is the collector's, and the indicator would say nothing.
+  - **Explore and Wishlist, later.** Pass `owned` only from confirmed ownership (the collector's own copies, signed in); never for signed-out visitors and never guessed. A wishlist item the collector already owns would show it. These pages are not changed in this milestone.
+  - **Favourites** are not drawn in the cabinet. Their data, fields, filters and the list view are unchanged. If favourites are shown on a cabinet later, they need a different symbol from the star.
+- **Density (V2.3b).** Less space above the shells (9–13 px bay top) and between bays (2–5 px), the stands above, and the same columns (3, 4, 5, 6 and 8).
+- **Hover and focus.** A violet lit outline around the shell and stand, and the violet reflection on the wood beneath. Keyboard focus adds the ring outline. There is no movement, so no layout shift, and the outline's fade stops with reduced motion.
+- **Same props.** `CabinetView` takes the same props as `ShelfView`, so the collection's Shelf view can switch to it after approval. The wishlist keeps `ShelfView` until V2.4. List view is unchanged.
+
+### Checks (V2.3b prototype)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks at 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion | 5,893/5,893 |
+| Systems prototype checks | 332/333 (see below) |
+| Systems shelves against a build of V2.3 (9f93400), at 1440, 1280, 390 and 320 px | identical (16 screenshots; see below) |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+The cabinet checks cover, for every collection and width:
+
+- the frame parts;
+- one light per item, centred over it, and none over an empty place;
+- one board per row, from post to post;
+- each stand standing on its board;
+- names;
+- keyboard order and the focus ring;
+- the reflection only under the focused item;
+- reduced motion;
+- one target for the shell and its stand;
+- (V2.3b) every stand of a row the row's height, at most two lines, one line unless the row needs two;
+- (V2.3b) each shell resting on its stand with no gap (within 1.2 px), and each placeholder too;
+- (V2.3b) no favourite star; the ownership indicator only where ownership is confirmed, with its text;
+- (V2.3b) a copy line only on copies that share their title;
+- no horizontal scroll;
+- axe WCAG 2.2 AA.
+
+A test fix belongs to this step: `assembled()` in `scripts/app-shelf-checks.mjs` puts the page's streamed parts back in place, but it missed the first part, whose script also defines `$RS`. A few bytes more on the page moved a chunk boundary into the Game Boy tile, and the check "each tile counts the collector's copies" read its tile without the count. The page itself was right (the browser runs that script). The check passes on this branch and on main with the fix.
+
+The one failing Systems check is a timing one. At 320 px the reflection's 300 ms fade is checked after 400 ms, and it measured 0.98–0.998 instead of 1. A build of V2.3 (9f93400) fails it the same way on this machine today, while it passed there before. V2.3b changes no shared rule. Of the 16 Systems screenshots against that V2.3 build, 15 are identical. The last (`default-1440`, taken while the hover fades out) differs by 2 channels by 1 level, less than two runs of the same build differ from each other.
+
+### Remaining differences from the reference
+
+- **Labels.** The reference shows illustrated labels. The cabinet shows a label only where the exact release has an approved one (the label pilot); the sample games have none, so their labels are blank.
+- **Stands.** The reference's stands are close in height. Here a row's stands take two lines only where a title in that row needs them. Long titles are cut short at two lines (or one, with a copy's detail) and shown in full on hover and focus. The reference's titles keep the "™" marks; ours are the catalog titles.
+- **Posts.** The reference's posts and beam are heavier.
+- **Page.** The reference has a decorative heading, its own pagination and a rug. These belong to the hero milestone and to existing behaviour ("Show more").
+
+### Assets for future refinement
+
+- A DVD-style case shell (PlayStation 2, GameCube, Xbox, Wii), for V3's media models.
+- More approved release labels (the label pilot); without them, labels stay blank.
+- Optionally, end-grain and corner textures for a heavier cabinet frame.
+
+## V2.3c: two physical presentations for review
+
+The product owner accepted the cabinet's structure, wood and lighting, but not the V2.3b stands. V2.3c reconsiders how each game and its information are shown, and offers two variants for the product owner to choose from. The prototype at `/design/cabinet` shows every sample collection three times, on the same cabinet, lights, shells and data: V2.3b, Variant A and Variant B. `?show=v23b`, `?show=a` or `?show=b` shows one; `?only=<collection>` shows one collection.
+
+Collections: a dense SNES shelf (33, a single item in its last row), Game Boy, Nintendo 64 (a partial row), Mega Drive, PlayStation jewel cases, the DVD-format fallback (PS2, the neutral placeholder), mixed physical formats, several copies of one game, very long titles, private games, and the ownership indicator.
+
+### The variants
+
+`CabinetView` takes `presentation`: `"stand"` (V2.3b) or `"physical"` (V2.3c), and, for `"physical"`, `titles`. The two variants differ only in `titles`.
+
+- **Variant A, the pure physical collection** (`titles` off). Only the shells, standing on the wood. No title, region, completeness or condition shows until a game is hovered or focused.
+- **Variant B, the minimal title overlay** (`titles` on). Each shell also carries its title on one line, on a light translucent strip over its lower edge. Hover or focus expands that same strip into the information panel, so no text is drawn twice.
+
+In both:
+
+- **Resting on the wood.** There is no stand. Each shell is lowered by its image's transparent bottom margin (`SHELL_BOTTOM_PAD`), so its visible bottom sits on the board's surface, where the footing's contact shadow is. The checks hold this to within 1.2 px.
+- **Rows sized by the shells.** A bay is only the fixture's space and the shell, so a row's height doesn't depend on any text. SNES rows are the same height with short titles, very long titles and repeated copies, and A's rows are exactly B's. The only row that differs is one holding the neutral placeholder, which is taller than an SNES cartridge.
+- **The information panel** (`CabinetInfo`):
+  - **Look.** Dark graphite, a fine border, 3 px corners and compact padding.
+  - **Position.** It is anchored to the shell's visible bottom and grows upward with its content. It takes no space in the layout, so it never shifts a neighbour or a row.
+  - **Reach.** It can grow over the shell and the bay's space above it, up to the board of the row above, so it never covers another game.
+  - **Content.** The full title comes first. The recorded facts follow, short on screen: the region, then completeness and condition ("Loose · Good"), then "Copy 2 of 3" when the shelf has several of the same game, and "Private game" with its lock. Only what is recorded is shown, with no empty labels.
+  - **Fitting.** The title gets every line it needs within the reach. A fact line that no longer fits is left out whole, never cut in half. Only a title too long for the whole reach is cut short, and the link's text and the game's page always have it in full.
+- **Screen readers.** The link's text is the full title, "(in your collection)" or "(private game, only you can see it)" where they apply, and every recorded fact in full words, for example "PAL, Loose cartridge, Good condition, Copy 2 of 3". The panel itself is decorative and adds no tab stop.
+- **Hover and focus.**
+  - **Hover** (on devices that hover) shows the panel, a violet outline traced around the shell's own silhouette, and the violet reflection on the wood under it.
+  - **Keyboard focus** shows the panel and a clear 1.5 px violet line traced around the shell, in place of a ring around the bay's box.
+  - The outline is drawn on the shell's image, or the placeholder's block, whose alpha is exactly the object. On the whole media it would follow its soft shadows into a haze.
+  - With reduced motion, nothing fades.
+- **Ownership indicator.** It is unchanged from V2.3b: shown only for confirmed ownership, and never in My Collection.
+
+### Touch
+
+A tap opens the game, at once and on the first tap; nothing is added to the link. Panels appear only on devices that hover (`@media (hover: hover)`) and on keyboard focus, so a tap never leaves a panel showing after scrolling or after going back. Long press is not used.
+
+- **Variant A** has a proposed **Show titles** switch (`aria-pressed`). It is the viewer's choice to keep every compact title showing, as in Variant B, with the facts still only on the game's page. On a phone, where nothing hovers, it is how titles are seen at a glance. After approval, it would sit with the collection's Shelf and List switch.
+- **Variant B** shows the compact titles by default. A game's full title and facts are on its page.
+
+The product owner approves the final interaction before integration.
+
+### Measured row heights (Variant A = Variant B, against V2.3b)
+
+| Width | SNES row | SNES cabinet, 33 games | Game Boy row | PlayStation row |
+| --- | --- | --- | --- | --- |
+| 1440 | 115 px (V2.3b: 135–149) | 623 px (775) | 179 (210) | 145 (177) |
+| 1280 | 101 (133–134) | 544 (712) | 155 (186) | 126 (158) |
+| 768 | 99 (118–133) | 722 (929) | 158 (174–189) | 126 (158) |
+| 390 | 91 (110–124) | 1,032 (1,308) | 144 (174) | 115 (133–147) |
+| 320 | 76 (95–109) | 869 (1,200) | 118 (147) | 95 (127) |
+
+Bay padding is unchanged from V2.3b: 9–13 px above each shell for its light, and 2–5 px at each side. The shells are lowered by their transparent margins, and the titles' and facts' space is gone.
+
+### Checks (V2.3c)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks (V2.3c), 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 16,740/16,740 |
+| Systems prototype checks (bounded wait, below), five runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+The cabinet checks cover:
+
+- **Structure.** The frame, one light per game, one board per row, post to post.
+- **Resting.** Each shell resting on the wood.
+- **Row heights.** A row's bays share one height, A's are B's, and SNES rows are equal across short, long and repeated titles and shorter than V2.3b's.
+- **Default state.** In A, no text; in B, one line and no facts.
+- **Hover.** Every game of the copies, long-title, private, mixed, DVD and ownership shelves, and the first three of the others, each:
+  - the panel shows;
+  - no layout shift;
+  - anchored to the shell's bottom;
+  - within its own reach;
+  - as tall as its content;
+  - the full title unless it fills the reach;
+  - a fact left out only when it doesn't fit;
+  - the traced outline;
+  - no other panel expanded;
+  - the reflection only under it;
+  - no fade with reduced motion.
+- **Link text.** A copy's facts and copy number spoken in full; nothing invented for a copy with nothing recorded.
+- **Keyboard.** Tab order, the traced focus line and the panel on focus, no shift.
+- **Touch.** A tap opens the game; no panel is left showing; "Show titles" shows every title and changes no row.
+- **Ownership and favourites.** The ownership indicator only where confirmed; no favourite star.
+- **Accessibility.** No horizontal scroll; axe WCAG 2.2 AA on the page and on a shown panel's contrast.
+
+**The Systems timing check.** The Systems prototype check "hover reflection only under the focused card" waited a fixed 400 ms for a 300 ms fade, and on a loaded machine it sometimes read 0.98. It now waits, for at most 2 s, until the reflection reaches its final state (opacity 1), then checks the same requirement. It still fails if the reflection never gets there. The same change is in the V2.2 real-page checks. Both scripts are review scripts outside the repository. The cabinet checks wait the same way for the panel and the focus line.
+
+**Systems shelves.** The CSS diff only adds cabinet rules. Against a build of V2.3b, 12 of 16 Systems screenshots are identical. The other four are the fixture close-ups and the hover fade, which also differ between two runs of the same build (up to 12,053 channels, by 1–3 levels).
+
+### Remaining differences from the reference
+
+- **Labels.** The reference's labels are illustrated. Here labels are blank unless the exact release has an approved one, and Variant A then shows plain shells. Its look depends most on label coverage (V3).
+- **Titles.** The reference shows a title under every game, on a plate. Variant A shows none until hover or focus; Variant B shows one line over the shell, cut short where long. Neither reserves space for text.
+- **Frame and page.** The reference's posts and beam are heavier, and its heading, pagination and rug belong to later milestones.
+
+## V2.3d: the candidate, Variant B with the title only
+
+The product owner chose Variant B as the direction and set Variant A aside: without good label coverage, a shelf of plain shells with no titles reads as blind, while B says at once which game is which. But B's panel still said too much and looked too heavy. V2.3d is Variant B simplified.
+
+**The decision.** On the shelf view of physical games, the goal is an interface that looks like a real collection on a shelf. So the shelf shows only each game's identity, its title. A copy's details are not shown on the shelf itself. Region, completeness, condition and which copy it is stay available deeper in the interface (the game's page), without weighing down the shelf view.
+
+- **Region is not needed here.** It is often already visible from the physical format: the cartridge or the box.
+- **Completeness, condition and copy lines add clutter.** "Loose", "Boxed", "Good", "Complete" and "Copy 2 of 3" turn the shelf into a table of metadata.
+
+### What changed
+
+`CabinetView` takes `details` (default true, so V2.3b and Variants A and B are unchanged). The candidate is `presentation="physical" titles details={false}`.
+
+- **At rest.** Each game keeps Variant B's compact title, on one line over the shell's lower edge, cut short with an ellipsis when long. Its strip is quieter than B's: a fainter border, smaller corners and padding. The shell stays the main element.
+- **Hover and focus.** The same strip grows upward into the full title, and nothing else. There is no region, completeness, condition, copy or private-game line, and no badge. It grows only as far as the title needs, within the same reach as before: over the shell and the bay's space above it, never over another game or the board above. It takes no space in the layout. From 390 px up, every sample title shows whole on hover and focus. At 320 px, seven still reach the panel's limit and are cut short: the longest titles, and titles on the small Game Boy cartridges. Variant B cut the same seven there; it also left out fact lines on 26 games at 320 px and 5 to 6 at 390 to 1280 px, which the candidate no longer has.
+- **Screen readers.** The link says what the shelf shows: the full title, and "(in your collection)" where the ownership star shows. A copy's details are on the game's page.
+- **Unchanged.** The cabinet, wood, lights, shells, columns and density. The shells rest on the wood, and the rows are exactly Variant B's height. The violet outline and reflection, the focus line, reduced motion, the ownership star (never in My Collection) and touch: a tap opens the game at once, with no long press.
+
+The prototype shows the candidate by default. `?show=compare` puts Variant B (before) and the candidate (after) together; `?show=all` shows all four; `?show=v23b`, `?show=a` and `?show=b` show the earlier presentations alone.
+
+### Checks (V2.3d)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks (V2.3c's, now over the candidate too), 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 26,303/26,303 |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+For the candidate, the checks add:
+
+- **No metadata rendered.** No fact, copy or private line in any item, and no region, completeness, condition or copy words in its text.
+- **Title-only link text.** Each link says the title, plus ownership where confirmed. A repeated copy says only its title.
+- **Title-only panel.** On hover and focus, the panel holds the full title and nothing else, and is exactly as tall as the title.
+- **Rows.** Each bay is as tall as Variant B's, and the compact strip is no taller than B's.
+- **Touch.** After a tap and going back, every title is compact and none is expanded.
+
+They also run every V2.3c check on the candidate: resting on the wood, default state, the panel's bounds and anchoring, no layout shift, no horizontal scroll, keyboard focus, reduced motion, and axe, including the contrast of a shown panel.
+
+### Remaining differences
+
+- **Labels.** Labels stay blank until the exact release has an approved one (V3).
+- **Compact titles.** Long titles are cut short in the compact strip by design. The full title shows on hover, on focus and on the game's page.
+- **Touch.** On touch screens, where nothing hovers, the full title of a long game is on its page.
+- **320 px.** The longest titles still reach the panel's limit on the narrowest phones; the panel does not grow over other games to fit them.
+
+## V2.3e: the cabinet's frame
+
+The product owner accepted the V2.3d presentation. The cabinet's outer construction still read as a rounded UI container with wooden borders: thin posts, a beam and a plinth as separate rectangles, shelves ending flat against the posts. V2.3e refines only the frame (`globals.css`, "V2.3 the physical game cabinet"). It reuses the existing wood textures; no new texture was needed.
+
+- **Posts.** The posts are now solid boards running from the top beam to the floor.
+  - **Thickness.** The front face is wider: 23 px at 1440 px (was 18, +28%), 20.5 at 1280 and 12.3 at 768. On phones it is 11 px (was 10).
+  - **Grain and arrises.** The grain stays upright. The outer arris is lit, and a warm inner arris catches the cabinet's lights. The face falls gently into shade toward the interior.
+  - **Inner sides.** Each post's inner side is visible inside the cabinet as a narrow, foreshortened strip of the same wood (`--post-depth`), lit at the front and shaded toward the wall. The boards and the games stand in front of it, as they would in a real cabinet, so it takes no room from them.
+- **Joints.**
+  - The boards run between the posts' inner sides. Each board has a contact shadow at both ends where it meets a post.
+  - The posts cast their shade on the wall beside them.
+  - The beam rests on the posts and shades their tops.
+- **Base.**
+  - The plinth is a kick board recessed between the posts. It is in the bottom board's shadow at the top, shaded by the posts at its ends, and darkest at the floor.
+  - The posts' feet darken where they meet the floor, and the cabinet keeps its two floor shadows.
+- **Corners.** The outer corners are square: 2 px at the top, 1 px at the bottom, down from 6 and 3.
+- **The interior keeps exactly its size.** The cabinet grows outward by the posts' added thickness (`--post-before`): 5 px a side at 1440 px and 1 px on a phone, within the page's padding.
+  - **Unchanged sizes.** The interior's width and every shell's box are identical to V2.3d at 1440, 1280, 1024, 768, 390 and 320 px, as are the rows, title strips, columns and lights.
+  - **Unchanged pixels.** Close-ups of a game at rest are identical to V2.3d inside the game's own box. The first game in a row, focused, differs by at most 18 levels at its left edge, where the post's shade on the wall now reaches a little further. Hover close-ups differ only in the outline and reflection, which are caught mid-fade and vary as much between two runs of the same build.
+- **Unchanged.** Everything inside: the title strips, title-only hover and focus, the shells and their placement, columns, density, lights, reflections, the violet outline, the ownership indicator and touch. The open Systems shelves share no changed rule.
+
+### Checks (V2.3e)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks (V2.3d's), 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 26,303/26,303 |
+| Interior geometry against a V2.3d build, at the same six widths: interior width, every shell's box, rows, title strips, columns, lights, no horizontal scroll | identical |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+**A check made stable.** The touch check of Variant A's "Show titles" waited a fixed 200 ms after the tap. The titles' visibility follows a 150 ms delay by design (V2.3c), and the check failed at 320 px on this build and on a V2.3d build alike. It passed with a longer wait on both. It now waits, for at most 2 s, until every title is visible, then checks the same requirement. The script is a review script outside the repository.
+
+## V2.3f: the right post
+
+In V2.3e the right side did not read like the left. The right post was drawn on its own, from another slice of the wood texture, and it came out about a quarter darker than the left (mean luminance 38–40 against 48–53, at every width). Its inner side was as light as the left's, so beside a darker post it stood out as a separate board or an open channel, and the cabinet looked deeper on the right.
+
+The right post is now the left post mirrored (`transform: scaleX(-1)` on the same background): the same slice of grain, the same lit outer arris and warm inner arris, and the same shade under the beam and at the floor. The two posts now measure the same (48.3 and 48.3 at 1440 px; 52.6 and 52.6 at 320 px). Its inner side, the boards' contact shadows at the joint and the plinth's end shade were already mirror images of the left's, so with the post matching, they read as the left's do.
+
+Nothing else changed. The interior's width, every shell's box, the rows, title strips, columns, lights, posts' widths, beam and plinth are identical to V2.3e at 1440, 1280, 1024, 768, 390 and 320 px, on all 11 sample collections, with no horizontal scroll.
+
+### Checks (V2.3f)
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build, secret scans (900 source, 106 bundle files) | pass |
+| `shelf:test` | 22/22 |
+| Cabinet checks, 320, 390, 768, 1024, 1280 and 1440 px, with and without reduced motion, and touch at 320, 390 and 768 | 26,303/26,303 |
+| Interior geometry against V2.3e, the same six widths, 11 collections | identical |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks` (scratch) | 95/95 |
+| `app:a11y-checks` (scratch) | 1,233/1,233 |
+
+No check needed changing.
+
+## V2.3g: the cabinet in the app
+
+The product owner approved V2.3f (bd914c3); the cabinet's design is final for this milestone. V2.3g puts it in the app unchanged: no rule of its frame, lights, shells, titles or proportions changed.
+
+### Where
+
+| Page | Before | Now |
+| --- | --- | --- |
+| A system's shelf, `/collection/systems/<platform>` (the collector's own copies) | `ShelfView` in `ShelfBrowser` | the cabinet |
+| The shelf preview, `/collection/preview/<platform>` (sample data, development and preview builds only) | `ShelfView` in `ShelfBrowser` | the cabinet |
+| All Games, `/collection` | the list | unchanged: it has no shelf view |
+| Home's Recently Added | one sideways-scrolling row of distinct games | unchanged (Home; not a collection shelf) |
+| The wishlist | `ShelfView` | unchanged until V2.4 |
+| First-collection illustration, empty system shelf, game details | V1 parts | unchanged |
+
+- **One component.** `ShelfBrowser`'s Shelf view renders `CabinetView` with `APPROVED_CABINET` (`presentation="physical"`, `titles`, `details={false}`), exported from `game-cabinet.tsx`. There is no per-page or per-platform cabinet and no new CSS. The other presentations stay only for the prototype's comparisons.
+- **Behaviour kept.** Search, sorts, filters, the Shelf/List switch, "Show more" (48 at a time, focus on the first new copy), the counts, the empty states, regional shell selection, approved labels only, and the neutral placeholder where the shell isn't decided all work as before; they live in `ShelfBrowser` and the shelf data, which the cabinet doesn't change. Each copy is its own link to its own page; copies of the same game are never merged.
+- **What the shelf shows.** Each copy's shell and its title: compact at rest, the full title alone on hover (devices that hover) and keyboard focus. No region, completeness, condition, copy number, purchase, private-game or favourite text, and no ownership star (every copy in My Collection is the collector's). The List view and the copy's page keep all of it; the List view still marks private copies.
+- **Copies of the same game, for screen readers.** A copy whose title stands more than once on the shelf is told apart in its link's words, though none of it is drawn: "Super Metroid, copy 2 of 3: PAL, Loose cartridge, Good condition". Every other link says only its title. This refines V2.3d's rule (the link says what the shelf shows) so that identical-looking copies stay distinguishable.
+- **Favourites.** The sample preview keeps its favourites filter and the List view's stars; the cabinet draws no favourite.
+- **Payload.** The system page no longer sends the game page's facts (the platform's full name, the edition) to the shelf's browser. The rest stays: the region, completeness, condition and dates drive the search, sorts and filters and show in the List view, which the browser switches to without a new request.
+- **Layout.** The system page has the prototype's column (1320 px, 16 px gutters, 24 from 768 px), so the columns and shell sizes are the approved ones at every width. The cabinet's outward frame (5 px a side at 1440 px, 1 px on a phone) stays within the page's gutters: no clipping and no sideways scroll at 320–1440 px.
+
+### Checks (V2.3g)
+
+On a production build, on the scratch stack with a fresh copy of the demo (restored, identical fingerprint, 106 tables), with disposable collectors: empty, 1, 11 (a partial last row), 24 (full rows), 130 SNES copies (Show more; NTSC-U, PAL and NTSC-J shells; three copies of one game and two of another; the eight longest SNES titles; two private games; three copies with no region, the neutral placeholder), and a mixed collection on SNES, NES (with Famicom placeholders), Game Boy, Game Boy Advance, Nintendo 64 (with a private game), Mega Drive, PlayStation (two copies of one game) and PlayStation 2 (no DVD case model, placeholders).
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| Secret scans (900 source, 106 bundle files) | clean |
+| `shelf:test` | 22/22 |
+| Cabinet integration checks on the real pages (6 widths; every scenario above; Show more and focus; Shelf/List order; sorting; filters; copies; long-title hover and keyboard focus without shift; touch at 320, 390 and 768; reduced motion; empty states; All Games and the wishlist unaffected; axe WCAG 2.2 AA) | 975/975 |
+| Cabinet prototype checks (V2.3d's, with the copies rule above), 6 widths, with and without reduced motion, touch | 26,303/26,303 |
+| Systems prototype checks, three runs | 333/333 each |
+| `app:shelf-checks`, `app:a11y-checks`, `app:collection-checks`, `app:my-collection-checks`, `app:private-games-checks`, `app:private-discovery-checks`, `app:collector-fast-add-checks`, `app:game-details-checks` (scratch) | 95, 1,233, 46, 120, 96, 88, 67, 37: all pass |
+
+**A changed check.** `app:private-games-checks` required a private marker and "private game, only you can see it" on the shelf. The product owner's V2.3g brief removes private-game text from the shelf, so it now requires that nothing on the shelf says private; its List-view check (the copy marked Private) is unchanged.
+
+**Existing failures, not from V2.3g.** On the scratch copy of the demo, `app:statistics-checks` fails 5 checks that read the Systems tiles' screen-reader text in its pre-V1 form, and `app:wishlist-checks` fails 1 search check (79–85 ms, but not 30 results on this data). Both fail identically on a build of bd914c3 and on a build of `main` (17a81db, before V2.3), and neither page changed. The statistics checks look for the M16 tile markup (`…</span><span class="sr-only">, <name></span>`), which the V1 system cards replaced. The wishlist check requires exactly one page of 30 results for a search, and on the demo catalog the search doesn't return that. `app:home-checks`, `app:explore-checks`, `app:sign-up-journey-checks` and `app:demo-catalog-checks` run only against the real demo, which this step doesn't touch, so they weren't run.
+
+## Accepted state (V2.3, 2026-12-05)
+
+The product owner approved V2.3g at d700dcc and closed V2.3 without further visual refinement. The accepted physical game cabinet:
+
+- **One component.** `CabinetView` in `game-cabinet.tsx`, with the approved preset `APPROVED_CABINET` (physical media, titles, no details), rendered by `ShelfBrowser`'s Shelf view.
+- **Where.** Every system collection page (`/collection/systems/<platform>`) and the sample shelf preview. The V1 system cards, the V2.2 open shelves, the wishlist (V2.4), the List view, All Games and Home are unchanged.
+- **What it shows.** Each copy's physical media and its title, nothing else: no region, completeness, condition, copy number, purchase, private-game text, favourite or ownership star. Screen readers can tell repeated copies of one game apart.
+- **Behaviour.** Search, sorting, filters, the Shelf and List switch and Show more are unchanged, and every copy is its own link.
+
+## V6: Global Visual Polish (deferred)
+
+These refinements were noted during V2.3 and none of them blocks it. They move to V6, which reviews the whole application together once the major visual components exist. None is implemented yet, and none is a reason to reopen V2.3.
+
+- The cabinet's alignment with the surrounding page content, including the frame's outward extension (5 px a side on desktop, 1 px on phones).
+- The cabinet's final proportions and the details of its wood construction.
+- Lighting, reflections and contact shadows.
+- The title overlay's typography, spacing and transparency.
+- Mobile visual refinements.
+- Partially occupied shelves.
+- The empty collection presentation.
+- Consistency between the system cards, open shelves, physical game cabinets, the wishlist, headers and the rest of the application.
+
+The V2.2 deferred refinements above are also candidates for V6.
 
 ## Future: System Collection Hero
 

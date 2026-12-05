@@ -11,7 +11,7 @@ import { Breadcrumbs, ShelfSkeleton } from "@/components/shelf/shelf-parts";
 import { EmptyShelf } from "@/components/shelf/system-header";
 import { requireViewerWithHandle } from "@/features/account/queries";
 import { approvedFeaturedImageFor } from "@/features/media/registry";
-import type { ShelfSort } from "@/features/shelf/browse";
+import type { ShelfItem, ShelfSort } from "@/features/shelf/browse";
 import { getMyShelf, SHELF_LIMIT } from "@/features/shelf/collection";
 import { physicalMedia } from "@/features/shelf/copies";
 import { featuredLineup } from "@/features/shelf/featured";
@@ -23,6 +23,19 @@ export const metadata: Metadata = {
 /** The orders a real shelf offers: copies have no release year, and no favourites yet. */
 const COPY_SORTS: readonly ShelfSort[] = ["title", "added", "acquired", "condition"];
 const COPY_NOUN = { one: "copy", many: "copies" };
+
+/**
+ * V2.3g: what the shelf's browser receives of a copy. The game page's facts (the platform's full
+ * name and the edition) are left on the server. Everything else stays: the region, completeness,
+ * condition and dates drive the search, sorts and filters and show in the List view, which the
+ * browser switches to without a new request; the media and label choose the shell.
+ */
+function forShelfBrowser(item: ShelfItem): ShelfItem {
+  const shown = { ...item };
+  delete shown.platformName;
+  delete shown.edition;
+  return shown;
+}
 
 async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
   const { platform } = await params;
@@ -84,7 +97,7 @@ async function Shelf({ params }: PageProps<"/collection/systems/[platform]">) {
         {items.length === 0 ? (
           <EmptyShelf name={system.name} shortName={system.shortName} allHref="/collection/systems" />
         ) : (
-          <ShelfBrowser items={items} systemLabel={system.shortName} frame={system.frame} sorts={COPY_SORTS} favorites={false} noun={COPY_NOUN} />
+          <ShelfBrowser items={items.map(forShelfBrowser)} systemLabel={system.shortName} frame={system.frame} sorts={COPY_SORTS} favorites={false} noun={COPY_NOUN} />
         )}
       </div>
     </>

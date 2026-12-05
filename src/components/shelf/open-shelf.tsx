@@ -2,6 +2,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import wall from "@/assets/shelf/wall.webp";
 import woodFront from "@/assets/shelf/wood-front.webp";
+import woodPost from "@/assets/shelf/wood-post.webp";
 import woodTop from "@/assets/shelf/wood-top.webp";
 import { cn } from "@/lib/utils";
 
@@ -22,16 +23,18 @@ import { cn } from "@/lib/utils";
  * The textures (the product owner's, prepared by scripts/prepare-shelf-textures.mjs) are custom
  * properties, set in one place.
  */
-const TEXTURES = {
+/** The shared textures, as the custom properties every V2 shelf reads (the cabinet too). */
+export const SHELF_TEXTURES = {
   "--wood-top": `url(${woodTop.src})`,
   "--wood-front": `url(${woodFront.src})`,
   "--shelf-wall": `url(${wall.src})`,
+  "--wood-post": `url(${woodPost.src})`,
 } as CSSProperties;
 
 /** The wall: dark textured plaster, lit only by the shelves' own lights. */
 export function OpenShelfWall({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("open-shelf-wall", className)} style={TEXTURES}>
+    <div className={cn("open-shelf-wall", className)} style={SHELF_TEXTURES}>
       {children}
     </div>
   );
