@@ -18,15 +18,11 @@ import {
 } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
-import { APPROVED_CABINET, CabinetView } from "./game-cabinet";
+import { APPROVED_CABINET } from "./cabinet-presets";
+import { CabinetView } from "./game-cabinet";
 import { GameMedia } from "./game-media";
-import { isDiscCase, shelfShape } from "./media-shells";
-import { ShelfBoard, ShelfFillers, ShelfLight } from "./shelf-parts";
-import { ShelfCaption } from "./shelf-caption";
 
 type View = "shelf" | "list";
-
-const SHELF_COLUMNS = { base: 3, sm: 4, md: 5, lg: 6, xl: 8 } as const;
 
 /**
  * UX-5: how many items a shelf shows at first, and how many more each "Show more" adds, in
@@ -270,105 +266,6 @@ export function ShelfBrowser({
 }
 
 type ViewProps = { items: readonly ShelfItem[]; frame: MediaKind | null; systemLabel: string; favorites: boolean };
-
-/**
- * How much of its bay an item fills. Cartridges are wide and short, so they keep a
- * roomier gap; a jewel case is nearly square and its cover is the thing to look at, so
- * it takes more of the bay's width (a few pixels of gap still part neighbours). The
- * columns stay the same; only the gap changes, so the size follows the container.
- */
-function bayInset(frame: MediaKind | null) {
-  return frame && isDiscCase(frame) ? "mx-0.5 px-0.5 sm:mx-1 sm:px-0.5" : "mx-1 px-1 sm:mx-1.5 sm:px-1.5";
-}
-
-/** The room a caption takes under the board, kept in the empty bays that end a row. */
-function CaptionSpace({ detail }: { detail: boolean }) {
-  return (
-    <span aria-hidden="true" className="block px-1.5 pb-3 sm:px-2">
-      <span className="mt-2.5 block min-h-[2lh] text-[0.72rem] leading-snug sm:text-xs" />
-      {detail ? <span className="block min-h-[1lh] text-[0.68rem] leading-snug sm:text-[0.7rem]" /> : null}
-    </span>
-  );
-}
-
-/** What tells a copy apart from other copies of the same game on the shelf: its region and completeness. */
-function copyDetail(item: ShelfItem) {
-  return [item.region, item.completeness?.short].filter(Boolean).join(" · ") || NOT_RECORDED;
-}
-
-/**
- * The shelf itself, without the toolbar (UX-6: also the wishlist's shelf). `frame` is the shell
- * the shelf is framed for; null for a shelf of mixed systems, where each item stands at its
- * real size relative to the others (Recently Added's scale).
- */
-export function ShelfView({ items, frame, systemLabel, favorites }: ViewProps) {
-  // UX-5: when a title stands more than once on the shelf, its copies get a detail line; every
-  // caption then keeps that line's room, so the rows stay level. UX-6: items that bring their
-  // own line (the wishlist's) always have it.
-  const repeated = useMemo(() => {
-    const seen = new Map<string, number>();
-    for (const item of items) seen.set(item.title, (seen.get(item.title) ?? 0) + 1);
-    return new Set([...seen].filter(([, n]) => n > 1).map(([title]) => title));
-  }, [items]);
-  const ownDetail = items.some((item) => item.detail !== undefined);
-  const withDetail = ownDetail || repeated.size > 0;
-  // UX-6: on a mixed shelf, the widest item present fills its bay; the others are drawn at their size relative to it.
-  const widest = frame ? 1 : Math.max(...items.map((item) => shelfShape(item.media?.kind ?? null)).map((s) => s.height * s.aspect));
-  const widthOf = (item: ShelfItem) => {
-    if (frame) return undefined;
-    const s = shelfShape(item.media?.kind ?? null);
-    return `${((s.height * s.aspect) / widest) * 100}%`;
-  };
-  return (
-    <div className="wood-frame rounded-xl p-1.5 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)] sm:p-2.5">
-      <ul className="shelf-wall grid grid-cols-3 overflow-hidden rounded-lg shadow-[inset_0_10px_24px_rgb(0_0_0/0.65)] sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
-        {items.map((item) => (
-          <li key={item.key} className="relative flex flex-col">
-            <ShelfLight />
-            <Link
-              href={item.href}
-              data-shelf-item=""
-              className="group relative flex flex-1 flex-col rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            >
-              {/* UX-5: the item stands on the board (its contact shadow on the board's top), every
-                  item of a row on one line, its title under the board, as on Home's Recently Added. */}
-              <span className={cn("relative mt-auto block pt-7", bayInset(frame))}>
-                <span
-                  className="relative mx-auto block w-full transition-transform duration-300 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
-                  style={widthOf(item) ? { width: widthOf(item) } : undefined}
-                >
-                <GameMedia
-                  media={item.media}
-                  frame={frame}
-                  seed={item.labelSeed}
-                  title={item.title}
-                  systemLabel={item.systemLabel ?? systemLabel}
-                  sizes="(min-width: 1280px) 130px, (min-width: 768px) 16vw, 31vw"
-                  interactive
-                  blank={item.privateGame || item.blank}
-                  label={item.label}
-                />
-                </span>
-              </span>
-              <ShelfBoard />
-              <span className="block px-1.5 pb-3 sm:px-2">
-                <ShelfCaption
-                  title={item.title}
-                  favorite={favorites && item.favorite}
-                  privateGame={item.privateGame}
-                  wanted={item.wanted}
-                  detail={withDetail ? (item.detail ?? (repeated.has(item.title) ? copyDetail(item) : "")) : undefined}
-                  detailLabel={item.detailLabel}
-                />
-              </span>
-            </Link>
-          </li>
-        ))}
-        <ShelfFillers count={items.length} columns={SHELF_COLUMNS} trailing={<CaptionSpace detail={withDetail} />} />
-      </ul>
-    </div>
-  );
-}
 
 function ListView({ items, systemLabel, favorites }: ViewProps) {
   return (

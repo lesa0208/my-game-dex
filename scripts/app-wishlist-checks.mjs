@@ -370,11 +370,37 @@ async function shelfView() {
   check("a platform alone (SNES, whose shell needs a region): the placeholder, no region chosen", /data-media="placeholder"/.test(bay(people.platformWish)));
   check("a region the catalog has no shell for (Korea): the placeholder", /data-media="placeholder"/.test(bay(people.korea)));
   check("any version: the neutral placeholder, no console, region or edition chosen", /data-media="placeholder"/.test(bay(people.anyId)));
-  check("every wish is marked as wanted, with the wishlist's heart", bays.every((b) => b.bay.includes("data-wanted-marker")) && bays.every((b) => plain(b.bay).includes("(on your wishlist)")));
-  check("nothing on the shelf says a wish is owned, or counts copies", bays.every((b) => !/You own|cop(y|ies)\b|Owned/i.test(plain(b.bay))));
-  check("the minimum completeness is kept: SNES · PAL · CIB+", plain(bay(people.regionWish)).includes("SNES · PAL · CIB+") && plain(bay(people.regionWish)).includes("complete in box or better"));
-  // The platform wish asks for complete in box since the ownership checks: "SNES · CIB+", no region.
-  check("what each wish names, short: Any version, SNES · CIB+, SNES · PAL · Exact", plain(bay(people.anyId)).includes("Any version") && /SNES · CIB\+$/.test(plain(bay(people.platformWish)).trim()) && plain(bay(people.exact)).includes("SNES · PAL · Exact"), [bay(people.anyId), bay(people.platformWish), bay(people.exact)].map((b) => plain(b)).join(" | "));
+  // V2.4 (product owner): the wishlist is the approved physical game cabinet, title only, with the
+  // ownership star. This replaces UX-6's heart and short target lines, which the brief removes from
+  // the shelf. What a wish wants stays in the link's words, the list and its own page.
+  // Every wish's game title, read once (one query, not one per bay: a slow check lets the app's
+  // idle keep-alive connection close under the next request).
+  const titles = new Map(
+    psql(`select w.id || '|' || g.title from public.wishlist_items w join public.games g on g.id = coalesce(w.game_id, (select r.game_id from public.releases r where r.id = w.release_id)) where w.owner_id = ${sql(owner.id)};`)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => [line.slice(0, line.indexOf("|")), line.slice(line.indexOf("|") + 1)]),
+  );
+  const titleOf = (id) => titles.get(id) ?? "";
+  const spokenOf = (b) => plain([...b.matchAll(/<span class="sr-only">([\s\S]*?)<\/span>/g)].map((m) => m[1]).join(" "));
+  const drawnOf = (b) => plain(b.replace(/<span class="sr-only">[\s\S]*?<\/span>/g, " "));
+  check("the shelf is the physical game cabinet, title only (V2.4)", /class="cabinet-grid"[^>]*data-presentation="physical-titles"[^>]*data-details="title-only"/.test(page.html) && page.html.includes("game-cabinet") && !/class="shelf-wall/.test(page.html.slice(page.html.indexOf('id="wishlist-results"'))));
+  check("nothing but each wish's title is drawn: no target, minimum, priority, heart or ownership words", bays.every((b) => {
+    const title = titleOf(b.id);
+    const drawn = drawnOf(b.bay);
+    return drawn.length > 0 && drawn.replaceAll(title, "").trim() === "" && !b.bay.includes("data-wanted-marker") && !b.bay.includes("data-shelf-detail");
+  }), bays.map((b) => drawnOf(b.bay)).join(" | ").slice(0, 300));
+  // Ownership, by each wish's own target and minimum (as the list counts it in "Ownership and completeness").
+  const starred = [people.exact, people.regionWish, people.platformWish, people.anyId];
+  const unstarred = [people.korea, people.ceWish, people.jpWish, people.neonWish];
+  check("the star marks a wish with a qualifying copy: the exact edition, the region wish (1 copy meets CIB), the platform wish (2 meet CIB), any version", starred.every((id) => bay(id).includes("data-owned-marker") && spokenOf(bay(id)).includes("(you own a copy that meets this wish)")));
+  check("and only those: not another region (Korea), not another edition of an owned game, not a game with no copy", unstarred.every((id) => bay(id) && !bay(id).includes("data-owned-marker") && !/you own/i.test(spokenOf(bay(id)))));
+  check("the star is drawn, never a word on the shelf, and nothing counts copies", bays.every((b) => !/You own|cop(y|ies)\b|Owned/i.test(drawnOf(b.bay))));
+  check("the minimum completeness is kept, in words: SNES, PAL, any edition, complete in box or better", spokenOf(bay(people.regionWish)).includes("SNES, PAL, any edition, complete in box or better"));
+  // The platform wish asks for complete in box since the ownership checks: SNES, any region.
+  check("what each wish wants, in its link's words: any physical version, SNES any region, the exact PAL release", spokenOf(bay(people.anyId)).includes("Any physical version") && spokenOf(bay(people.platformWish)).includes("SNES, any region, complete in box or better") && spokenOf(bay(people.exact)).includes("SNES, PAL"), [bay(people.anyId), bay(people.platformWish), bay(people.exact)].map((b) => spokenOf(b)).join(" | "));
+  const repeatedTitles = bays.filter((b) => bays.filter((o) => titleOf(o.id) === titleOf(b.id)).length > 1);
+  check("several wishes for one game are told apart in words: which wish, and what it wants", repeatedTitles.length >= 2 && new Set(repeatedTitles.map((b) => spokenOf(b.bay))).size === repeatedTitles.length && repeatedTitles.every((b) => /, wish \d+ of \d+: /.test(spokenOf(b.bay))));
   const filtered = await owner.browser.get(`${WISHLIST}?platform=snes`);
   check("filters work on the shelf, and keep it", shelfBays(filtered.html).length > 0 && !shelfBays(filtered.html).some((b) => b.id === people.anyId) && !/<article aria-labelledby="wish-/.test(filtered.html));
   const listFiltered = await owner.browser.get(asList(`${WISHLIST}?platform=snes`));
@@ -691,10 +717,12 @@ async function performance() {
     select private.uuid_v7(), ${sql(big.id)}, g.id, p.id, rc.code, 1 + (row_number() over ()) % 3
     from public.games g cross join public.platforms p cross join public.region_codes rc
     where g.status = 'published' and rc.code <> 'unknown'
-    -- In a fixed order, so the same 3,000 are made every run (the title search below needs at
-    -- least 30 of Echoes of Tessaly's, which sort early; without an order, the database's row
-    -- order decided, and the search sometimes found fewer).
-    order by g.sort_title, p.slug, rc.code
+    -- In a fixed order, so the same 3,000 are made every run. The title search below needs at
+    -- least 30 of Echoes of Tessaly's, so the fixture game's pairings come first, then the rest
+    -- by title. V2.4: ordered by title alone, the 3,000 depended on the catalog. On a copy of
+    -- the demo catalog, thousands of titles sort before it, so they held none of Tessaly's and
+    -- the search found nothing.
+    order by g.id <> ${sql(F.tessaly.id)}, g.sort_title, p.slug, rc.code
     limit 3000;
     analyze public.wishlist_items;`);
   const total = wishes(big);
@@ -711,7 +739,10 @@ async function performance() {
   check("and loads in under 2 seconds (median)", times[1] < 2000, `${times[1]} ms`);
   const started = Date.now();
   const filtered = await big.browser.get(asList(`${WISHLIST}?q=tessaly&sort=title`));
-  check("a search over all of them, sorted by title, also loads in under 2 seconds", listed(filtered.html).length === 30 && Date.now() - started < 2000, `${Date.now() - started} ms`);
+  const searchMs = Date.now() - started;
+  check("a search over all of them, sorted by title, also loads in under 2 seconds", listed(filtered.html).length === 30 && searchMs < 2000, `${searchMs} ms`);
+  const found = listed(filtered.html);
+  check("and every wish it finds is one of the searched game's", found.length === 30 && Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(big.id)} and game_id = ${sql(F.tessaly.id)} and id in (${found.map(sql).join(", ")});`)) === 30);
 
   // The export of the same list: three pages of stored rows (read by id, past PostgREST's
   // 1,000-row page) and thirty of catalog states. Every stored entry exactly once.

@@ -20,8 +20,8 @@ import { SHELF_TEXTURES, ShelfFixture, ShelfFooting, WoodBoard } from "./open-sh
  *
  * It takes the same items as ShelfView and lays them out in the same columns (3, 4, 5, 6 and 8).
  * V2.3g: the collection's Shelf view (ShelfBrowser: every system shelf, and the sample-data shelf
- * preview) draws its copies here, in the approved presentation (APPROVED_CABINET). The wishlist
- * keeps ShelfView until V2.4.
+ * preview) draws its copies here, in the approved presentation (APPROVED_CABINET, cabinet-presets.ts). V2.4: so does
+ * the wishlist's shelf (WISHLIST_CABINET).
  */
 export function GameCabinet({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -231,12 +231,7 @@ function CabinetInfo({
  */
 export type CabinetPresentation = "stand" | "physical";
 
-/**
- * V2.3g: the presentation the product owner approved (V2.3d, on the V2.3f frame), as the app's
- * shelves use it: the shells on the wood, a compact title on each, the full title alone on hover
- * and focus. The other presentations stay for the prototype's comparisons only.
- */
-export const APPROVED_CABINET = { presentation: "physical", titles: true, details: false } as const;
+// The app's presets (APPROVED_CABINET, and V2.4's WISHLIST_CABINET) are in cabinet-presets.ts.
 
 /**
  * The items in the cabinet. `frame` is the shell the shelf is framed for (mixed regional shells
@@ -247,13 +242,17 @@ export const APPROVED_CABINET = { presentation: "physical", titles: true, detail
  * ownership indicator (a small amber star on the shell's corner, never in the title). For a shelf
  * of other games (a future Explore or Wishlist shelf); undefined on the collector's own collection,
  * where every item is theirs and the indicator would say nothing. Favourites are not drawn: the
- * star means ownership only.
+ * star means ownership only. `ownedLabel` is what the link says for it ("in your collection").
+ *
+ * V2.4: a wanted item (the wishlist's) always says in words what it wants, after its title
+ * (`detailLabel`), since several wishes for one game want different things; none of it is drawn.
  */
 export function CabinetView({
   items,
   frame,
   systemLabel,
   owned,
+  ownedLabel = "in your collection",
   presentation = "stand",
   titles = false,
   details = true,
@@ -262,6 +261,7 @@ export function CabinetView({
   frame: MediaKind | null;
   systemLabel: string;
   owned?: ReadonlySet<string>;
+  ownedLabel?: string;
   presentation?: CabinetPresentation;
   titles?: boolean;
   details?: boolean;
@@ -329,11 +329,16 @@ export function CabinetView({
             // title and everything recorded, in full words; title-only, the full title (and the
             // ownership the star shows). V2.3g: a copy whose title stands more than once on the
             // shelf is also told apart in words, by which copy it is and what is recorded about
-            // it ("copy 2 of 3: PAL, Loose cartridge"), though none of that is drawn.
+            // it ("copy 2 of 3: PAL, Loose cartridge"), though none of that is drawn. V2.4: a wish
+            // always says what it wants ("Super Metroid: SNES, PAL, any edition, any completeness"),
+            // and which wish it is when its title stands more than once.
+            const ownership = isOwned ? ` (${ownedLabel})` : "";
             const spoken = !details
-              ? `${item.title}${isOwned ? " (in your collection)" : ""}${copy ? `, copy ${copy.n} of ${copy.of}${spokenFacts.length ? `: ${spokenFacts.join(", ")}` : ""}` : ""}`
+              ? item.wanted
+                ? `${item.title}${ownership}${copy ? `, wish ${copy.n} of ${copy.of}` : ""}${item.detailLabel ? `: ${item.detailLabel}` : ""}`
+                : `${item.title}${ownership}${copy ? `, copy ${copy.n} of ${copy.of}${spokenFacts.length ? `: ${spokenFacts.join(", ")}` : ""}` : ""}`
               : [
-              `${item.title}${isOwned ? " (in your collection)" : ""}${item.privateGame ? " (private game, only you can see it)" : ""}`,
+              `${item.title}${ownership}${item.privateGame ? " (private game, only you can see it)" : ""}`,
               ...spokenFacts,
               ...(copyLine ? [copyLine] : []),
             ].join(", ");

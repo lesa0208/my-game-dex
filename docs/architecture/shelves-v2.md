@@ -14,7 +14,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | V2.1 | Wooden shelf material and lighting prototype | approved (fbcea36) |
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
 | V2.3 | Physical game collection cabinet | approved (V2.3f bd914c3, V2.3g d700dcc), completed |
-| V2.4 | Wishlist shelf integration | not started |
+| V2.4 | Wishlist shelf integration | integrated (the wishlist in the cabinet), awaiting visual and functional approval |
 | V2.5 | Responsive and visual refinement | not started |
 | V2.6 | Final review, regression checks and integration | not started |
 
@@ -482,7 +482,7 @@ The product owner approved V2.3f (bd914c3); the cabinet's design is final for th
 | The shelf preview, `/collection/preview/<platform>` (sample data, development and preview builds only) | `ShelfView` in `ShelfBrowser` | the cabinet |
 | All Games, `/collection` | the list | unchanged: it has no shelf view |
 | Home's Recently Added | one sideways-scrolling row of distinct games | unchanged (Home; not a collection shelf) |
-| The wishlist | `ShelfView` | unchanged until V2.4 |
+| The wishlist | `ShelfView` | unchanged until V2.4 (now the cabinet: see V2.4) |
 | First-collection illustration, empty system shelf, game details | V1 parts | unchanged |
 
 - **One component.** `ShelfBrowser`'s Shelf view renders `CabinetView` with `APPROVED_CABINET` (`presentation="physical"`, `titles`, `details={false}`), exported from `game-cabinet.tsx`. There is no per-page or per-platform cabinet and no new CSS. The other presentations stay only for the prototype's comparisons.
@@ -534,6 +534,106 @@ These refinements were noted during V2.3 and none of them blocks it. They move t
 - Consistency between the system cards, open shelves, physical game cabinets, the wishlist, headers and the rest of the application.
 
 The V2.2 deferred refinements above are also candidates for V6.
+
+Noted during V2.4 (the wishlist cabinet), also for V6:
+
+- On a mixed shelf, small shells (Game Boy Advance, Game Boy) stand much smaller than SNES cartridges and PlayStation cases. This is their real relative size, and at three columns on a phone their titles are cut short sooner.
+- A row that holds a PlayStation case is taller than a row of cartridges, so a mixed wishlist's rows differ in height.
+- The neutral placeholder (any version, or a target with no model) is a plain dark box next to detailed shells.
+
+## V2.4: the wishlist in the cabinet
+
+The wishlist's Shelf view is the approved cabinet, through the same component and presentation as the collection. Nothing in the cabinet's design changed.
+
+### Where and how
+
+| Place | Before | Now |
+| --- | --- | --- |
+| `/collection/wishlist` (Shelf, the default view) | `ShelfView` (UX-6) | `CabinetView` with `WISHLIST_CABINET` |
+| `/collection/wishlist?view=list`, each wish's page, the game page | unchanged | unchanged |
+
+- **One implementation.** `WISHLIST_CABINET` (`cabinet-presets.ts`) is `APPROVED_CABINET` on a shelf of mixed systems: `frame: null`, so each shell stands at its real size relative to the others, with its own system on its label, plus the ownership words. The presets live outside the client module so a server component can spread them (a value imported from a `"use client"` module is a client reference). `ShelfView`, unused after this, was removed.
+- **Media, by the wish's target (UX-6's rule, unchanged).**
+  - An exact edition is drawn in its own shell, with its approved label where one exists.
+  - A platform and region is drawn in that platform's shell for the region, if the region decides the shell.
+  - A platform alone, any version, or a region with no model (Korea, Famicom, Japanese Mega Drive) is the neutral placeholder.
+  - A PlayStation 2 wish is also the placeholder, since there is no DVD case model.
+  - Every recess is blank unless the exact release has an approved label.
+- **Title only.** No target, minimum, priority, edition, heart or ownership words are drawn. The List view and each wish's page keep all of them. Hover and focus show the full title alone.
+- **Screen readers.** Each wish's link says its title and then what it wants, in words ("Super Metroid: SNES, PAL, any edition, complete in box or better"). Repeated titles also say "wish 2 of 4". An owned wish adds "(you own a copy that meets this wish)".
+- **Management.** Each wish is one link to its own page (edit, upgrade, remove, the game). There are no hover-only controls. Search, filters, sorting, the Shelf/List links and the pages of 30 are unchanged.
+
+### The ownership star
+
+The star means confirmed ownership, never a favourite. It is drawn when `owned.meeting_completeness > 0`, the count `private.wishlist_json` already returns, so no new logic or relationship is involved:
+
+| Wish | Counts |
+| --- | --- |
+| Any version | the collector's copies of any release of the game, and unidentified copies of it |
+| Platform | the same, on that platform |
+| Platform and region | the same, on that platform from that region |
+| Exact edition | copies of that release |
+
+Preserved copies don't count. With a minimum completeness, only copies at or above it count, and a copy with none recorded doesn't. Without a qualifying copy there is no star. A wish is never removed or changed because of ownership.
+
+### The wishlist search check
+
+`app:wishlist-checks` "a search over all of them, sorted by title" failed on copies of the demo. The check makes a 3,000-wish list from the first 3,000 (game, platform, region) combinations by title, and searches it for Echoes of Tessaly, a fixture game, expecting a full page of 30. On the fixture catalog the game sorts early. On the demo catalog thousands of titles sort before it, so none of its combinations were among the 3,000 and the search found nothing.
+
+The combinations now put the fixture game first (`order by g.id <> <Tessaly>, g.sort_title, …`), so the list holds its combinations whatever the catalog. The assertion is unchanged (30 results in under 2 seconds), and a new check requires that all 30 are that game's wishes. Search itself wasn't changed.
+
+### Checks (V2.4)
+
+The checks ran on a production build, on the scratch stack with a fresh copy of the demo (restored, identical fingerprint, 106 tables). The catalog search fixture was added for its exact SNES releases, because the demo has none. Disposable collectors covered:
+
+- an empty wishlist;
+- one wish;
+- 11 wishes (a partial row);
+- 24 wishes (full rows);
+- 75 wishes (three pages);
+- a mixed wishlist of 30. It covers every target type and nine kinds of media: SNES cartridges in three regions, NES, Game Boy, Game Boy Advance, Nintendo 64, Mega Drive, PlayStation cases, and placeholders for any version, platform-only, Korea, Famicom and PlayStation 2. It has four wishes for one game, the three longest SNES titles, and five owned wishes. It also has wishes that are not owned because the copy is below the minimum, or is from another region, another platform or another edition.
+
+| Check | Result |
+| --- | --- |
+| Typecheck, lint, production build | pass |
+| Secret scans (901 source, 106 bundle files) | clean |
+| `shelf:test`, `wishlist:test`, `secrets:test` | 22/22, 9/9, 14/14 |
+| `app:wishlist-checks` (scratch, demo copy) | 200/200 |
+| Wishlist cabinet integration checks | 793/793 |
+| Collection cabinet integration checks (V2.3g's, with its wishlist check updated) | 975/975 |
+| Cabinet prototype checks | 26,303/26,303 |
+| Systems prototype checks | 333/333 |
+| `app:shelf-checks`, `app:a11y-checks`, `app:collection-checks`, `app:my-collection-checks`, `app:private-games-checks`, `app:private-discovery-checks`, `app:collector-fast-add-checks`, `app:game-details-checks` | 95, 1,233, 46, 120, 96, 88, 67, 37: all pass |
+
+What the wishlist cabinet integration checks cover:
+
+- six widths;
+- every scenario above;
+- media by target, and the real relative sizes;
+- shells on one line per row, never stretched;
+- one light per wish;
+- ownership both ways, the star's position and its words;
+- duplicate titles told apart;
+- the Shelf and List views, sorting, filters, search and pages;
+- long-title hover and keyboard focus without shift;
+- touch at 320, 390 and 768 px;
+- reduced motion;
+- empty states;
+- removing a wish from its page;
+- axe WCAG 2.2 AA.
+
+**Changed checks.** In `app:wishlist-checks`, UX-6's shelf checks required the heart, the short target lines ("SNES · PAL · CIB+") and that nothing say owned. The V2.4 brief replaces all three. The checks now require:
+
+- the cabinet, title only;
+- no drawn text but each title;
+- the star on exactly the wishes with a qualifying copy, with its words;
+- each wish's target and minimum in its link's words;
+- repeated titles told apart.
+
+**Existing failures, not from V2.4.**
+- `app:statistics-checks` fails its 5 old Systems tile checks (see V2.3g).
+- The V2.2 Systems shelf checks expect 50 Explore cards. With the fixture installed, Explore shows 52 systems, because the fixture's games add platforms. Explore's code is unchanged.
+- `app:demo-catalog-checks` and `app:sign-up-journey-checks` (V1 card text) run only against the real demo, which this step doesn't touch.
 
 ## Future: System Collection Hero
 
