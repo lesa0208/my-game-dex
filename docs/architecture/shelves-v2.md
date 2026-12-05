@@ -15,8 +15,7 @@ The product owner approved two visual targets (kept outside Git with the other d
 | V2.2 | Systems display shelf integration | approved (85c60aa), merged and on the demo |
 | V2.3 | Physical game collection cabinet | approved (V2.3f bd914c3, V2.3g d700dcc), completed |
 | V2.4 | Wishlist shelf integration | approved (d1acadc), completed |
-| V2.5 | Responsive and visual refinement | not started |
-| V2.6 | Final review, regression checks and integration | not started |
+| V2.5 + V2.6 | Combined: shelf architecture consolidation, outdated tests, durable checks and V2 closure (visual refinement moved to V6) | ready for final approval |
 
 ## V2.1 prototype
 
@@ -658,6 +657,158 @@ What the wishlist cabinet integration checks cover:
 - `app:statistics-checks` fails its 5 old Systems tile checks (see V2.3g).
 - The V2.2 Systems shelf checks expect 50 Explore cards. With the fixture installed, Explore shows 52 systems, because the fixture's games add platforms. Explore's code is unchanged.
 - `app:demo-catalog-checks` and `app:sign-up-journey-checks` (V1 card text) run only against the real demo, which this step doesn't touch.
+
+## V2.5 + V2.6: the shelf architecture, consolidated
+
+This milestone closes V2. It was a technical consolidation, not a visual iteration: every approved presentation (V1 cards, V2.2 open shelves, V2.3 cabinet, V2.4 wishlist cabinet) is unchanged and frozen until V6.
+
+### Components and where they're used
+
+| Presentation | Component | Pages |
+| --- | --- | --- |
+| V1 glossy system card | `GlossySystemTile` (`glossy-system-tile.tsx`; themes `glossy-themes.ts`, art `console-art.tsx`, logos `system-logos.ts` and `logo-sizing.ts`, counter `counter-fit.ts`) | inside every Systems display below |
+| V2.2 open wooden shelves | `OpenSystemsShelf` (`systems-shelf.tsx`) on `OpenShelfWall`, `WoodBoard`, `ShelfFixture` and `ShelfFooting` (`open-shelf.tsx`) | Home's My Systems, `/collection/systems`, Explore's Browse by System, the Systems preview |
+| V2.3 physical game cabinet | `CabinetView` (`game-cabinet.tsx`) with `APPROVED_CABINET` (`cabinet-presets.ts`), rendered by `ShelfBrowser` (`shelf-browser.tsx`: search, sort, filters, Shelf/List, Show more) | each system's collection page `/collection/systems/<platform>`; the sample shelf preview |
+| V2.4 wishlist cabinet | the same `CabinetView` with `WISHLIST_CABINET`, through the adapter `wishlist-shelf.tsx` (wish → shelf item, ownership, words for screen readers) | `/collection/wishlist` (Shelf view) |
+| Shells | `GameMedia` (`game-media.tsx`), geometry `media-shells.ts`, choice `physicalMedia` (`features/shelf/copies.ts`) | every shelf, list, copy page, Game Details, Recently Added, featured displays |
+| Shared materials | `SHELF_TEXTURES` (`open-shelf.tsx`: wood top, wood front, wall, posts) and the "V2 open shelves" and cabinet sections of `globals.css` | open shelves and cabinets |
+
+The cabinet and the open shelves share the textures, the fixture, footing and board components and the light CSS. They stay separate components because they lay out different things (a few large cards versus dense rows of shells). Forcing them into one abstraction would add options without removing code. My Collection and the wishlist are the same `CabinetView`. The wishlist's differences are configuration (`WISHLIST_CABINET`: no frame, so mixed systems keep their real sizes, plus the ownership words) and an adapter. There is no per-platform component anywhere; platforms differ only through data (the shell, the frame, the theme).
+
+The V1 cabinet parts in `shelf-parts.tsx` (`Cabinet`, `ShelfBoard`, `ShelfLight`, `ShelfFillers`) are still used: Home's Recently Added and example shelf, the empty collection, the system header and the design pages. So are `Breadcrumbs`, `Stat` and `ShelfSkeleton`. They are not legacy.
+
+### Physical media: one selection path
+
+Every surface chooses a shell through `physicalMedia(platform, format, region)`:
+
+- copies use it through `copyMedia` and `copyItem`;
+- releases through `releaseMedia`;
+- wishes through `wishMedia`;
+- featured displays through `mediaFor`.
+
+A shell is drawn only when the record decides it. Otherwise the neutral placeholder is drawn, never a guessed region or format. The V2.4 section explains platform-only wishes. The full model inventory, with the gaps and the recommended V3 order, is in [physical-media-inventory-v3.md](physical-media-inventory-v3.md).
+
+### Ownership
+
+The star means confirmed ownership, only on the wishlist. A wish has one when `owned.meeting_completeness > 0` (see V2.4). My Collection never shows it. Favourites are never drawn on a shelf.
+
+### Responsive layout
+
+- **Open shelves:** 1 card per board below 640 px, 2 from 640 px, 3 from 1,280 px.
+- **Cabinets:** 3 columns below 640 px, 4 from 640, 5 from 768, 6 from 1,024 and 8 from 1,280.
+- **Paging:** a system shelf shows 48 copies, then Show more adds 48. The wishlist pages 30 wishes on the server.
+
+### Legacy removed
+
+| Removed | Why |
+| --- | --- |
+| `src/components/shelf/shelf-caption.tsx` (`ShelfCaption`) | the caption under the UX-5 shelf. Its only user, `ShelfView`, was removed in V2.4 |
+| `isDiscCase` (`media-shells.ts`) | its only user was `ShelfView` |
+| two comments naming `ShelfView` (`game-cabinet.tsx`) | stale |
+
+What was checked before removal:
+
+- Every export of the shelf, wishlist and home components, and of `features/shelf`.
+- Every CSS class in `globals.css`. All but one are referenced; the exception is a URL fragment, not a class.
+- Every image in `src/assets`. The only unreferenced images are the alternative console illustrations (`switch-lite`, `xbox-series-s`), which are kept, as are all shell images, approved illustrations, logos and the design pages.
+
+`featured-shelf-hero.md` no longer describes the `generatedLabel` flags removed in UX-7.
+
+### Outdated tests, resolved
+
+| Suite | Cause | Correction |
+| --- | --- | --- |
+| `app:statistics-checks` (5) | The Systems tile check looked for M16's markup: a `<p>` name and `copies</span><span class="sr-only">, name`. | It now reads the V1 card's accessible name: the logo's alt text, the counter, and the sr-only short and full names. It requires the same copy count (an exact number, not a substring of a larger one) and the system's full name. 92/92. |
+| `app:demo-catalog-checks` (1), `app:sign-up-journey-checks` (1) | They read the page's visible text for system names. V1 cards show the name as a logo image, so the name is in its alt text, not in `innerText`. | Each named system must be a card linking to its shelf whose accessible name contains the name (`getByRole("link", { name })`). The new expressions were verified on a demo copy for all six systems the suites name. Both suites run only against the real demo, so their full runs wait for the next authorized demo integration. |
+| `app:collector-fast-add-checks` (intermittent) | The axe target-size check after a PageDown caught the page mid-scroll. At scroll offsets of 32 and 80 px on a phone, the breadcrumb link sits partly under the sticky header and its buttons, and axe reports its size. At rest, at the top and where the PageDown lands, and on long game titles that wrap at 320 and 390 px, there is no violation in 30 loads. So this is not a genuine accessibility defect of the page. | The audit now waits until the scroll position stops changing. The rules and severities are unchanged. |
+| `app:wishlist-checks` | V2.4's catalog-independent large-wishlist search | unchanged. It passes on a demo copy and on a fixture-only database. |
+
+### Durable regression checks
+
+`scripts/app-shelf-layout-checks.mjs` (`npm run app:shelf-layout-checks`) brings the stable core of the V1–V2.4 review scripts, which lived outside the repository, into the existing app-suite infrastructure. It uses the same harness: the production build, a throwaway collector, the fictional catalog fixture and complete cleanup. It runs on the scratch or test stack, with any catalog.
+
+- **Open shelves:**
+  - cards, lights, boards and resting;
+  - 5:3 cards;
+  - each counter whole, inside its pill and card, at 11 px or more;
+  - Tab order with the focus ring;
+  - the reflection, and reduced motion;
+  - axe.
+- **Collection cabinet (60 SNES copies):**
+  - the title-only presentation, links, lights, columns and drawn text;
+  - shells at their own proportions, standing on one line per row;
+  - Show more and focus, and the List view in the same order;
+  - copies told apart in words;
+  - hover and focus without shifting anything, and no star;
+  - axe.
+- **Wishlist cabinet (14 wishes of every target type):**
+  - media by target and real relative sizes;
+  - the star exactly where ownership is confirmed by target and minimum, with its words;
+  - wishes for one game told apart, and List view parity;
+  - axe.
+- **Touch, reduced motion and empty states.**
+
+It runs at six widths, with 287 checks, in about 2 minutes. It isn't added to the required CI, which runs no browser suites.
+
+**Before merging anything that touches shelves, cards, cabinets, `GameMedia` or `physicalMedia`, run:**
+
+```
+npm run typecheck && npm run lint && npm run shelf:test && npm run wishlist:test
+npm run build
+MGD_TEST_STACK=scratch node scripts/test-stack.mjs run app:shelf-layout-checks
+MGD_TEST_STACK=scratch node scripts/test-stack.mjs run app:shelf-checks
+MGD_TEST_STACK=scratch node scripts/test-stack.mjs run app:wishlist-checks
+MGD_TEST_STACK=scratch node scripts/test-stack.mjs run app:a11y-checks
+```
+
+With the scratch stack already running, `MGD_STACK=scratch npm run app:<suite>` does the same. When the change touches the demo's pages, also run the demo-only suites at integration: `app:home-checks`, `app:explore-checks`, `app:demo-catalog-checks` and `app:sign-up-journey-checks`.
+
+The full matrices stay as local review tools. They are too slow or too tied to review data for the repository:
+
+- the counter matrix, 59 cards × 6 counts × 5 widths × 3 pages (5,310 checks);
+- the cabinet prototype checks (26,303, on `/design/cabinet` with sample data on);
+- the per-milestone screenshot scripts.
+
+### Preview routes
+
+| Route | With sample data off (production) |
+| --- | --- |
+| `/collection/preview`, `/collection/preview/<platform>`, and per game | HTTP 404. The sample data is decided when the page is built. |
+| `/design/shelves`, `/design/cabinet` | The not-found page with HTTP 200 and `<meta name="robots" content="noindex">`. No prototype content, sample games or shelves are sent. |
+
+The 200 is the framework's documented behaviour, not a defect. These pages call `connection()` so that `ENABLE_SEED_DATA` is read when the page is served, which the prototype preview needs. The static shell is already streaming when `notFound()` runs, and once streaming has begun the status can't change (Next.js `not-found.md`, `streaming.md`). Next.js adds `noindex` instead. Returning 404 would mean deciding sample data at build time, which would drop the runtime preview. That trade-off isn't worth it for internal pages with nothing to leak.
+
+### Performance (measured)
+
+Measured on a production build on scratch with a copy of the demo catalog, in headless Edge, each scenario after a warm-up. The phone runs are at 390 px with the CPU slowed 4×.
+
+| Scenario | Desktop load | Phone load | Notes |
+| --- | --- | --- | --- |
+| Empty collection | 130 ms | 122 ms | empty state |
+| One copy / 11 copies | 120 / 124 ms | 248 / 200 ms | |
+| 120 SNES copies | 190 ms | 325 ms | 48 drawn, 1,772 DOM nodes |
+| 600 SNES copies | 300 ms | 411 ms | 48 drawn. Show more 364 ms (phone 710), sort 265 ms (548), search 287 ms (431) |
+| 400 copies on 8 systems: Systems / All Games | 129 / 154 ms | 265 / 278 ms | |
+| Wishlist of 3,000 | 146 ms | 251 ms | a page of 30; next page 446 ms (818) |
+| Mixed wishlist of 30 | 75 ms | 328 ms | 7 different shells |
+
+- **Images.** Every shell image on a shelf is lazy-loaded. A system shelf requests one image per distinct shell, not per copy: 2 for 48 SNES copies, 7 for the mixed wishlist. After the first visit they come from the browser cache (0 bytes), and Show more requests no new images.
+- **Hover.** Hovering over 12 shells in turn costs 18 layouts (7 ms) and 69 style recalculations (21 ms) in all.
+- **Scrolling.** On the phone with the CPU slowed 4×, scripted scrolling through the 600-copy shelf had a median frame of 42 ms (p95 91 ms). This is a coarse measure: it jumps 120 px a frame. No blocking problem was found.
+- **Payload.** A system page sends every copy's fields for the browser's search, sort and filters. That is 69 KB transferred (649 KB decoded) for 600 copies, and it grows linearly. It is fine at today's sizes. A collection of several thousand copies on one system would warrant server-side paging, a separate decision.
+
+No virtualization, new dependency or architectural change was needed.
+
+### Remaining limitations
+
+- No approved label artwork exists (the registry is empty: D15). Every recess is blank.
+- The collection shelves offer labels only on SNES cartridges (`LABEL_KINDS`), while the wishlist offers them on any shell. This makes no difference while the registry is empty. It is recorded for whoever adds the first non-SNES label, and the eligibility rules are unchanged.
+- The demo-only suites (`home`, `explore`, `demo-catalog`, `sign-up-journey`) run their corrected checks only at the next authorized demo integration.
+- Screenshots: on some repeat captures, light glow and image raster differ by a few pixels (GPU blending). The V2.5/V2.6 before and after sheets were identical in layout, and the differing pixels are noise or hover state.
+
+### V2 closed
+
+V2.1 to V2.4 are approved and merged. V2.5 and V2.6 are ready for final approval. The visual backlog is in the V6 section above, and the physical media work is in the V3 inventory.
 
 ## Future: System Collection Hero
 

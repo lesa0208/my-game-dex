@@ -245,8 +245,10 @@ try {
     check("added: four actions on a phone", count <= 4, `${count} actions`);
     check("on the Game Boy, region not sure", copiesOf(alex.id).at(-1) === "game-boy:not sure:Pokémon Yellow");
     await phone.goto(`${origin}/collection/systems`, { waitUntil: "networkidle" });
-    const systems = await mainText(phone);
-    check("the collection's systems list the Nintendo 64, the Mega Drive and the Game Boy", ["Nintendo 64", "Mega Drive", "Game Boy"].every((s) => systems.includes(s)));
+    // V1: each system is a card linking to its shelf, named by its logo's alt text and sr-only names
+    // (the mark is an image, so the names aren't in the visible text). Each must be there by name.
+    const named = async (slug, name) => (await phone.locator(`main a[href="/collection/systems/${slug}"]`).and(phone.getByRole("link", { name: new RegExp(name, "i") })).count()) === 1;
+    check("the collection's systems list the Nintendo 64, the Mega Drive and the Game Boy", (await named("nintendo-64", "Nintendo 64")) && (await named("mega-drive", "Mega Drive")) && (await named("game-boy", "Game Boy")));
     await audit(phone, "systems");
     await phone.context().close();
   }

@@ -94,11 +94,6 @@ export function recessAspect(kind: MediaKind, region: Region) {
   return (label.width * width) / (label.height * height);
 }
 
-/** Disc media in a jewel case, as opposed to a cartridge. */
-export function isDiscCase(kind: MediaKind) {
-  return kind === "ps1-case" || kind === "saturn-case";
-}
-
 /**
  * Each shell's height on a shelf of mixed systems, relative to the tallest (a Saturn case).
  * The real items' heights, square-root compressed, so a Game Boy cartridge still reads

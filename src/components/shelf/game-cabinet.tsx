@@ -18,7 +18,7 @@ import { SHELF_TEXTURES, ShelfFixture, ShelfFooting, WoodBoard } from "./open-sh
  * on a compact graphite display stand on its board, in its own shell (GameMedia, unchanged:
  * approved labels only, else blank), with a light over it and its contact shadow on the wood.
  *
- * It takes the same items as ShelfView and lays them out in the same columns (3, 4, 5, 6 and 8).
+ * It takes the shelf items (ShelfItem) and lays them out in the shelf columns (3, 4, 5, 6 and 8).
  * V2.3g: the collection's Shelf view (ShelfBrowser: every system shelf, and the sample-data shelf
  * preview) draws its copies here, in the approved presentation (APPROVED_CABINET, cabinet-presets.ts). V2.4: so does
  * the wishlist's shelf (WISHLIST_CABINET).
@@ -50,7 +50,7 @@ const SHELL_BOTTOM_PAD: Partial<Record<string, number>> = {
 };
 const DEFAULT_SHELL_PAD = 2.83;
 
-/** What tells a copy apart from other copies of the same game: its region and completeness (as ShelfView). */
+/** What tells a copy apart from other copies of the same game: its region and completeness. */
 function copyDetail(item: ShelfItem) {
   return [item.region, item.completeness?.short].filter(Boolean).join(" · ") || NOT_RECORDED;
 }

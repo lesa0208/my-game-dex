@@ -212,14 +212,26 @@ async function overview() {
   for (const slug of ["snes", "playstation", "sega-saturn", "game-boy", "mega-drive"]) {
     check(`the ${slug} row links to its shelf`, resolveSegments(page.html).includes(`href="/collection/systems/${slug}"`));
   }
-  // The Systems screen's tiles show their copies, then the system's full name for screen readers
-  // (M16: the tile's accessible name is its visible text plus the full name, WCAG 2.5.3).
+  // The Systems screen's tile for each system shows the same copies, and names the system in
+  // full for screen readers. V1 (glossy system cards): the tile is one link to the system's shelf,
+  // and its accessible name is the logo's alt text (the mark's words), the visible counter
+  // ("7 copies") and then, in sr-only text, whichever of the short and full names the mark doesn't
+  // already say (WCAG 2.5.3). M16's markup (a <p> name and "copies</span><span class="sr-only">, name")
+  // is gone, so the check reads the tile's accessible name instead.
   const systemsHtml = decode(resolveSegments((await o.browser.get("/collection/systems")).html)).replace(/<!-- -->/g, "");
+  const tileName = (slug) => {
+    // The card's opening tag, whatever the order of its attributes (React writes data-glossy-tile before href).
+    const open = [...systemsHtml.matchAll(/<a\s[^>]*>/g)].find((m) => m[0].includes("data-glossy-tile") && m[0].includes(`href="/collection/systems/${slug}"`));
+    const tile = open ? systemsHtml.slice(open.index + open[0].length, systemsHtml.indexOf("</a>", open.index)) : null;
+    if (!tile) return null;
+    // What a screen reader reads: text, plus each image's alt text (decorative layers are aria-hidden and empty).
+    return tile.replace(/<img[^>]*\salt="([^"]*)"[^>]*>/g, " $1 ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  };
+  const SLUGS = { "Super Nintendo Entertainment System": "snes", PlayStation: "playstation", Saturn: "sega-saturn", "Game Boy": "game-boy", "Mega Drive": "mega-drive" };
   for (const [name, line] of rows) {
     const copiesText = line.split(" · ")[0];
-    // A system whose short name is its full name (Saturn) adds nothing to read after the visible text.
-    const tile = systemsHtml.includes(`${copiesText}</span><span class="sr-only">, ${name}</span>`) || (systemsHtml.includes(`>${name}</p>`) && systemsHtml.includes(`${copiesText}</span>`));
-    check(`${name}: the same ${copiesText} as its Systems tile`, tile);
+    const spoken = tileName(SLUGS[name]);
+    check(`${name}: the same ${copiesText} as its Systems tile, which names it in full`, spoken !== null && new RegExp(`(^|[^\\d,])${copiesText}\\b`).test(spoken) && spoken.toLowerCase().includes(name.toLowerCase()), spoken ?? "no tile");
   }
 
   section("Regions and physical media");

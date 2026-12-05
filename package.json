@@ -54,6 +54,7 @@
     "hooks:install": "git config core.hooksPath .githooks",
     "app:my-collection-checks": "node scripts/app-my-collection-checks.mjs",
     "app:shelf-checks": "node scripts/app-shelf-checks.mjs",
+    "app:shelf-layout-checks": "node scripts/app-shelf-layout-checks.mjs",
     "app:game-details-checks": "node scripts/app-game-details-checks.mjs",
     "app:fast-add-checks": "node scripts/app-fast-add-checks.mjs",
     "db:wishlist-checks": "node scripts/db-wishlist-checks.mjs",
