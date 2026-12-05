@@ -21,6 +21,9 @@
  *   (A wish names a platform its game is published on, and publishing one needs a published
  *   release, which the fixture's games don't have on these platforms: the wishes' keep-case
  *   models are covered by shelf:test's physicalMedia rules.)
+ * - V3.2 regional variants: Mega Drive and Saturn shelves holding both regions' shells, each copy
+ *   in its own region's shell, the Japanese cartridge and the North American long case taller
+ *   than the other region's, on one line per row; axe.
  *
  * On fictional games (scripts/fixtures/catalog-search-fixture.sql), so it doesn't depend on any
  * catalog, and on a copy of the demo catalog too.
@@ -445,6 +448,45 @@ async function keepCases(user) {
   }
 }
 
+// --- V3.2: regional variants -------------------------------------------------------------------------
+
+/** A collector with Genesis/PAL and Japanese Mega Drive cartridges, and Japanese and North American Saturn copies. */
+async function regionalCollector() {
+  const user = await collector("slr");
+  const titles = ["ClayBoxer Turbo", "Quiet Meadow", "Starfall Odyssey", "Twin Harbor", "The Crystal Warden"];
+  for (const [i, title] of titles.entries()) await claim(user, title, "mega-drive", ["ntsc-uc", "ntsc-j", "pal", "ntsc-j", "ntsc-j"][i]);
+  for (const [i, title] of titles.slice(0, 4).entries()) await claim(user, title, "sega-saturn", ["ntsc-j", "ntsc-uc", "pal", "ntsc-uc"][i]);
+  return user;
+}
+
+async function regional(user) {
+  section("V3.2 regional variants (Genesis and Japanese Mega Drive cartridges, the Saturn's two cases)");
+  const COPY = /^\/collection\/[0-9a-f-]{36}$/;
+  const SHELVES = [
+    ["mega-drive", 5, { "md-cart:NTSC-U": 2, "md-jp-cart:NTSC-J": 3 }, "md-jp-cart", "md-cart"],
+    ["sega-saturn", 4, { "saturn-case:NTSC-J": 2, "saturn-long-case:NTSC-U": 2 }, "saturn-long-case", "saturn-case"],
+  ];
+  for (const vw of [320, 390, 1024, 1440]) {
+    const page = await signIn(user, vw);
+    for (const [slug, n, want, taller, shorter] of SHELVES) {
+      await go(page, `/collection/systems/${slug}`);
+      const m = await measure(page);
+      structure(m, slug, vw, n, COPY);
+      const counts = m.media.reduce((c, x) => ({ ...c, [x]: (c[x] ?? 0) + 1 }), {});
+      check(`${slug} ${vw}: each copy in its own region's shell`, Object.entries(want).every(([k, v]) => counts[k] === v) && Object.keys(counts).length === Object.keys(want).length, m.media.join());
+      // Two kinds on one platform's shelf: each at its real size relative to the other, as on a shelf of mixed systems.
+      const heights = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media.split(":")[0], (e.querySelector("img") ?? e).getBoundingClientRect().height]));
+      const h = (kind) => Math.min(...heights.filter(([k]) => k === kind).map(([, v]) => v));
+      check(`${slug} ${vw}: the ${taller} stands taller than the ${shorter}, as in life`, h(taller) > h(shorter) * 1.03, `${h(taller).toFixed(1)} vs ${h(shorter).toFixed(1)}`);
+      if (vw === 390 || vw === 1440) {
+        const violations = await axe(page);
+        check(`${slug} ${vw}: axe finds no WCAG 2.2 AA violations`, violations.length === 0, violations.join(", "));
+      }
+    }
+    await page.context().close();
+  }
+}
+
 async function empties(user) {
   section("Empty states");
   for (const vw of [390, 1440]) {
@@ -499,7 +541,7 @@ try {
   await add("tessaly-any", { game_id: gameId("Echoes of Tessaly") }, {}, "placeholder", false);
   await add("poke-gb", { game_id: gameId("Pokétrail Rangers"), platform_id: platformId("game-boy") }, {}, "gb-cart:NTSC-U", false);
   await add("warden-md-pal", { game_id: gameId("The Crystal Warden"), platform_id: platformId("mega-drive"), region_code: "pal" }, {}, "md-cart:NTSC-U", false);
-  await add("warden-md-jp", { game_id: gameId("The Crystal Warden"), platform_id: platformId("mega-drive"), region_code: "ntsc-j" }, {}, "placeholder", false);
+  await add("warden-md-jp", { game_id: gameId("The Crystal Warden"), platform_id: platformId("mega-drive"), region_code: "ntsc-j" }, {}, "md-jp-cart:NTSC-J", false);
   await add("lynx", { game_id: gameId("Lynx Lancer"), platform_id: platformId("atari-lynx") }, {}, "placeholder", false);
   await add("clay-us", { game_id: gameId("ClayBoxer Turbo"), platform_id: platformId("snes"), region_code: "ntsc-uc" }, {}, "snes-cart:NTSC-U", false);
 
@@ -511,6 +553,7 @@ try {
   await touchAndMotion(shelves);
   await empties(empty);
   await keepCases(await keepCaseCollector());
+  await regional(await regionalCollector());
   check("the longest title was cut short at rest at some width, so expanding it was checked", truncatedSeen > 0, String(truncatedSeen));
   check("nothing on any wish changed because of ownership", Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(wishes.id)};`)) === W.length);
 } catch (error) {
@@ -522,7 +565,7 @@ try {
   psql(`delete from public.wishlist_items where owner_id in (${ids});`);
   psql(`delete from public.collection_items where owner_id in (${ids});`);
   const deleted = await deleteUsers();
-  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%');");
+  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%');");
   if (deleted.length) {
     psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${deleted.map(sql).join(",")}) or target_profile_id in (${deleted.map(sql).join(",")}); commit;`);
   }

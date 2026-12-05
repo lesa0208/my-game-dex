@@ -1,6 +1,8 @@
-// V3.1: prepares the DVD-style keep case shells from the owner's references (kept outside Git,
-// in design-references/v3/dvd-cases). Each reference is a front-view PNG on a transparent
-// background; the cases are already photographic, so nothing is redrawn or recoloured:
+// V3.1 and V3.2: prepares shells from the owner's photographic references (kept outside Git, in
+// design-references/v3/<batch>): the DVD-style keep cases (batch "dvd-cases", V3.1) and the
+// regional variants (batch "regional-variants", V3.2: the Japanese Mega Drive cartridge and the
+// North American Saturn long case). Each reference is a front-view PNG on a transparent
+// background; the shells are already photographic, so nothing is redrawn or recoloured:
 //
 // - the object is found as the rows and columns that are mostly solid (alpha >= 250), and
 //   everything outside it (stray glow, coloured fringes left by the background removal) is
@@ -12,21 +14,22 @@
 //   larger side, as derive-collection-art.mjs), fitted into 600 px and written as WebP with
 //   the same settings. Aspect ratio is kept; the cases are never stretched to one size.
 //
-// The front cover area (`cover`, in reference pixels: the hinge line, the top of the clear
-// sleeve, and the sleeve's inner right and bottom edges) is measured by hand on zoomed corner
-// crops and written to manifest.json as percentages of the final image, with the image size.
-// It is the whole printed insert, including any header band printed on it (Xbox 360, Wii,
-// Wii U, GameCube), so a full cover scan covers that band instead of sitting under it.
+// The artwork area (`cover`, in reference pixels) is measured by hand on zoomed corner crops and
+// written to manifest.json as percentages of the final image, with the image size. For a case it
+// runs from the hinge line and the top of the clear sleeve to the sleeve's inner right and bottom
+// edges: the whole printed insert, including any band printed on it (Xbox 360, Wii, Wii U,
+// GameCube, the Saturn's "SEGA SATURN" band), so a full cover scan covers that band instead of
+// sitting under it. For a cartridge it is the whole label, including its printed header.
 //
-//   node scripts/prepare-keep-cases.mjs <path to design-references/v3/dvd-cases>
+//   node scripts/prepare-photo-shells.mjs <batch> <path to design-references/v3/<batch>>
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import sharp from "sharp";
 
-const source = process.argv[2];
-if (!source) {
-  console.error("Usage: node scripts/prepare-keep-cases.mjs <path to design-references/v3/dvd-cases>");
+const [batch, source] = process.argv.slice(2);
+if (!source || !["dvd-cases", "regional-variants"].includes(batch)) {
+  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants> <path to design-references/v3/<batch>>");
   process.exit(1);
 }
 
@@ -36,16 +39,24 @@ const PAD = 0.03;
 /** The longer side of every shell image. */
 const FIT = 600;
 
-/** [left, top, right, bottom] of the front cover area, in reference pixels. */
-const CASES = [
-  { file: "Glossy Black Game Case.png", name: "ps2-black", cover: [63, 90, 983, 1400] },
-  { file: "Glossy Blue Game Case on Transparent Background.png", name: "ps2-blue", cover: [211, 59, 1030, 1195] },
-  { file: "Neon Green Empty Xbox Case.png", name: "xbox", cover: [56, 116, 982, 1406] },
-  { file: "Translucent Lime-Green Xbox Game Case Template.png", name: "xbox-360", cover: [50, 50, 999, 1433] },
-  { file: "Dark GameCube Case Front View.png", name: "gamecube", cover: [41, 64, 1005, 1416] },
-  { file: "Photorealistic Wii Case Template.png", name: "wii", cover: [41, 61, 1000, 1412] },
-  { file: "Blue Wii U-Style Game Case Template.png", name: "wii-u", cover: [41, 61, 1004, 1419] },
-];
+/** [left, top, right, bottom] of the artwork area, in reference pixels, by batch. */
+const BATCHES = {
+  "dvd-cases": [
+    { file: "Glossy Black Game Case.png", name: "ps2-black", cover: [63, 90, 983, 1400] },
+    { file: "Glossy Blue Game Case on Transparent Background.png", name: "ps2-blue", cover: [211, 59, 1030, 1195] },
+    { file: "Neon Green Empty Xbox Case.png", name: "xbox", cover: [56, 116, 982, 1406] },
+    { file: "Translucent Lime-Green Xbox Game Case Template.png", name: "xbox-360", cover: [50, 50, 999, 1433] },
+    { file: "Dark GameCube Case Front View.png", name: "gamecube", cover: [41, 64, 1005, 1416] },
+    { file: "Photorealistic Wii Case Template.png", name: "wii", cover: [41, 61, 1000, 1412] },
+    { file: "Blue Wii U-Style Game Case Template.png", name: "wii-u", cover: [41, 61, 1004, 1419] },
+  ],
+  // V3.2. Not prepared, after review (physical-media-v3.md): the Famicom, Super Famicom and Japanese GameCube references.
+  "regional-variants": [
+    { file: "Japanese Mega Drive Cartridge Render.png", name: "mega-drive-jp", cover: [163, 419, 957, 904] },
+    { file: "Sega Saturn Longbox Case Mockup.png", name: "saturn-na", cover: [120, 47, 977, 1480] },
+  ],
+};
+const CASES = BATCHES[batch];
 
 /** The object's box: rows and columns where at least 30% of the span is solid. */
 function solidBox(data, W, H) {

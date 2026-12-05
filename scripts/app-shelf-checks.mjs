@@ -326,7 +326,8 @@ async function small() {
   const ps = await user.browser.get("/collection/systems/playstation");
   check("the PlayStation shelf draws every copy in a jewel case, the claim too", mediaOf(ps.html).filter((m) => m.startsWith("ps1-case")).length === 4);
   const saturn = await user.browser.get("/collection/systems/sega-saturn");
-  check("a Japanese Saturn copy gets the Saturn case; a North American one, the placeholder", mediaOf(saturn.html).includes("saturn-case:NTSC-J") && mediaOf(saturn.html).includes("placeholder"));
+  // V3.2: the North American copy has its own long case now.
+  check("a Japanese Saturn copy gets the Saturn case; a North American one, the long case", mediaOf(saturn.html).includes("saturn-case:NTSC-J") && mediaOf(saturn.html).includes("saturn-long-case:NTSC-U") && !mediaOf(saturn.html).includes("placeholder"));
   const nes = await user.browser.get("/collection/systems/nes");
   check("a Famicom-region NES copy is a placeholder; a PAL one, the NES Game Pak", mediaOf(nes.html).includes("placeholder") && mediaOf(nes.html).includes("nes-cart:NTSC-U"));
   const pce = await user.browser.get("/collection/systems/pc-engine");

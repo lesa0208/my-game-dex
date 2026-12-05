@@ -83,6 +83,19 @@ function collections(): Collection[] {
       ["wii-u", "Wii U", { kind: "wiiu-case", region: "NTSC-U" }],
     ] as const
   ).map(([key, system, media]) => ({ ...keepCase(ps1[0], `case-${key}`, `${system.startsWith("Xbox") ? "An" : "A"} ${system} game`, media), systemLabel: system }));
+  // V3.2: each platform's regional shells side by side (the Super Famicom uses the PAL shell: they are the same moulding).
+  const regional = (
+    [
+      ["md", "Mega Drive (Genesis, PAL)", { kind: "md-cart", region: "NTSC-U" }],
+      ["md-jp", "Mega Drive (Japan)", { kind: "md-jp-cart", region: "NTSC-J" }],
+      ["saturn", "Saturn (Japan, PAL)", { kind: "saturn-case", region: "NTSC-J" }],
+      ["saturn-na", "Saturn (North America)", { kind: "saturn-long-case", region: "NTSC-U" }],
+      ["snes-pal", "SNES (PAL)", { kind: "snes-cart", region: "PAL" }],
+      ["sfc", "Super Famicom", { kind: "snes-cart", region: "NTSC-J" }],
+      ["snes-us", "SNES (North America)", { kind: "snes-cart", region: "NTSC-U" }],
+      ["sgx", "SuperGrafx HuCard", { kind: "hucard", region: "NTSC-J" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(md[0], `regional-${key}`, system, media), systemLabel: system }));
   const mixed = [
     { ...snes[0], systemLabel: "SNES" },
     ...(nes[0] ? [{ ...nes[0], systemLabel: "NES" }] : []),
@@ -134,6 +147,7 @@ function collections(): Collection[] {
     { slug: "mega-drive", title: "Mega Drive", note: `${md.length} cartridges`, items: md, frame: "md-cart", label: "Mega Drive" },
     { slug: "playstation", title: "PlayStation jewel cases", note: `${ps1.length} cases`, items: ps1, frame: "ps1-case", label: "PlayStation" },
     { slug: "ps2", title: "PlayStation 2 keep cases (V3.1)", note: `${ps2.length} cases, the platform's standard black case`, items: ps2, frame: "ps2-case", label: "PS2" },
+    { slug: "regional", title: "Regional shells (V3.2)", note: "Each platform's regional shells side by side, at their real sizes relative to each other", items: regional, frame: null, label: "Mixed" },
     { slug: "keep-cases", title: "Every keep case model (V3.1)", note: "The six platforms' cases and the blue PlayStation 2 variant, each in its own proportions", items: cases, frame: null, label: "Mixed" },
     {
       slug: "mixed-cases",

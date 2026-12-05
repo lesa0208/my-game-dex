@@ -169,6 +169,26 @@
         "width": 87.78,
         "height": 89.58
       }
+    },
+    "mega-drive-jp": {
+      "width": 600,
+      "height": 410,
+      "label": {
+        "left": 15.15,
+        "top": 13.59,
+        "width": 69.53,
+        "height": 62.18
+      }
+    },
+    "saturn-na": {
+      "width": 411,
+      "height": 600,
+      "label": {
+        "left": 13.76,
+        "top": 4.74,
+        "width": 79.13,
+        "height": 90.58
+      }
     }
   }
 }

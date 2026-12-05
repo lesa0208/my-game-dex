@@ -551,6 +551,12 @@ Noted during V3.1 (the DVD-style keep cases), accepted by the product owner as V
 - The title overlay over tall cases. On a keep case the compact title strip sits over the lower part of the cover; its size and placement over full-cover artwork may need refining.
 - A row with a keep case is about 23% taller than a row with a PlayStation case, so mixed rows differ more in height (current mixed-shelf sizing approved and kept).
 
+Noted during V3.2 (regional variants), proposed as V6 items:
+
+- At small sizes, a blank Japanese Mega Drive cartridge (a black shell with a dark label recess) reads close to the neutral placeholder.
+- A platform shelf holding both regions' shells (Genesis and Japanese, or the Saturn's two cases) leaves the frame for the mixed sizing, so its rows differ slightly in height from a one-region shelf.
+- The Saturn long case (1.19 stages) rises a little higher than a keep case into Recently Added's upper padding.
+
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
 ## V2.4: the wishlist in the cabinet

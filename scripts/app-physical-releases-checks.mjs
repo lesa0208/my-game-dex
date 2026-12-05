@@ -282,7 +282,8 @@ try {
     check("NES Game Paks in North America and Europe: the NES shell", (await media(desk, ids.nesUs)) === "shell:nes-cart:NTSC-U" && (await media(desk, ids.nesEu)) === "shell:nes-cart:NTSC-U");
     check("the Famicom cartridge: no drawn shell, so a plain neutral shape, never the NES one", (await media(desk, ids.fc)) === "placeholder" && (await facts(desk, ids.fc)).Format === "Famicom Cartridge");
     check("Genesis and PAL Mega Drive: the Mega Drive shell", (await media(desk, ids.gen)) === "shell:md-cart:NTSC-U" && (await media(desk, ids.mdEu)) === "shell:md-cart:NTSC-U");
-    check("the Japanese Mega Drive cartridge: a plain shape, its shell isn't drawn", (await media(desk, ids.mdJp)) === "placeholder");
+    // V3.2: the Japanese cartridge has its own shell now, never the Genesis one.
+    check("the Japanese Mega Drive cartridge: its own Japanese shell", (await media(desk, ids.mdJp)) === "shell:md-jp-cart:NTSC-J");
     check("Mega Drive packaging as recorded: Plastic case", (await facts(desk, ids.gen)).Packaging === "Plastic case" && (await code(desk, ids.gen)) === "MK-ZZ01");
     check("the date at its recorded precision: 1991, June 1990, December 1989", (await facts(desk, ids.gen)).Released === "1991" && (await facts(desk, ids.nesUs)).Released === "June 1990" && (await facts(desk, ids.fc)).Released === "December 1989");
     check("a card with little recorded says only that: the PAL NES card", same(await facts(desk, ids.nesEu), { Format: "NES Game Pak", Packaging: "Cardboard box" }) && (await code(desk, ids.nesEu)) === "NES-ZZ-EEC");

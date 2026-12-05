@@ -113,11 +113,14 @@ test("shells the art doesn't show are never substituted", () => {
   assert.equal(physicalMedia("nes", "famicom-cartridge", "ntsc-j"), null, "a Famicom cartridge isn't an NES Game Pak");
   assert.equal(physicalMedia("nes", "rom-cartridge", "ntsc-j"), null);
   assert.deepEqual(physicalMedia("nes", "nes-game-pak", "pal"), { kind: "nes-cart", region: "NTSC-U" });
-  assert.equal(physicalMedia("mega-drive", "rom-cartridge", "ntsc-j"), null, "Japanese Mega Drive shells differ");
+  // V3.2: the Japanese Mega Drive cartridge and the North American Saturn long case are their own kinds, never the other regions' shells.
+  assert.deepEqual(physicalMedia("mega-drive", "rom-cartridge", "ntsc-j"), { kind: "md-jp-cart", region: "NTSC-J" }, "Japanese Mega Drive shells differ");
   assert.deepEqual(physicalMedia("mega-drive", "rom-cartridge", "pal"), { kind: "md-cart", region: "NTSC-U" });
-  assert.equal(physicalMedia("sega-saturn", "cd-rom", "ntsc-uc"), null, "North American Saturn cases differ");
+  assert.equal(physicalMedia("mega-drive", null, null), null, "a Mega Drive copy of no known region: the shells differ, so the placeholder");
+  assert.deepEqual(physicalMedia("sega-saturn", "cd-rom", "ntsc-uc"), { kind: "saturn-long-case", region: "NTSC-U" }, "North American Saturn cases differ");
   assert.deepEqual(physicalMedia("sega-saturn", "cd-rom", "ntsc-j")?.kind, "saturn-case");
   assert.equal(physicalMedia("sega-saturn", "cd-rom", null), null);
+  assert.equal(physicalMedia("sega-saturn", "cartridge", "ntsc-uc"), null, "only a CD is drawn in a Saturn case");
   assert.equal(physicalMedia("famicom-disk-system", "famicom-disk-card", "ntsc-j"), null);
   // V3.1: Japanese GameCube games came in a much smaller case than the North American and PAL one drawn.
   assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j"), null, "Japanese GameCube cases differ");
@@ -433,15 +436,17 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // A mostly Famicom collection: no accurate Famicom cartridge, so the neutral placeholder, never the NES Game Pak.
   assert.equal(drawn("nes", { "ntsc-j": 3, pal: 1 }), null);
   assert.deepEqual(drawn("mega-drive", { pal: 1 }), { kind: "md-cart", region: "NTSC-U" });
-  assert.equal(drawn("mega-drive", { "ntsc-j": 1 }), null);
+  // V3.2: a mostly Japanese Mega Drive collection's display is the Japanese cartridge.
+  assert.deepEqual(drawn("mega-drive", { "ntsc-j": 1 }), { kind: "md-jp-cart", region: "NTSC-J" });
   assert.deepEqual(drawn("nintendo-64", { "ntsc-j": 4 }), { kind: "n64-cart", region: "NTSC-U" });
   assert.deepEqual(drawn("game-boy", {}), { kind: "gb-cart", region: "NTSC-U" });
   assert.deepEqual(drawn("game-boy-advance", {}), { kind: "gba-cart", region: "NTSC-U" });
   assert.deepEqual(drawn("playstation", { pal: 2 }), { kind: "ps1-case", region: "NTSC-U" });
   assert.equal(lineup("playstation").imageKind, "case");
-  // The Saturn's only case is the Japanese and PAL one: its default, and a North American collection's placeholder.
+  // The Saturn's default is still the Japanese and PAL case; V3.2: a North American collection's display is the long case.
   assert.ok(lineup("sega-saturn").shell === "NTSC-J" && drawn("sega-saturn", {}).kind === "saturn-case");
-  assert.equal(drawn("sega-saturn", { "ntsc-uc": 2 }), null);
+  assert.deepEqual(drawn("sega-saturn", { "ntsc-uc": 2 }), { kind: "saturn-long-case", region: "NTSC-U" });
+  assert.equal(lineup("sega-saturn", { "ntsc-uc": 2 }).imageKind, "case");
   // The PC Engine's display is its own medium, the HuCard, in every region (TurboChips are the same card).
   for (const counts of [{}, { "ntsc-uc": 3 }, { "ntsc-j": 1 }]) assert.deepEqual(drawn("pc-engine", counts), { kind: "hucard", region: "NTSC-J" });
   assert.equal(lineup("pc-engine").imageKind, "cartridge");
@@ -449,7 +454,12 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   assert.equal(physicalMedia("pc-engine", null, "ntsc-j"), null);
   assert.equal(physicalMedia("pc-engine", "cd-rom", "ntsc-j"), null);
   assert.equal(physicalMedia("pc-engine-cd", "cd-rom", "ntsc-j"), null);
-  assert.equal(physicalMedia("supergrafx", "hucard", "ntsc-j"), null);
+  // V3.2: the SuperGrafx reuses the approved HuCard, by the same rule (recorded as a HuCard only).
+  assert.deepEqual(physicalMedia("supergrafx", "hucard", "ntsc-j"), { kind: "hucard", region: "NTSC-J" });
+  assert.equal(physicalMedia("supergrafx", null, "ntsc-j"), null, "the PC Engine's fallback policy: no recorded format, no HuCard");
+  assert.equal(physicalMedia("supergrafx", "cd-rom", "ntsc-j"), null);
+  for (const counts of [{}, { "ntsc-j": 2 }]) assert.deepEqual(drawn("supergrafx", counts), { kind: "hucard", region: "NTSC-J" });
+  assert.equal(shelfFrame("supergrafx"), "hucard");
   assert.equal(shelfFrame("pc-engine"), "hucard");
   // Platforms without a shell: the neutral placeholder, and no game named in any slot.
   // V3.1: the keep-case platforms' displays are their cases (a GameCube's only in the North American and PAL form).
@@ -499,4 +509,29 @@ test("V3.1: every keep case image matches its manifest entry, keeps its own prop
     assert.equal(alpha(info.width >> 1, info.height >> 1), 255, `${name}: an opaque case`);
   }
   assert.ok(aspects.size > 1, "the cases were never stretched to one size");
+});
+
+test("V3.2: the regional variants' images match their manifest entries, with their artwork areas inside the shell", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { default: sharp } = await import("sharp");
+  const root = new URL("../../assets/collection/", import.meta.url);
+  const { media } = JSON.parse(readFileSync(new URL("manifest.json", root), "utf8"));
+  // [name, width over height range]: the Japanese Mega Drive cartridge is landscape, the Saturn long case portrait.
+  for (const [name, [min, max]] of [["mega-drive-jp", [1.4, 1.55]], ["saturn-na", [0.64, 0.72]]]) {
+    const file = readFileSync(new URL(`media/${name}.webp`, root));
+    const meta = await sharp(file).metadata();
+    const entry = media[name];
+    assert.deepEqual([meta.width, meta.height], [entry.width, entry.height], `${name}: the manifest's size is the image's`);
+    assert.equal(Math.max(meta.width, meta.height), 600, `${name}: fitted to 600 px`);
+    const aspect = meta.width / meta.height;
+    assert.ok(aspect > min && aspect < max, `${name}: its own proportions (${aspect.toFixed(3)})`);
+    const { left, top, width, height } = entry.label;
+    assert.ok(left > 0 && top > 0 && left + width < 100 && top + height < 100, `${name}: the artwork area lies inside the shell`);
+    const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const alpha = (x, y) => data[(y * info.width + x) * 4 + 3];
+    assert.equal(alpha(0, 0) + alpha(info.width - 1, info.height - 1), 0, `${name}: transparent margins`);
+    assert.equal(alpha(info.width >> 1, info.height >> 1), 255, `${name}: an opaque body`);
+  }
+  // The references that weren't accepted (Famicom, Super Famicom, Japanese GameCube) left no image behind.
+  for (const name of ["famicom", "super-famicom", "gamecube-jp"]) assert.equal(media[name], undefined, `${name}: not in the manifest`);
 });

@@ -58,9 +58,10 @@ const DEFAULT_SHELL: Readonly<Record<string, Region>> = { "sega-saturn": "NTSC-J
 
 /**
  * The format the display shows where a platform's shelves need one recorded to decide the
- * shell: the PC Engine's own medium is the HuCard (its CD releases are a separate platform).
+ * shell: the PC Engine's own medium is the HuCard (its CD releases are a separate platform), and
+ * so is the SuperGrafx's (V3.2).
  */
-const DISPLAY_FORMAT: Readonly<Record<string, string>> = { "pc-engine": "hucard" };
+const DISPLAY_FORMAT: Readonly<Record<string, string>> = { "pc-engine": "hucard", supergrafx: "hucard" };
 
 /**
  * The games the SNES display will show once their artwork is approved, as each region's

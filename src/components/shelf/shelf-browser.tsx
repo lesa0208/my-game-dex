@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { APPROVED_CABINET } from "./cabinet-presets";
 import { CabinetView } from "./game-cabinet";
 import { GameMedia } from "./game-media";
+import { frameFor } from "./media-shells";
 
 type View = "shelf" | "list";
 
@@ -79,6 +80,8 @@ export function ShelfBrowser({
   const ids = useId();
 
   const options = useMemo(() => filterOptions(items), [items]);
+  // V3.2: the whole shelf's frame, from every item (not just the shown ones), so it doesn't change as you filter.
+  const framed = useMemo(() => frameFor(frame, items), [frame, items]);
   const shown = useMemo(() => browseShelf(items, sort, filters), [items, sort, filters]);
   const active = activeFilterCount(filters);
   // A new search, sort or filter starts again from the first page.
@@ -240,9 +243,9 @@ export function ShelfBrowser({
             </Button>
           </div>
         ) : view === "shelf" ? (
-          <CabinetView items={visible} frame={frame} systemLabel={systemLabel} {...APPROVED_CABINET} />
+          <CabinetView items={visible} frame={framed} systemLabel={systemLabel} {...APPROVED_CABINET} />
         ) : (
-          <ListView items={visible} frame={frame} systemLabel={systemLabel} favorites={favorites} />
+          <ListView items={visible} frame={framed} systemLabel={systemLabel} favorites={favorites} />
         )}
         {remaining > 0 ? (
           <div className="mt-4 flex justify-center">

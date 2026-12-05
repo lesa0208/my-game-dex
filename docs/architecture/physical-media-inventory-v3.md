@@ -30,7 +30,20 @@ Open points carried forward:
 - The Xbox embossed text and how it meets artwork.
 - No authentic artwork exists until D15 is resolved.
 
-The sections below still describe the tree before V3.1. Their "missing" lists for these six platforms are superseded by the table above.
+**V3.2 (regional variants, ready for review; [physical-media-v3.md](physical-media-v3.md)):**
+
+| Asset or rule | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `mega-drive-jp.webp` | `md-jp-cart` | Mega Drive | Japan | integrated; real size approximate |
+| `saturn-na.webp` | `saturn-long-case` | Saturn | North America | integrated; real size approximate |
+| `hucard.webp` (reused) | `hucard` | SuperGrafx | recorded as HuCard | integrated (rule only) |
+| `snes-pal.webp` (unchanged) | `snes-cart` | SNES | Japan (Super Famicom) | the same moulding as PAL: no longer an approximation |
+| Famicom reference | — | NES | — | rejected: console trim; replacement needed; Famicom copies keep the placeholder |
+| Japanese GameCube reference | — | GameCube | — | rejected: unverified construction and size, title-specific print; replacement needed |
+
+In section 4.4, the Japanese Mega Drive, the North American Saturn case and the Super Famicom rows are resolved. Famicom stays open. The open GameCube point is now the Japanese case, and the PC Engine and SuperGrafx without a recorded format remain a pending product decision.
+
+The sections below still describe the tree before V3.1. Their "missing" lists for these six platforms are superseded by the tables above.
 
 ---
 
