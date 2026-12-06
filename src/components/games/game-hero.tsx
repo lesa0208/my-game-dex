@@ -146,9 +146,12 @@ export function GameArtwork({
   }
 
   // The shell the shelves would draw for this platform and region where it decides one (V3.2: the
-  // Japanese Mega Drive cartridge, the North American Saturn long case), else the platform's frame.
-  const drawn = platform ? physicalMedia(platform.slug, null, region) : null;
-  const frame = drawn?.kind ?? (platform ? shelfFrame(platform.slug) : null);
+  // Japanese Mega Drive cartridge, the North American Saturn long case). With no known region, the
+  // platform's frame as its representative model; a known region the shelves have no shell for (a
+  // Japanese Master System release, V3.6) keeps the neutral box, as on the shelves.
+  const known = region && region !== "unknown" ? region : null;
+  const drawn = platform ? physicalMedia(platform.slug, null, known) : null;
+  const frame = drawn?.kind ?? (platform && known === null ? shelfFrame(platform.slug) : null);
   const shell = frame ? shellFor(frame, drawn?.region ?? SHELL_REGION[region ?? ""] ?? "NTSC-U") : null;
   const noun = frame?.endsWith("case") ? "case" : "cartridge";
   // V3.1: a tall case (a keep case, V3.2 the Saturn long case) is sized by the stage's height.

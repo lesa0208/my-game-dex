@@ -30,6 +30,10 @@
  * - V3.5 handhelds: loose, incomplete, complete and sealed copies (every region, and none) of the DS, 3DS, PSP, PS Vita,
  *   Switch and Switch 2 all in the platform's one retail case, never a card or UMD, at one height; the retro handhelds'
  *   cartridges; completeness unchanged in the database; Recently Added on one baseline; axe.
+ * - V3.6 retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Famicom Disk System and Atari 2600,
+ *   5200, 7800 and Jaguar copies in their cartridge or disk card in every region (the Master System's export cartridge
+ *   for North American, PAL and region-unknown copies, its Japanese ones the placeholder); Recently Added at
+ *   their relative real sizes on one baseline; axe.
  *
  * On fictional games (scripts/fixtures/catalog-search-fixture.sql), so it doesn't depend on any
  * catalog, and on a copy of the demo catalog too.
@@ -641,6 +645,85 @@ async function handhelds(user) {
   check("the copies' completeness is unchanged by how they are drawn", completeness() === before, before.replace(/\n/g, " "));
 }
 
+// --- V3.6: retro cartridges and the Famicom Disk System's disk card ------------------------------------------
+
+/** [platform, kind, its shelf height (media-shells.ts)]. */
+const RETRO_MEDIA = [
+  ["master-system", "sms-cart", 0.68],
+  ["sega-32x", "32x-cart", 0.69],
+  ["neo-geo-aes", "aes-cart", 0.98],
+  ["neo-geo-mvs", "mvs-cart", 0.91],
+  ["virtual-boy", "vb-cart", 0.67],
+  ["famicom-disk-system", "fds-disk", 0.71],
+  ["atari-2600", "2600-cart", 0.81],
+  ["atari-5200", "5200-cart", 0.83],
+  ["atari-7800", "7800-cart", 0.76],
+  ["atari-jaguar", "jaguar-cart", 0.77],
+];
+const RETRO_COPIES = [
+  ["ClayBoxer Turbo", "ntsc-uc", "loose"],
+  ["Quiet Meadow", "pal", "complete"],
+  ["Starfall Odyssey", "ntsc-j", null],
+  ["Twin Harbor", null, "sealed"],
+];
+/** What a retro copy of this region is drawn as. */
+const retroDrawn = (slug, kind, region) => {
+  if (slug === "master-system") return region === "ntsc-j" ? "placeholder" : `${kind}:NTSC-U`;
+  return slug === "famicom-disk-system" ? `${kind}:NTSC-J` : `${kind}:NTSC-U`;
+};
+
+/** A collector with four copies on each retro platform (three regions and none), then one more on each, newest last. */
+async function retroCollector() {
+  const user = await collector("slv");
+  for (const [slug] of RETRO_MEDIA) {
+    for (const [title, region, completeness] of RETRO_COPIES) await claim(user, title, slug, region, completeness ? { completeness } : {});
+  }
+  for (const [slug] of RETRO_MEDIA) await claim(user, "The Crystal Warden", slug, slug === "famicom-disk-system" ? "ntsc-j" : "pal");
+  return user;
+}
+
+async function retroMedia(user) {
+  section("V3.6 retro media (the retro cartridges and the Famicom Disk System's disk card)");
+  const COPY = /^\/collection\/[0-9a-f-]{36}$/;
+  const completeness = () => psql(`select coalesce(completeness::text, '-'), count(*) from public.collection_items where owner_id = ${sql(user.id)} group by 1 order by 1;`);
+  const before = completeness();
+  for (const vw of [320, 390, 1024, 1440]) {
+    const page = await signIn(user, vw);
+    for (const [slug, kind] of RETRO_MEDIA) {
+      await go(page, `/collection/systems/${slug}`);
+      const m = await measure(page);
+      const n = RETRO_COPIES.length + 1;
+      structure(m, slug, vw, n, COPY);
+      const want = [...RETRO_COPIES.map(([, region]) => retroDrawn(slug, kind, region)), retroDrawn(slug, kind, slug === "famicom-disk-system" ? "ntsc-j" : "pal")].sort();
+      check(`${slug} ${vw}: ${slug === "master-system" ? "the North American, PAL and region-unknown copies in the export cartridge, the Japanese ones the placeholder" : "every copy, of any region, in its one shell"}`, JSON.stringify([...m.media].sort()) === JSON.stringify(want), m.media.join());
+      const marks = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media, e.dataset.mediaVariant ?? ""]));
+      check(`${slug} ${vw}: no colour variant inferred`, marks.every(([, variant]) => variant === ""));
+      const heights = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.filter((e) => e.dataset.media !== "placeholder").map((e) => (e.querySelector("img") ?? e).getBoundingClientRect().height));
+      check(`${slug} ${vw}: one height`, heights.length > 0 && Math.max(...heights) - Math.min(...heights) < 1.5, heights.map((h) => h.toFixed(1)).join());
+      if (vw === 390 || vw === 1440) {
+        const violations = await axe(page);
+        check(`${slug} ${vw}: axe finds no WCAG 2.2 AA violations`, violations.length === 0, violations.join(", "));
+      }
+    }
+    // Recently Added: the newest copies, one on each retro platform, at their relative real sizes on one baseline.
+    await go(page, "/home");
+    const recent = await page.$$eval("[data-recent-shelf] li", (lis) =>
+      lis.map((li) => {
+        const m = li.querySelector("[data-media]");
+        const r = (m.querySelector("img") ?? m).getBoundingClientRect();
+        return { media: m.dataset.media, top: r.top, bottom: r.bottom, height: r.height, shelf: li.closest("ul").getBoundingClientRect().top };
+      }),
+    );
+    const heightOf = new Map(RETRO_MEDIA.map(([, kind, h]) => [kind, h]));
+    const scale = recent.map((r) => r.height / (heightOf.get(r.media.split(":")[0]) ?? NaN));
+    check(`recently added ${vw}: the retro cartridges and the disk card on the shelf`, recent.length > 0 && recent.every((r) => heightOf.has(r.media.split(":")[0])), recent.map((r) => r.media).join());
+    check(`recently added ${vw}: each at its real size relative to the others`, scale.every((s) => Math.abs(s / scale[0] - 1) < 0.04), scale.map((s) => s.toFixed(1)).join());
+    check(`recently added ${vw}: one baseline, nothing rising out of the shelf`, Math.max(...recent.map((r) => r.bottom)) - Math.min(...recent.map((r) => r.bottom)) < 12 && recent.every((r) => r.top >= r.shelf - 1));
+    await page.context().close();
+  }
+  check("the retro copies' completeness is unchanged by how they are drawn", completeness() === before, before.replace(/\n/g, " "));
+}
+
 async function empties(user) {
   section("Empty states");
   for (const vw of [390, 1440]) {
@@ -710,6 +793,7 @@ try {
   await regional(await regionalCollector());
   await cdCases(await cdCollector());
   await handhelds(await handheldCollector());
+  await retroMedia(await retroCollector());
   check("the longest title was cut short at rest at some width, so expanding it was checked", truncatedSeen > 0, String(truncatedSeen));
   check("nothing on any wish changed because of ownership", Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(wishes.id)};`)) === W.length);
 } catch (error) {
@@ -721,7 +805,7 @@ try {
   psql(`delete from public.wishlist_items where owner_id in (${ids});`);
   psql(`delete from public.collection_items where owner_id in (${ids});`);
   const deleted = await deleteUsers();
-  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%' or handle like 'slj\\_%' or handle like 'slh\\_%');");
+  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%' or handle like 'slj\\_%' or handle like 'slh\\_%' or handle like 'slv\\_%');");
   if (deleted.length) {
     psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${deleted.map(sql).join(",")}) or target_profile_id in (${deleted.map(sql).join(",")}); commit;`);
   }

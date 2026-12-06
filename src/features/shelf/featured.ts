@@ -10,8 +10,8 @@ import type { DrawnMedia, MediaKind, Region } from "./browse";
 //
 // The items are drawn exactly as the shelves draw a copy of that platform and region
 // (physicalMedia in copies.ts, passed in), so no regional difference is invented: where the
-// shelves have no accurate shell for the platform or region (a Virtual Boy cartridge, a Famicom
-// Disk System disk), the display is the same neutral placeholder they use.
+// shelves have no accurate shell for the platform or region (an SG-1000 cartridge, a Japanese
+// Master System cartridge), the display is the same neutral placeholder they use.
 //
 // Each slot can name the game it will show once approved artwork exists (the image registry,
 // src/assets/game-images/registry.json, added only with scripts/game-image-add.mjs): then that

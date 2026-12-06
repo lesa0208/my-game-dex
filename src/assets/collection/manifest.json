@@ -439,6 +439,106 @@
         "width": 86.3,
         "height": 47.71
       }
+    },
+    "atari-2600": {
+      "width": 507,
+      "height": 600,
+      "label": {
+        "left": 10.08,
+        "top": 11.09,
+        "width": 79.28,
+        "height": 75.08
+      }
+    },
+    "atari-5200": {
+      "width": 600,
+      "height": 559,
+      "label": {
+        "left": 13.47,
+        "top": 11.21,
+        "width": 72.77,
+        "height": 63.85
+      }
+    },
+    "atari-7800": {
+      "width": 561,
+      "height": 600,
+      "label": {
+        "left": 9.7,
+        "top": 15.97,
+        "width": 80.59,
+        "height": 74.45
+      }
+    },
+    "atari-jaguar": {
+      "width": 600,
+      "height": 497,
+      "label": {
+        "left": 9.23,
+        "top": 33.99,
+        "width": 81.12,
+        "height": 41.17
+      }
+    },
+    "famicom-disk": {
+      "width": 593,
+      "height": 600,
+      "label": {
+        "left": 13.47,
+        "top": 58.35,
+        "width": 72.73,
+        "height": 22.11
+      }
+    },
+    "neo-geo-aes": {
+      "width": 600,
+      "height": 467,
+      "label": {
+        "left": 28.06,
+        "top": 5.1,
+        "width": 44.35,
+        "height": 39.37
+      }
+    },
+    "neo-geo-mvs": {
+      "width": 600,
+      "height": 409,
+      "label": {
+        "left": 7.88,
+        "top": 9.26,
+        "width": 84.38,
+        "height": 11.06
+      }
+    },
+    "sega-32x": {
+      "width": 600,
+      "height": 401,
+      "label": {
+        "left": 17.98,
+        "top": 16.31,
+        "width": 65.09,
+        "height": 50
+      }
+    },
+    "master-system": {
+      "width": 600,
+      "height": 395,
+      "label": {
+        "left": 8.91,
+        "top": 10.98,
+        "width": 82.38,
+        "height": 51.73
+      }
+    },
+    "virtual-boy": {
+      "width": 600,
+      "height": 545,
+      "label": {
+        "left": 16.49,
+        "top": 11.08,
+        "width": 66.79,
+        "height": 53.14
+      }
     }
   }
 }

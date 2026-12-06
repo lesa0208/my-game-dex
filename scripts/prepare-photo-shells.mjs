@@ -1,8 +1,9 @@
-// V3.1 to V3.5: prepares shells from the owner's photographic references (kept outside Git, in
+// V3.1 to V3.6: prepares shells from the owner's photographic references (kept outside Git, in
 // design-references/v3/<batch>): the DVD-style keep cases (batch "dvd-cases", V3.1), the
 // regional variants (batch "regional-variants", V3.2), the Blu-ray cases (batch
 // "blu-ray-cases", V3.3), the CD jewel cases (batch "cd-cases", V3.4) and the handheld cases and
-// cartridges (batch "handheld", V3.5). Each reference is a front-view PNG on a transparent
+// cartridges (batch "handheld", V3.5) and the retro cartridges and the Famicom Disk System's disk card (batch
+// "retro-media", V3.6). Each reference is a front-view PNG on a transparent
 // background; the shells are already photographic, so nothing is redrawn or recoloured:
 //
 // - the object is found as the rows and columns that are mostly solid (alpha >= 250, or the
@@ -40,6 +41,11 @@
 //   width over height becomes `aspect`, its real case's. The logo's rows are left as they are, so it
 //   keeps its own proportions. `cover` stays in the reference's own pixels and is mapped through it.
 //
+// V3.6: where a reference is drawn wider or narrower than its real cartridge's measured size, `stretch` takes all
+// of the object's rows, so the whole cartridge is resampled evenly to the measured proportions. `span` (default 0.3)
+// is the share of a row or column that must be solid for it to belong to the object: lower for the Jaguar's handle,
+// whose ends stand above the body alone.
+//
 //   node scripts/prepare-photo-shells.mjs <batch> <path to design-references/v3/<batch>> [model,model]
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,8 +53,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 const [batch, source] = process.argv.slice(2);
-if (!source || !["dvd-cases", "regional-variants", "blu-ray-cases", "cd-cases", "handheld"].includes(batch)) {
-  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants | blu-ray-cases | cd-cases | handheld> <path to design-references/v3/<batch>> [model,model]");
+if (!source || !["dvd-cases", "regional-variants", "blu-ray-cases", "cd-cases", "handheld", "retro-media"].includes(batch)) {
+  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants | blu-ray-cases | cd-cases | handheld | retro-media> <path to design-references/v3/<batch>> [model,model]");
   process.exit(1);
 }
 
@@ -128,25 +134,49 @@ const BATCHES = {
     // the WonderSwan reference's 1.44), so the plain rows of its label recess are stretched to the WonderSwan's.
     { file: "cartridges/wonderswan-color-cartridge.png", name: "wonderswan-color", cover: [252, 290, 1575, 645], stretch: { rows: [[300, 635]], aspect: 1356 / 943 } },
   ],
+  // V3.6: the retro cartridges and the Famicom Disk System's disk card. Each cover area is the label recess (the
+  // Neo Geo MVS's top label strip, the disk card's label panel). Measured sizes (width × height, mm; physical-media-v3.md):
+  // the references drawn at other proportions are resampled evenly to them. The Neo Geo MVS and the disk card have no
+  // reliable measurement, so they keep their reference's proportions.
+  "retro-media": [
+    // 82 × 98 mm.
+    { file: "atari-2600-front.png", name: "atari-2600", cover: [178, 172, 1012, 1126], stretch: { rows: [[68, 1265]], aspect: 82 / 98 } },
+    // 112 × 104 mm.
+    { file: "atari-5200-front.png", name: "atari-5200", cover: [205, 136, 1194, 846], stretch: { rows: [[45, 1088]], aspect: 112 / 104 } },
+    // 81 × 87 mm.
+    { file: "atari-7800-front.png", name: "atari-7800", cover: [152, 203, 1049, 1198], stretch: { rows: [[30, 1288]], aspect: 81 / 87 } },
+    // 108 × 88.4 mm, the handle included; the opening in the handle is transparent.
+    { file: "atari-jaguar-front.png", name: "atari-jaguar", cover: [172, 338, 1358, 780], span: 0.08, stretch: { rows: [[10, 1012]], aspect: 108 / 88.4 } },
+    { file: "famicom-disk-system-front.png", name: "famicom-disk", cover: [218, 704, 1082, 970] },
+    // 190.5 × 146.05 mm.
+    { file: "neo-geo-aes-front.png", name: "neo-geo-aes", cover: [446, 50, 1094, 456], stretch: { rows: [[30, 998]], aspect: 190.5 / 146.05 } },
+    { file: "neo-geo-mvs-front.png", name: "neo-geo-mvs", cover: [148, 103, 1390, 214] },
+    // 111 × 72 mm.
+    { file: "sega-32x-front.png", name: "sega-32x", cover: [396, 136, 1388, 598], stretch: { rows: [[19, 868]], aspect: 111 / 72 } },
+    // 108 × 69 mm.
+    { file: "sega-master-system-front.png", name: "master-system", cover: [155, 120, 1385, 644], stretch: { rows: [[53, 978]], aspect: 108 / 69 } },
+    // 75.8 × 68.36 mm.
+    { file: "virtual-boy-front.png", name: "virtual-boy", cover: [248, 122, 1151, 722], stretch: { rows: [[33, 1091]], aspect: 75.8 / 68.36 } },
+  ],
 };
 /** Optional: only these models of the batch (comma-separated), so approved images aren't rewritten. */
 const only = process.argv[4]?.split(",") ?? null;
 const CASES = BATCHES[batch].filter((spec) => !only || only.includes(spec.name));
 
-/** The object's box: rows and columns where at least 30% of the span is solid. */
-function solidBox(data, W, H, threshold = 250) {
+/** The object's box: rows and columns where at least `span` (30%) of the span is solid. */
+function solidBox(data, W, H, threshold = 250, span = 0.3) {
   const solid = (x, y) => data[(y * W + x) * 4 + 3] >= threshold;
   const rows = [];
   for (let y = 0; y < H; y++) {
     let n = 0;
     for (let x = 0; x < W; x++) if (solid(x, y)) n++;
-    if (n > W * 0.3) rows.push(y);
+    if (n > W * span) rows.push(y);
   }
   const cols = [];
   for (let x = 0; x < W; x++) {
     let n = 0;
     for (let y = 0; y < H; y++) if (solid(x, y)) n++;
-    if (n > H * 0.3) cols.push(x);
+    if (n > H * span) cols.push(x);
   }
   // One pixel of antialiased rim on every side.
   return { left: Math.max(0, cols[0] - 1), top: Math.max(0, rows[0] - 1), right: Math.min(W - 1, cols.at(-1) + 1), bottom: Math.min(H - 1, rows.at(-1) + 1) };
@@ -284,8 +314,8 @@ for (const spec of CASES) {
   const W = raw.info.width;
   erase(raw.data, W, spec.erase);
   move(raw.data, W, raw.info.height, spec.move);
-  const { data, H, row } = stretch(raw.data, W, raw.info.height, spec.stretch, solidBox(raw.data, W, raw.info.height, spec.solid));
-  const box = solidBox(data, W, H, spec.solid);
+  const { data, H, row } = stretch(raw.data, W, raw.info.height, spec.stretch, solidBox(raw.data, W, raw.info.height, spec.solid, spec.span));
+  const box = solidBox(data, W, H, spec.solid, spec.span);
   const { cleared, recoloured } = clean(data, W, H, box, Math.min(240, spec.solid ?? 240));
   const bw = box.right - box.left + 1;
   const bh = box.bottom - box.top + 1;
