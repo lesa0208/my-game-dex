@@ -259,6 +259,46 @@
         "width": 90.23,
         "height": 88.34
       }
+    },
+    "jewel-case": {
+      "width": 600,
+      "height": 536,
+      "label": {
+        "left": 12.49,
+        "top": 6.12,
+        "width": 80.95,
+        "height": 87.76
+      }
+    },
+    "dreamcast-jp": {
+      "width": 600,
+      "height": 521,
+      "label": {
+        "left": 12.76,
+        "top": 5.6,
+        "width": 81.73,
+        "height": 88.31
+      }
+    },
+    "dreamcast-pal": {
+      "width": 600,
+      "height": 527,
+      "label": {
+        "left": 14.76,
+        "top": 5.76,
+        "width": 79.47,
+        "height": 88.13
+      }
+    },
+    "dreamcast-na": {
+      "width": 600,
+      "height": 528,
+      "label": {
+        "left": 13.27,
+        "top": 4.95,
+        "width": 80.95,
+        "height": 89.29
+      }
     }
   }
 }

@@ -110,6 +110,19 @@ function collections(): Collection[] {
       ["xbox-series", "Xbox Series X", { kind: "xseries-case", region: "NTSC-U" }],
     ] as const
   ).map(([key, system, media]) => ({ ...keepCase(ps1[0], `blu-ray-${key}`, `${system.startsWith("Xbox") ? "An" : "A"} ${system} game`, media), systemLabel: system }));
+  // V3.4: the CD jewel cases: the Dreamcast's three regional inserts, then the generic case its platforms share.
+  const cd = (
+    [
+      ["dc-jp", "Dreamcast (Japan)", { kind: "dc-case", region: "NTSC-J" }],
+      ["dc-pal", "Dreamcast (PAL)", { kind: "dc-case", region: "PAL" }],
+      ["dc-na", "Dreamcast (North America)", { kind: "dc-case", region: "NTSC-U" }],
+      ["jewel", "Generic jewel case", { kind: "jewel-case", region: "NTSC-U" }],
+      ["mega-cd", "Mega-CD (Japan)", { kind: "jewel-case", region: "NTSC-U" }],
+      ["pce-cd", "PC Engine CD-ROM²", { kind: "jewel-case", region: "NTSC-U" }],
+      ["neo-geo-cd", "Neo Geo CD", { kind: "jewel-case", region: "NTSC-U" }],
+      ["3do", "3DO", { kind: "jewel-case", region: "NTSC-U" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(ps1[0], `cd-${key}`, system, media), systemLabel: system }));
   const mixed = [
     { ...snes[0], systemLabel: "SNES" },
     ...(nes[0] ? [{ ...nes[0], systemLabel: "NES" }] : []),
@@ -168,6 +181,15 @@ function collections(): Collection[] {
       title: "Blu-ray cases beside DVD, jewel cases and cartridges (V3.3)",
       note: "Each shell at its real size relative to the others, on one baseline",
       items: [{ ...snes[0], systemLabel: "SNES" }, { ...ps1[0], systemLabel: "PlayStation" }, cases[0], bluRay[0], cases[5], bluRay[2], cases[3], bluRay[3], bluRay[4]],
+      frame: null,
+      label: "Mixed",
+    },
+    { slug: "cd-cases", title: "CD jewel cases (V3.4)", note: "The Dreamcast's regional inserts and the generic jewel case, blank: nothing printed but each region's standard template", items: cd, frame: null, label: "Mixed" },
+    {
+      slug: "cd-mixed",
+      title: "CD jewel cases beside cartridges, DVD and Blu-ray cases (V3.4)",
+      note: "Each shell at its real size relative to the others, on one baseline",
+      items: [{ ...snes[0], systemLabel: "SNES" }, cd[0], { ...ps1[0], systemLabel: "PlayStation" }, cd[3], cases[0], cd[1], bluRay[2], { ...md[0], systemLabel: "Mega Drive" }, cd[2], { ...gb[0], systemLabel: "Game Boy" }],
       frame: null,
       label: "Mixed",
     },

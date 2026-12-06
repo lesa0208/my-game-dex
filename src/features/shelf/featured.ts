@@ -52,9 +52,10 @@ export const FEATURED_COUNT = 7;
 
 /**
  * The region shown when the collector has no dominant one: North American, except where the
- * shelves only have the shell of another region (the Saturn's is the Japanese and PAL case).
+ * shelves only have the shell of another region (the Saturn's is the Japanese and PAL case; V3.4:
+ * the Mega-CD's, the Japanese jewel case).
  */
-const DEFAULT_SHELL: Readonly<Record<string, Region>> = { "sega-saturn": "NTSC-J" };
+const DEFAULT_SHELL: Readonly<Record<string, Region>> = { "sega-saturn": "NTSC-J", "mega-cd": "NTSC-J" };
 
 /**
  * The format the display shows where a platform's shelves need one recorded to decide the

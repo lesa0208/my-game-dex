@@ -7,6 +7,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | approved (f6323fa), completed |
 | V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | approved (96a3509, V3.2b 2f540bb), completed |
 | V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | approved (276516d), completed |
+| V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD in Japan, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | in review |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -346,3 +347,84 @@ The PS3 cover area starts below the case's moulded top section, as a Blu-ray ins
 - **Header era:** the references show one header design per platform. PS3 covers changed header style over the console's life (an earlier "PLAYSTATION 3" header), and Xbox Series covers vary ("XBOX SERIES X", "XBOX SERIES X|S", cross-generation headers). The blank PS5 and Xbox headers are representative, never a claim about a release.
 - **Missing Xbox titles:** the demo catalog has one Xbox One game and no Xbox Series games, so on the demo these cases are reached mostly through unidentified copies and fixtures.
 - **Thickness:** PS4 and PS5 cases are slightly thicker than a movie Blu-ray case. Front views don't show thickness.
+
+## V3.4: CD jewel cases
+
+V3.4 adds the CD jewel cases: a generic jewel case shared by every platform whose games came in a standard jewel case with no printed template of its own, and the Dreamcast's jewel case with each region's standard printed insert. They use the shared `physicalMedia` rules and the same renderer; no platform has a component of its own.
+
+### Source assets and review
+
+The owner's references are in `design-references/v3/cd-cases` (outside Git, read only).
+
+| Reference | Used as | Decision |
+| --- | --- | --- |
+| Transparent jewel case | `jewel-case` | prepared: a clear jewel case with no insert, its black tray showing through the lid |
+| Dreamcast, orange corner and orange-and-white spine | `dreamcast-jp` | prepared: the Japanese insert |
+| Dreamcast, blue band and blue spine | `dreamcast-pal` | prepared: the PAL insert |
+| Dreamcast, white curved band, "Sega Dreamcast" spine (file named "PAL and NTSC-U") | `dreamcast-na` | prepared: the North American insert, by its print; the SEGA logo at the foot of the band removed (below) |
+| Mega-CD, PC Engine CD-ROM² (two), PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD | none | not prepared: each insert carries an invented cover (a large platform logo over the whole insert, the "Compact Disc" mark), not a blank template. The cases themselves are standard jewel cases, so these platforms use the generic case. |
+| PlayStation 4-disc | none | not prepared: an invented cover ("PAL", "4 Discs", a large logo). Seen from the front, a multi-disc case is the standard jewel case (below). |
+| PlayStation charcoal | none | not requested; the approved PlayStation model is unchanged |
+
+- **The North American publisher logo.** The North American Dreamcast band carries the publisher's logo at its foot, and the reference has SEGA's, which only Sega's own releases print. Like the PS3 and PS4 headers (V3.3), a blank shell must not show a mark that is wrong for most games, so the preparation fills that rectangle with the band's own white (`erase` in the batch). The swirl, the "Dreamcast" logo and the spine stay: every North American cover prints them.
+- **The PAL band.** The PAL template's blue band sits inset on the black insert. Real PAL covers vary in how the band meets the edges; the band is kept as photographed.
+
+### Preparation
+
+`scripts/prepare-photo-shells.mjs cd-cases <folder>`, the V3.1 pipeline with two per-reference options:
+
+- **`solid`:** the Dreamcast templates' bodies are slightly translucent edge to edge (alpha 240–249; the Japanese one down to 229), so the object is found, and its body made opaque, from that threshold rather than 250. Without it the Japanese insert's black showed translucent patches.
+- **`erase`:** rectangles filled with the mean colour of the print around them (the North American SEGA logo).
+
+| Model | Image | Size | Object (w ÷ h) | Cover area (left, top, width, height, % of image) | Cover w ÷ h | Bottom pad (% of width) | Blank |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `jewel-case` | 600 × 536 | 19 KB | 1.128 | 12.49, 6.12, 80.95, 87.76 | 1.033 | 2.81 | the black tray, as photographed |
+| `dreamcast-jp` | 600 × 521 | 26 KB | 1.162 | 12.76, 5.60, 81.73, 88.31 | 1.065 | 2.82 | its own insert |
+| `dreamcast-pal` | 600 × 527 | 35 KB | 1.149 | 14.76, 5.76, 79.47, 88.13 | 1.028 | 2.83 | its own insert |
+| `dreamcast-na` | 600 × 528 | 27 KB | 1.147 | 13.27, 4.95, 80.95, 89.29 | 1.031 | 2.84 | its own insert |
+
+A standard jewel case is 142 × 125 mm (1.136). Each cover area is the front insert's window, from the hinge line to the lid's inner edges, including the regional print, so a full cover scan covers that print instead of sitting under it.
+
+### Kinds, sizes and selection
+
+- **Kinds:** `jewel-case` (shell `jewel-case`) and `dc-case` (shells `dreamcast-jp`, `dreamcast-pal`, `dreamcast-na` by region), both jewel cases.
+  - **Real size:** 142 × 125 mm, the PlayStation's jewel case. PAL Dreamcast cases are thicker; a front view doesn't show thickness.
+  - **Shelf height:** 0.91, the PlayStation case's, so on a mixed shelf they stand at its height, below Blu-ray (1.07) and DVD cases (1.12).
+  - **Representative:** yes. The case stands for the platform's standard packaging, whatever the copy's completeness; it never claims the collector owns the case.
+- **Sleeve:** both keep the clear lid's gloss over approved artwork.
+- **Selection** (`physicalMedia`, `JEWEL_CASES`): the platform's own disc (the catalog's `platform_media_formats`) or no recorded format.
+
+| Platform | Disc | Regions | Shell |
+| --- | --- | --- | --- |
+| Dreamcast | `gd-rom` | Japan, PAL, North America | that region's insert |
+| Dreamcast | `gd-rom` | not known, or another region | the generic case (the same case; only the print differs) |
+| Mega-CD | `cd-rom` | Japan | the generic case |
+| Mega-CD | `cd-rom` | North America, PAL, not known | the neutral placeholder |
+| PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO | `cd-rom` | every region, known or not | the generic case |
+| CD-i | `cd-i-disc` | every region, known or not | the generic case |
+| Atari Jaguar CD | `jaguar-cd` | every region, known or not | the generic case |
+
+- **The Mega-CD.** Outside Japan, Mega-CD games came in a larger plastic case, not a jewel case. A North American source confirms it; for PAL copies it is the usual account, not confirmed by a source here. There is no reference for that case, so those copies keep the placeholder, as does a copy of no known region (it could be either). The featured display's default region is Japan, as the Saturn's.
+- **Outer boxes.** North American 3DO, CD-i and Jaguar CD jewel cases often came inside a cardboard box. The case itself is drawn.
+- **Another disc** is never drawn in the case, and no packaging variant applies to a jewel case.
+- **The PlayStation multi-disc case.** Not added. The supplied reference has an invented cover. Seen from the front, a double-depth case looks the same as the standard jewel case, so a separate model would draw the same image. A copy's disc count alone would be an inference about its case, and the shelves' payload has no packaging code. Multi-disc PlayStation copies, a two-disc release in a `double-depth-jewel-case` among them, stay in the approved PlayStation case.
+- **Featured displays:** each CD platform's display is its case, in the collector's dominant region (the Dreamcast's insert follows it).
+
+### Artwork and checks
+
+- **Artwork:** the V3.1 rule is unchanged: exact release, own region, fitting the cover area. D15 is unchanged and there's no authentic artwork. A jewel case's cover area is nearly square, so a portrait cover is refused.
+- **Synthetic covers** (scratch only) were checked on the three Dreamcast inserts, the generic case on all seven of its platforms, and the PlayStation case for a two-disc release. A portrait one was refused. A North American Mega-CD release's cover is never drawn (no case model).
+- **`shelf:test`:**
+  - every platform's rules and frames, regions known and not;
+  - formats that don't match;
+  - no variant;
+  - featured displays;
+  - each image against its manifest entry.
+- **`app:shelf-layout-checks`:** the eight platforms' shelves at four widths, with axe. Every copy is in its case whatever its completeness, the Mega-CD's North American and region-unknown copies are placeholders, and each shelf's cases are one height.
+
+### Known limitations
+
+- **One generic case for seven platforms.** Their real jewel cases differ in small ways (tray colour, some double-depth cases, Japanese spine cards), and the generic case draws none of them. Each is representative, never a claim about a release.
+- **No North American or PAL Mega-CD case:** placeholder until a reference for the larger case exists.
+- **The Dreamcast NTSC-U reference's file name says PAL and NTSC-U;** it was assigned to North America by its print.
+- **Few catalog releases:** the demo catalog has no published release on these platforms (and few published games on some: 2 on the Jaguar CD, Neo Geo CD and PC-FX). On the demo, these cases are reached through unidentified copies and wishes.
