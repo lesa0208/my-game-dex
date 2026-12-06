@@ -299,6 +299,146 @@
         "width": 80.95,
         "height": 89.29
       }
+    },
+    "nintendo-ds": {
+      "width": 545,
+      "height": 600,
+      "label": {
+        "left": 6.59,
+        "top": 5.57,
+        "width": 87.13,
+        "height": 89.26
+      }
+    },
+    "nintendo-3ds": {
+      "width": 545,
+      "height": 600,
+      "label": {
+        "left": 3.79,
+        "top": 5.58,
+        "width": 89.62,
+        "height": 89.46
+      }
+    },
+    "psp": {
+      "width": 360,
+      "height": 600,
+      "label": {
+        "left": 6.19,
+        "top": 5.67,
+        "width": 84.89,
+        "height": 89.23
+      }
+    },
+    "ps-vita": {
+      "width": 470,
+      "height": 600,
+      "label": {
+        "left": 5.61,
+        "top": 6.05,
+        "width": 86.67,
+        "height": 88.41
+      }
+    },
+    "switch": {
+      "width": 389,
+      "height": 600,
+      "label": {
+        "left": 4.33,
+        "top": 5.21,
+        "width": 87.23,
+        "height": 89.57
+      }
+    },
+    "switch-2": {
+      "width": 384,
+      "height": 600,
+      "label": {
+        "left": 5.52,
+        "top": 5.58,
+        "width": 86.46,
+        "height": 89.1
+      }
+    },
+    "gbc-black": {
+      "width": 535,
+      "height": 600,
+      "label": {
+        "left": 14.65,
+        "top": 30.75,
+        "width": 70.7,
+        "height": 52.74
+      }
+    },
+    "gbc-clear": {
+      "width": 531,
+      "height": 600,
+      "label": {
+        "left": 15.46,
+        "top": 31.86,
+        "width": 69,
+        "height": 54.83
+      }
+    },
+    "game-gear": {
+      "width": 600,
+      "height": 507,
+      "label": {
+        "left": 10.3,
+        "top": 22,
+        "width": 79.33,
+        "height": 53.62
+      }
+    },
+    "lynx": {
+      "width": 600,
+      "height": 561,
+      "label": {
+        "left": 5.9,
+        "top": 29.89,
+        "width": 87.87,
+        "height": 54.69
+      }
+    },
+    "neo-geo-pocket": {
+      "width": 600,
+      "height": 558,
+      "label": {
+        "left": 11.15,
+        "top": 22.52,
+        "width": 77.28,
+        "height": 51.17
+      }
+    },
+    "neo-geo-pocket-color": {
+      "width": 600,
+      "height": 543,
+      "label": {
+        "left": 11.3,
+        "top": 25.22,
+        "width": 76.69,
+        "height": 46.62
+      }
+    },
+    "wonderswan": {
+      "width": 600,
+      "height": 428,
+      "label": {
+        "left": 8,
+        "top": 27.71,
+        "width": 84.35,
+        "height": 49.27
+      }
+    },
+    "wonderswan-color": {
+      "width": 600,
+      "height": 427,
+      "label": {
+        "left": 8.55,
+        "top": 28.3,
+        "width": 86.3,
+        "height": 47.71
+      }
     }
   }
 }

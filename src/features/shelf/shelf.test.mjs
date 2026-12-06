@@ -132,7 +132,9 @@ test("shells the art doesn't show are never substituted", () => {
   assert.deepEqual(physicalMedia("gamecube", null, "ntsc-j"), { kind: "gc-jp-case", region: "NTSC-J" });
   assert.equal(physicalMedia("gamecube", "dvd-rom", "ntsc-j"), null, "another disc is never drawn in the GameCube package");
   assert.equal(physicalMedia("gamecube", null, null), null, "a GameCube copy of no known region isn't given a case");
-  assert.equal(physicalMedia("playstation-vita", "playstation-vita-card", "pal"), null, "no handheld card model yet");
+  // V3.5: a PS Vita card is never drawn bare: the platform's copies are always in their retail case.
+  assert.deepEqual(physicalMedia("playstation-vita", "playstation-vita-card", "pal"), { kind: "vita-case", region: "NTSC-U" });
+  assert.equal(physicalMedia("virtual-boy", "rom-cartridge", "ntsc-uc"), null, "no Virtual Boy model yet");
 });
 
 test("V3.3: Blu-ray cases for the PlayStation 3, 4 and 5, Xbox One and Xbox Series", () => {
@@ -237,7 +239,8 @@ test("one-shell platforms draw their shell in every region", () => {
   assert.equal(physicalMedia("game-boy", "game-boy-game-pak", "ntsc-j")?.kind, "gb-cart");
   assert.equal(physicalMedia("playstation", "cd-rom", "ntsc-j")?.kind, "ps1-case");
   assert.equal(physicalMedia("playstation", null, null)?.kind, "ps1-case");
-  assert.equal(physicalMedia("game-boy-color", "game-boy-game-pak", "pal"), null, "Game Boy Color shells differ");
+  // V3.5: the Game Boy Color's black cartridge in every region (the clear one only from verified packaging).
+  assert.deepEqual(physicalMedia("game-boy-color", "game-boy-game-pak", "pal"), { kind: "gbc-cart", region: "NTSC-U" });
 });
 
 test("consoles and shelf frames exist only for platforms with art", () => {
@@ -257,7 +260,59 @@ test("consoles and shelf frames exist only for platforms with art", () => {
   assert.deepEqual(physicalMedia("game-boy-advance", null, "pal"), { kind: "gba-cart", region: "NTSC-U" });
   assert.deepEqual(physicalMedia("game-boy-advance", "gba-game-pak", null), { kind: "gba-cart", region: "NTSC-U" });
   assert.equal(physicalMedia("game-boy-advance", "nintendo-ds-game-card", null), null);
-  assert.equal(shelfFrame("nintendo-ds"), null);
+  assert.equal(shelfFrame("nintendo-ds"), "ds-case");
+  assert.equal(shelfFrame("virtual-boy"), null);
+});
+
+test("V3.5: the six modern handhelds are always drawn in their retail case, never as the card, cartridge or UMD", () => {
+  const cases = {
+    "nintendo-ds": ["ds-case", "nintendo-ds-game-card"],
+    "nintendo-3ds": ["3ds-case", "nintendo-3ds-game-card"],
+    "playstation-portable": ["psp-case", "umd"],
+    "playstation-vita": ["vita-case", "playstation-vita-card"],
+    "nintendo-switch": ["switch-case", "nintendo-switch-game-card"],
+    "nintendo-switch-2": ["switch2-case", "nintendo-switch-2-game-card"],
+  };
+  for (const [platform, [kind, medium]] of Object.entries(cases)) {
+    const drawn = { kind, region: "NTSC-U" };
+    // Whatever the medium inside (its own card or UMD, another format, none recorded), the region (known or not) and a
+    // packaging variant (none applies): the same case. Completeness and condition never reach physicalMedia.
+    for (const format of [medium, null, "rom-cartridge", "umd", "cd-rom"]) {
+      for (const region of ["ntsc-uc", "pal", "ntsc-j", "ntsc-k", null]) {
+        assert.deepEqual(physicalMedia(platform, format, region), drawn, `${platform} ${format} ${region}`);
+      }
+    }
+    assert.deepEqual(physicalMedia(platform, medium, "pal", "clear"), drawn, `${platform}: no variant`);
+    assert.deepEqual(physicalMedia(platform, medium, "pal", "blue"), drawn);
+    assert.equal(shelfFrame(platform), kind);
+    assert.ok(kind.endsWith("-case"), `${kind}: a case, so featured displays and approved photos treat it as one`);
+  }
+});
+
+test("V3.5: the retro handhelds' cartridges; the Game Boy Color's black, the clear one only from verified packaging", () => {
+  const carts = { "game-gear": "gg-cart", "atari-lynx": "lynx-cart", "neo-geo-pocket": "ngp-cart", "neo-geo-pocket-color": "ngpc-cart", wonderswan: "ws-cart", "wonderswan-color": "wsc-cart" };
+  for (const [platform, kind] of Object.entries(carts)) {
+    for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) {
+      assert.deepEqual(physicalMedia(platform, "rom-cartridge", region), { kind, region: "NTSC-U" }, `${platform} ${region}`);
+      assert.deepEqual(physicalMedia(platform, null, region), { kind, region: "NTSC-U" });
+    }
+    assert.equal(physicalMedia(platform, "cd-rom", "pal"), null, `${platform}: another format is never drawn as its cartridge`);
+    assert.equal(physicalMedia(platform, "rom-cartridge", "pal", "clear").variant, undefined, `${platform}: no variant`);
+    assert.equal(shelfFrame(platform), kind);
+  }
+  // The Game Boy Color: the Game Boy Game Pak, black in every region and for every title; clear only when verified.
+  for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) {
+    assert.deepEqual(physicalMedia("game-boy-color", "game-boy-game-pak", region), { kind: "gbc-cart", region: "NTSC-U" });
+    assert.deepEqual(physicalMedia("game-boy-color", null, region), { kind: "gbc-cart", region: "NTSC-U" });
+  }
+  assert.deepEqual(physicalMedia("game-boy-color", "game-boy-game-pak", "pal", "clear"), { kind: "gbc-cart", region: "NTSC-U", variant: "clear" });
+  assert.equal(physicalMedia("game-boy-color", "game-boy-game-pak", "pal", "blue").variant, undefined);
+  assert.equal(physicalMedia("game-boy-color", "gba-game-pak", "pal"), null);
+  assert.equal(shelfFrame("game-boy-color"), "gbc-cart");
+  // The Game Boy and the Game Boy Advance keep their own cartridges.
+  assert.deepEqual(physicalMedia("game-boy", "game-boy-game-pak", "pal"), { kind: "gb-cart", region: "NTSC-U" });
+  assert.deepEqual(physicalMedia("game-boy", "game-boy-game-pak", "pal", "clear"), { kind: "gb-cart", region: "NTSC-U" });
+  assert.deepEqual(physicalMedia("game-boy-advance", "gba-game-pak", "ntsc-j"), { kind: "gba-cart", region: "NTSC-U" });
 });
 
 // ---------------------------------------------------------------------------
@@ -434,11 +489,13 @@ test("the hero is the first release whose shell is decided, or none", () => {
   const undecided = gameOverview({ platforms: [platformCount("snes", 1)], regions: [], releases: [pickerRelease("s1", "snes", "unknown", "rom-cartridge")] });
   assert.equal(undecided.hero, null);
   const later = gameOverview({
-    platforms: [platformCount("nintendo-ds", 1), platformCount("snes", 1)],
+    platforms: [platformCount("virtual-boy", 1), platformCount("snes", 1)],
     regions: [],
-    releases: [pickerRelease("d1", "nintendo-ds", "ntsc-j", "nintendo-ds-game-card"), pickerRelease("s1", "snes", "pal", "rom-cartridge")],
+    releases: [pickerRelease("v1", "virtual-boy", "ntsc-j", "rom-cartridge"), pickerRelease("s1", "snes", "pal", "rom-cartridge")],
   });
   assert.equal(later.hero.release.id, "s1");
+  // V3.5: a DS release is decided (its retail case), whatever its region.
+  assert.deepEqual(releaseMedia(pickerRelease("d1", "nintendo-ds", "unknown", "nintendo-ds-game-card")), { kind: "ds-case", region: "NTSC-U" });
   // A HuCard release is decided: the PC Engine's HuCard shell.
   assert.deepEqual(releaseMedia(pickerRelease("h1", "pc-engine", "ntsc-j", "hucard")), { kind: "hucard", region: "NTSC-J" });
   assert.deepEqual(releaseMedia(pickerRelease("x", "playstation", "unknown", "cd-rom")), { kind: "ps1-case", region: "NTSC-U" });
@@ -558,7 +615,17 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   assert.equal(lineup("dreamcast").imageKind, "case");
   for (const counts of [{}, { pal: 2 }, { "ntsc-uc": 1 }, { "ntsc-j": 1 }]) assert.deepEqual(drawn("mega-cd", counts), { kind: "jewel-case", region: "NTSC-U" });
   for (const platform of ["pc-engine-cd", "pc-fx", "neo-geo-cd", "3do", "cd-i", "atari-jaguar-cd"]) assert.deepEqual(drawn(platform, { pal: 1 }), { kind: "jewel-case", region: "NTSC-U" });
-  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-vita", "__proto__"]) {
+  // V3.5: the handhelds' displays are their retail cases, and the retro handhelds' their cartridges, in every region.
+  for (const counts of [{}, { pal: 2 }, { "ntsc-j": 1 }]) {
+    assert.deepEqual(drawn("nintendo-ds", counts), { kind: "ds-case", region: "NTSC-U" });
+    assert.deepEqual(drawn("playstation-portable", counts), { kind: "psp-case", region: "NTSC-U" });
+    assert.deepEqual(drawn("nintendo-switch-2", counts), { kind: "switch2-case", region: "NTSC-U" });
+    assert.deepEqual(drawn("game-boy-color", counts), { kind: "gbc-cart", region: "NTSC-U" });
+    assert.deepEqual(drawn("wonderswan-color", counts), { kind: "wsc-cart", region: "NTSC-U" });
+  }
+  assert.equal(lineup("playstation-vita").imageKind, "case");
+  assert.equal(lineup("game-gear").imageKind, "cartridge");
+  for (const platform of ["virtual-boy", "famicom-disk-system", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);
@@ -602,7 +669,7 @@ test("V3.1: every keep case image matches its manifest entry, keeps its own prop
   assert.ok(aspects.size > 1, "the cases were never stretched to one size");
 });
 
-test("V3.2 to V3.4: the regional variants', Blu-ray cases' and jewel cases' images match their manifest entries, with their artwork areas inside the shell", async () => {
+test("V3.2 to V3.5: the regional variants', Blu-ray, jewel and handheld cases' and handheld cartridges' images match their manifest entries, with their artwork areas inside the shell", async () => {
   const { readFileSync } = await import("node:fs");
   const { default: sharp } = await import("sharp");
   const root = new URL("../../assets/collection/", import.meta.url);
@@ -625,6 +692,22 @@ test("V3.2 to V3.4: the regional variants', Blu-ray cases' and jewel cases' imag
     ["dreamcast-jp", [1.1, 1.18]],
     ["dreamcast-pal", [1.1, 1.18]],
     ["dreamcast-na", [1.1, 1.18]],
+    // V3.5: handheld cases near their real sizes (DS and 3DS 122 × 135 mm, 0.904; PSP 99 × 168, 0.589; PS Vita
+    // 105 × 135, 0.778; Switch and Switch 2 104 × 170, 0.612), and the retro handheld cartridges.
+    ["nintendo-ds", [0.88, 0.93]],
+    ["nintendo-3ds", [0.88, 0.93]],
+    ["psp", [0.56, 0.62]],
+    ["ps-vita", [0.75, 0.8]],
+    ["switch", [0.59, 0.65]],
+    ["switch-2", [0.59, 0.65]],
+    ["gbc-black", [0.85, 0.92]],
+    ["gbc-clear", [0.85, 0.92]],
+    ["game-gear", [1.15, 1.25]],
+    ["lynx", [1.03, 1.12]],
+    ["neo-geo-pocket", [1.04, 1.15]],
+    ["neo-geo-pocket-color", [1.04, 1.15]],
+    ["wonderswan", [1.4, 1.48]],
+    ["wonderswan-color", [1.4, 1.48]],
   ]) {
     const file = readFileSync(new URL(`media/${name}.webp`, root));
     const meta = await sharp(file).metadata();

@@ -569,6 +569,12 @@ Noted during V3.4 (CD jewel cases), proposed as V6 items:
 - The PAL Dreamcast insert's blue band sits inset with a black margin, as in the reference; real PAL covers run the band closer to the edges.
 - Authentic Mega-CD regional cases: North American and PAL Mega-CD games came in a larger plastic case; until it has a model, those copies (and region-unknown ones) use the generic jewel case as a representative fallback.
 
+Noted during V3.5 (handheld media), proposed as V6 items:
+
+- Regional handheld cases: the black North American and Japanese DS case (the model is the clear European one), and the North American Switch cover's red banner (the model has the small corner logo). Also the white DSi-only and red Mario DS and 3DS cases, which only verified packaging could decide.
+- The DS and 3DS references were corrected from landscape to the real 122 × 135 mm by stretching plain rows; a reference photographed at the real proportions would replace them, with the clips at their true size.
+- Confirmed sizes for the Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridges, whose shelf heights are estimates.
+
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
 ## V2.4: the wishlist in the cabinet

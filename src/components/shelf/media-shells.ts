@@ -6,27 +6,41 @@ import dreamcastNa from "@/assets/collection/media/dreamcast-na.webp";
 import dreamcastPal from "@/assets/collection/media/dreamcast-pal.webp";
 import famicom from "@/assets/collection/media/famicom.webp";
 import gameBoy from "@/assets/collection/media/game-boy.webp";
+import gameGear from "@/assets/collection/media/game-gear.webp";
 import gamecube from "@/assets/collection/media/gamecube.webp";
 import gamecubeJp from "@/assets/collection/media/gamecube-jp.webp";
 import gba from "@/assets/collection/media/gba.webp";
+import gbcBlack from "@/assets/collection/media/gbc-black.webp";
+import gbcClear from "@/assets/collection/media/gbc-clear.webp";
 import hucard from "@/assets/collection/media/hucard.webp";
 import jewelCase from "@/assets/collection/media/jewel-case.webp";
+import lynx from "@/assets/collection/media/lynx.webp";
 import megaDrive from "@/assets/collection/media/mega-drive.webp";
 import megaDriveJp from "@/assets/collection/media/mega-drive-jp.webp";
 import n64 from "@/assets/collection/media/n64.webp";
+import neoGeoPocket from "@/assets/collection/media/neo-geo-pocket.webp";
+import neoGeoPocketColor from "@/assets/collection/media/neo-geo-pocket-color.webp";
 import nes from "@/assets/collection/media/nes.webp";
+import nintendo3ds from "@/assets/collection/media/nintendo-3ds.webp";
+import nintendoDs from "@/assets/collection/media/nintendo-ds.webp";
 import playstation from "@/assets/collection/media/playstation.webp";
+import psVita from "@/assets/collection/media/ps-vita.webp";
 import ps3 from "@/assets/collection/media/ps3.webp";
 import ps4 from "@/assets/collection/media/ps4.webp";
 import ps5 from "@/assets/collection/media/ps5.webp";
 import ps2Black from "@/assets/collection/media/ps2-black.webp";
 import ps2Blue from "@/assets/collection/media/ps2-blue.webp";
+import psp from "@/assets/collection/media/psp.webp";
 import saturn from "@/assets/collection/media/saturn.webp";
 import saturnNa from "@/assets/collection/media/saturn-na.webp";
 import snesNtscU from "@/assets/collection/media/snes-ntsc-u.webp";
 import snesPal from "@/assets/collection/media/snes-pal.webp";
+import nintendoSwitch from "@/assets/collection/media/switch.webp";
+import nintendoSwitch2 from "@/assets/collection/media/switch-2.webp";
 import wii from "@/assets/collection/media/wii.webp";
 import wiiU from "@/assets/collection/media/wii-u.webp";
+import wonderswan from "@/assets/collection/media/wonderswan.webp";
+import wonderswanColor from "@/assets/collection/media/wonderswan-color.webp";
 import xbox from "@/assets/collection/media/xbox.webp";
 import xbox360 from "@/assets/collection/media/xbox-360.webp";
 import xboxOne from "@/assets/collection/media/xbox-one.webp";
@@ -41,7 +55,8 @@ import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shel
 // The images: cartridges derived from the owner's references and disc cases drawn as exact
 // front-view geometry (scripts/derive-collection-art.mjs), the PC Engine HuCard drawn as exact
 // geometry (scripts/lib/hucard-shell.mjs), and the DVD-style keep cases (V3.1), regional
-// variants (V3.2), Blu-ray cases (V3.3) and CD jewel cases (V3.4) prepared from the owner's photographic references
+// variants (V3.2), Blu-ray cases (V3.3), CD jewel cases (V3.4) and handheld cases and cartridges (V3.5) prepared
+// from the owner's photographic references
 // (scripts/prepare-photo-shells.mjs). The scripts write each
 // image's size and its artwork area (a cartridge's label recess, a case's front cover) to
 // manifest.json as percentages of the image. A release's approved artwork is a separate layer
@@ -132,6 +147,25 @@ const SHELLS: Record<ShellKey, ShellSpec> = {
   "dreamcast-jp": { image: dreamcastJp, radius: "0.4%", bottomPad: 2.82, blank: "insert" },
   "dreamcast-pal": { image: dreamcastPal, radius: "0.4%", bottomPad: 2.83, blank: "insert" },
   "dreamcast-na": { image: dreamcastNa, radius: "0.4%", bottomPad: 2.84, blank: "insert" },
+  // V3.5 handheld retail cases: each shows its own empty insert under the clear sleeve, with the band or header every
+  // cover of the platform prints (the DS's and 3DS's white band, the PSP's black and the PS Vita's blue header, the
+  // Switch's red logo, the Switch 2's red banner), as photographed. The DS and 3DS references were corrected to the
+  // real case's proportions, and the 3DS band moved to the hinge edge (prepare-photo-shells.mjs).
+  "nintendo-ds": { image: nintendoDs, radius: INSERT_RADIUS, bottomPad: 3.1, blank: "insert" },
+  "nintendo-3ds": { image: nintendo3ds, radius: INSERT_RADIUS, bottomPad: 3.11, blank: "insert" },
+  psp: { image: psp, radius: INSERT_RADIUS, bottomPad: 4.72, blank: "insert" },
+  "ps-vita": { image: psVita, radius: INSERT_RADIUS, bottomPad: 3.58, blank: "insert" },
+  switch: { image: nintendoSwitch, radius: INSERT_RADIUS, bottomPad: 4.33, blank: "insert" },
+  "switch-2": { image: nintendoSwitch2, radius: INSERT_RADIUS, bottomPad: 4.41, blank: "insert" },
+  // V3.5 retro handheld cartridges: each label recess drawn dark, as every cartridge's.
+  "gbc-black": { image: gbcBlack, radius: "2.5% / 3%", bottomPad: 3.16, blank: "dark" },
+  "gbc-clear": { image: gbcClear, radius: "2.5% / 3%", bottomPad: 3.23, blank: "dark" },
+  "game-gear": { image: gameGear, radius: "5% / 8%", bottomPad: 2.84, blank: "dark" },
+  lynx: { image: lynx, radius: "2% / 3.5%", bottomPad: 2.87, blank: "dark" },
+  "neo-geo-pocket": { image: neoGeoPocket, radius: "3% / 5%", bottomPad: 2.85, blank: "dark" },
+  "neo-geo-pocket-color": { image: neoGeoPocketColor, radius: "3% / 5%", bottomPad: 2.83, blank: "dark" },
+  wonderswan: { image: wonderswan, radius: "2% / 4%", bottomPad: 2.85, blank: "dark" },
+  "wonderswan-color": { image: wonderswanColor, radius: "2% / 4%", bottomPad: 2.8, blank: "dark" },
 };
 
 type KindSpec = {
@@ -163,6 +197,12 @@ const BLU_RAY_CASE_SIZE = { width: 135, height: 171.5 };
 /** V3.4: a standard CD jewel case, 142 × 125 mm, the PlayStation's: 0.91 on a mixed shelf (see shelfHeight). */
 const JEWEL_CASE_SIZE = { width: 142, height: 125 };
 const JEWEL_CASE_HEIGHT = 0.91;
+/** V3.5: the DS and 3DS cases, 122 × 135 mm: 0.91 × √(135 / 125) = 0.95. */
+const DS_CASE_SIZE = { width: 122, height: 135 };
+const DS_CASE_HEIGHT = 0.95;
+/** V3.5: the Switch and Switch 2 cases, 104 × 170 mm: 0.91 × √(170 / 125) = 1.06. */
+const SWITCH_CASE_SIZE = { width: 104, height: 170 };
+const SWITCH_CASE_HEIGHT = 1.06;
 const keepCase = (standard: ShellKey, variants?: KindSpec["shells"]["variants"]): KindSpec => ({
   object: "keep-case",
   shells: { standard, variants },
@@ -224,6 +264,30 @@ const KINDS: Record<MediaKind, KindSpec> = {
     shelfHeight: JEWEL_CASE_HEIGHT,
     representative: true,
   },
+  // V3.5: the six modern handhelds' retail cases. Each platform's copies are always drawn in its case, whatever the
+  // medium inside (card, cartridge or UMD), the completeness and the region (copies.ts): the case stands for the
+  // platform's standard packaging and never claims the copy has it. Their sizes are the Keep case article's.
+  "ds-case": { object: "keep-case", shells: { standard: "nintendo-ds" }, size: DS_CASE_SIZE, shelfHeight: DS_CASE_HEIGHT, representative: true },
+  "3ds-case": { object: "keep-case", shells: { standard: "nintendo-3ds" }, size: DS_CASE_SIZE, shelfHeight: DS_CASE_HEIGHT, representative: true },
+  // 99 × 168 mm: 0.91 × √(168 / 125) = 1.05.
+  "psp-case": { object: "keep-case", shells: { standard: "psp" }, size: { width: 99, height: 168 }, shelfHeight: 1.05, representative: true },
+  // 105 × 135 mm: 0.91 × √(135 / 125) = 0.95.
+  "vita-case": { object: "keep-case", shells: { standard: "ps-vita" }, size: { width: 105, height: 135 }, shelfHeight: 0.95, representative: true },
+  "switch-case": { object: "keep-case", shells: { standard: "switch" }, size: SWITCH_CASE_SIZE, shelfHeight: SWITCH_CASE_HEIGHT, representative: true },
+  "switch2-case": { object: "keep-case", shells: { standard: "switch-2" }, size: SWITCH_CASE_SIZE, shelfHeight: SWITCH_CASE_HEIGHT, representative: true },
+  // V3.5: the retro handheld cartridges. The Game Boy Color's has the Game Boy's footprint (0.66). Black, the dual-mode
+  // cartridge's colour, is its representative colour; the clear Game Boy Color-only cartridge is a variant drawn only
+  // from verified packaging, never inferred from the title or the region. The others' real sizes aren't recorded:
+  // their heights are estimated from their references beside the Game Boy cartridge (physical-media-v3.md).
+  "gbc-cart": { object: "cartridge", shells: { standard: "gbc-black", variants: { clear: "gbc-clear" } }, size: null, shelfHeight: 0.66, representative: true },
+  "gg-cart": { object: "cartridge", shells: { standard: "game-gear" }, size: null, shelfHeight: 0.6, representative: false },
+  // Lynx cartridges came in two mouldings (the later one with a lip at the top); the reference's flat one stands for both.
+  "lynx-cart": { object: "cartridge", shells: { standard: "lynx" }, size: null, shelfHeight: 0.57, representative: true },
+  "ngp-cart": { object: "cartridge", shells: { standard: "neo-geo-pocket" }, size: null, shelfHeight: 0.5, representative: false },
+  "ngpc-cart": { object: "cartridge", shells: { standard: "neo-geo-pocket-color" }, size: null, shelfHeight: 0.5, representative: false },
+  "ws-cart": { object: "cartridge", shells: { standard: "wonderswan" }, size: null, shelfHeight: 0.53, representative: false },
+  // WonderSwan Color cartridges came clear, black and in other colours; the clear one is the representative.
+  "wsc-cart": { object: "cartridge", shells: { standard: "wonderswan-color" }, size: null, shelfHeight: 0.53, representative: true },
 };
 
 export type Shell = {

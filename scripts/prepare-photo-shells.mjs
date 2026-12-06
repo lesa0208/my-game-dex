@@ -1,7 +1,8 @@
-// V3.1 to V3.4: prepares shells from the owner's photographic references (kept outside Git, in
+// V3.1 to V3.5: prepares shells from the owner's photographic references (kept outside Git, in
 // design-references/v3/<batch>): the DVD-style keep cases (batch "dvd-cases", V3.1), the
 // regional variants (batch "regional-variants", V3.2), the Blu-ray cases (batch
-// "blu-ray-cases", V3.3) and the CD jewel cases (batch "cd-cases", V3.4). Each reference is a front-view PNG on a transparent
+// "blu-ray-cases", V3.3), the CD jewel cases (batch "cd-cases", V3.4) and the handheld cases and
+// cartridges (batch "handheld", V3.5). Each reference is a front-view PNG on a transparent
 // background; the shells are already photographic, so nothing is redrawn or recoloured:
 //
 // - the object is found as the rows and columns that are mostly solid (alpha >= 250, or the
@@ -27,6 +28,18 @@
 // before anything else: a title-specific mark printed on an otherwise standard template (the
 // publisher's logo on the North American Dreamcast band), which a blank shell must not show.
 //
+// V3.5: two corrections for references drawn at the wrong proportions or with a band on the wrong
+// side, applied (in this order) after `erase` and before the object is found. Nothing is redrawn:
+// existing pixels are only moved or repeated.
+//
+// - `move` ([[from, to], at], reference columns): the printed band in columns from..to is moved so it
+//   starts at column `at`, and the columns between shift right to close the gap (the 3DS insert's
+//   white band, drawn at the opening edge, goes back to the hinge edge, where every 3DS cover prints it).
+// - `stretch` ({ rows, aspect }): the reference's rows in `rows` (bands of plain insert and plain frame,
+//   chosen to avoid the logo and the case's moulded details) are resampled evenly so the object's
+//   width over height becomes `aspect`, its real case's. The logo's rows are left as they are, so it
+//   keeps its own proportions. `cover` stays in the reference's own pixels and is mapped through it.
+//
 //   node scripts/prepare-photo-shells.mjs <batch> <path to design-references/v3/<batch>> [model,model]
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,8 +47,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 const [batch, source] = process.argv.slice(2);
-if (!source || !["dvd-cases", "regional-variants", "blu-ray-cases", "cd-cases"].includes(batch)) {
-  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants | blu-ray-cases | cd-cases> <path to design-references/v3/<batch>> [model,model]");
+if (!source || !["dvd-cases", "regional-variants", "blu-ray-cases", "cd-cases", "handheld"].includes(batch)) {
+  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants | blu-ray-cases | cd-cases | handheld> <path to design-references/v3/<batch>> [model,model]");
   process.exit(1);
 }
 
@@ -90,6 +103,31 @@ const BATCHES = {
     // America's. The SEGA logo at the foot of the band is the publisher's, printed only on Sega's own releases.
     { file: "Dreamcast PAL and NTSC-U Case Templates.png", name: "dreamcast-na", cover: [112, 21, 911, 796], solid: 240, erase: [[126, 726, 242, 765]] },
   ],
+  // V3.5: the handheld retail cases and the retro handheld cartridges. Each case's cover area is its whole insert,
+  // the printed band or header included; each cartridge's is its label recess. Not prepared (product decision,
+  // physical-media-v3.md): the DS, 3DS, Switch, Switch 2 and PS Vita cards and the PSP's UMD, since those platforms
+  // are always drawn in their retail case.
+  handheld: [
+    // The DS and 3DS references are drawn landscape (1.14 and 1.11); the real case is 122 × 135 mm (0.904), so their
+    // plain rows above and below the logo are stretched to it.
+    { file: "cases/nds-case.png", name: "nintendo-ds", cover: [90, 92, 1241, 1109], stretch: { rows: [[100, 299], [846, 1100]], aspect: 122 / 135 } },
+    // The 3DS reference prints its white band at the opening edge; every 3DS cover has it at the hinge edge.
+    { file: "cases/3ds-case.png", name: "nintendo-3ds", cover: [49, 81, 1232, 1125], move: [[1104, 1232], 49], stretch: { rows: [[100, 269], [856, 1100]], aspect: 122 / 135 } },
+    { file: "cases/psp-case.png", name: "psp", cover: [66, 110, 875, 1527] },
+    { file: "cases/ps-vita-case.png", name: "ps-vita", cover: [70, 101, 1013, 1329] },
+    { file: "cases/switch-case.png", name: "switch", cover: [70, 97, 917, 1437] },
+    { file: "cases/switch-2-case.png", name: "switch-2", cover: [50, 104, 912, 1493] },
+    { file: "cartridges/gbc-black.png", name: "gbc-black", cover: [212, 391, 1018, 1065] },
+    { file: "cartridges/gbc-transparent.png", name: "gbc-clear", cover: [193, 423, 983, 1132] },
+    { file: "cartridges/game-gear-cartridge.png", name: "game-gear", cover: [155, 256, 1218, 863] },
+    { file: "cartridges/atari-lynx-cartridge.png", name: "lynx", cover: [118, 377, 1190, 1001] },
+    { file: "cartridges/neo-geo-pocket-cartridge.png", name: "neo-geo-pocket", cover: [193, 304, 1115, 872] },
+    { file: "cartridges/neo-geo-pocket-color-cartridge.png", name: "neo-geo-pocket-color", cover: [163, 320, 1140, 858] },
+    { file: "cartridges/wonderswan-cartridge.png", name: "wonderswan", cover: [164, 284, 1377, 789] },
+    // WonderSwan Color games use the WonderSwan's cartridge shell, but this reference is drawn wider (1.72 against
+    // the WonderSwan reference's 1.44), so the plain rows of its label recess are stretched to the WonderSwan's.
+    { file: "cartridges/wonderswan-color-cartridge.png", name: "wonderswan-color", cover: [252, 290, 1575, 645], stretch: { rows: [[300, 635]], aspect: 1356 / 943 } },
+  ],
 };
 /** Optional: only these models of the batch (comma-separated), so approved images aren't rewritten. */
 const only = process.argv[4]?.split(",") ?? null;
@@ -140,6 +178,51 @@ function erase(data, W, rects = []) {
       }
     }
   }
+}
+
+/** Moves the columns from..to so they start at `at` (at < from), shifting the columns between right. */
+function move(data, W, H, spec) {
+  if (!spec) return;
+  const [[from, to], at] = spec;
+  const width = to - from + 1;
+  const source = Buffer.from(data);
+  for (let y = 0; y < H; y++) {
+    for (let x = at; x <= to; x++) {
+      const sx = x < at + width ? from + (x - at) : x - width;
+      source.copy(data, (y * W + x) * 4, (y * W + sx) * 4, (y * W + sx) * 4 + 4);
+    }
+  }
+}
+
+/**
+ * Resamples the row bands evenly so the object (its box before) reaches the aspect; returns the new
+ * pixels, their height, and a function mapping a reference row to its new row.
+ */
+function stretch(data, W, H, spec, box) {
+  if (!spec) return { data, H, row: (y) => y };
+  const bw = box.right - box.left + 1;
+  const bh = box.bottom - box.top + 1;
+  const extra = Math.round(bw / spec.aspect) - bh;
+  const total = spec.rows.reduce((n, [a, b]) => n + (b - a + 1), 0);
+  const factor = (total + extra) / total;
+  const sources = [];
+  let y = 0;
+  for (const [a, b] of spec.rows) {
+    for (; y < a; y++) sources.push(y);
+    const n = Math.round((b - a + 1) * factor);
+    for (let k = 0; k < n; k++) sources.push(a + ((k + 0.5) / n) * (b - a + 1) - 0.5);
+    y = b + 1;
+  }
+  for (; y < H; y++) sources.push(y);
+  const out = Buffer.alloc(W * sources.length * 4);
+  sources.forEach((sy, ny) => {
+    const y0 = Math.max(0, Math.floor(sy));
+    const y1 = Math.min(H - 1, y0 + 1);
+    const t = sy - y0;
+    for (let i = 0; i < W * 4; i++) out[ny * W * 4 + i] = Math.round(data[y0 * W * 4 + i] * (1 - t) + data[y1 * W * 4 + i] * t);
+  });
+  const row = (ry) => sources.findIndex((sy) => sy >= ry);
+  return { data: out, H: sources.length, row };
 }
 
 /** Clears everything outside the box and the faint haze, and takes the rim's colour from the solid body. */
@@ -197,10 +280,11 @@ const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const round = (n) => Math.round(n * 100) / 100;
 
 for (const spec of CASES) {
-  const { data, info } = await sharp(readFileSync(join(source, spec.file))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const W = info.width;
-  const H = info.height;
-  erase(data, W, spec.erase);
+  const raw = await sharp(readFileSync(join(source, spec.file))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = raw.info.width;
+  erase(raw.data, W, spec.erase);
+  move(raw.data, W, raw.info.height, spec.move);
+  const { data, H, row } = stretch(raw.data, W, raw.info.height, spec.stretch, solidBox(raw.data, W, raw.info.height, spec.solid));
   const box = solidBox(data, W, H, spec.solid);
   const { cleared, recoloured } = clean(data, W, H, box, Math.min(240, spec.solid ?? 240));
   const bw = box.right - box.left + 1;
@@ -220,7 +304,8 @@ for (const spec of CASES) {
   const { width, height } = await sharp(target).metadata();
   const fw = bw + 2 * pad;
   const fh = bh + 2 * pad;
-  const [l, t, r, b] = spec.cover;
+  const [l, r] = [spec.cover[0], spec.cover[2]];
+  const [t, b] = [row(spec.cover[1]), row(spec.cover[3])];
   const label = {
     left: round(((l - box.left + pad) / fw) * 100),
     top: round(((t - box.top + pad) / fh) * 100),
