@@ -117,7 +117,7 @@ function collections(): Collection[] {
       ["dc-pal", "Dreamcast (PAL)", { kind: "dc-case", region: "PAL" }],
       ["dc-na", "Dreamcast (North America)", { kind: "dc-case", region: "NTSC-U" }],
       ["jewel", "Generic jewel case", { kind: "jewel-case", region: "NTSC-U" }],
-      ["mega-cd", "Mega-CD (Japan)", { kind: "jewel-case", region: "NTSC-U" }],
+      ["mega-cd", "Mega-CD", { kind: "jewel-case", region: "NTSC-U" }],
       ["pce-cd", "PC Engine CD-ROM²", { kind: "jewel-case", region: "NTSC-U" }],
       ["neo-geo-cd", "Neo Geo CD", { kind: "jewel-case", region: "NTSC-U" }],
       ["3do", "3DO", { kind: "jewel-case", region: "NTSC-U" }],

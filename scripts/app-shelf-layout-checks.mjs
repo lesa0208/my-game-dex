@@ -531,8 +531,9 @@ async function cdCases(user) {
   const SHELVES = [
     // A region-unknown Dreamcast copy is the same case without a region's print.
     ["dreamcast", 5, { "dc-case:NTSC-J": 1, "dc-case:PAL": 2, "dc-case:NTSC-U": 1, "jewel-case:NTSC-U": 1 }],
-    // The Mega-CD's jewel case is the Japanese one; North American and region-unknown copies stay the placeholder.
-    ["mega-cd", 3, { "jewel-case:NTSC-U": 1, placeholder: 2 }],
+    // The Mega-CD: the Japanese jewel case, and the generic case as the representative fallback for North American and
+    // region-unknown copies.
+    ["mega-cd", 3, { "jewel-case:NTSC-U": 3 }],
     ...["pc-engine-cd", "pc-fx", "neo-geo-cd", "3do", "cd-i", "atari-jaguar-cd"].map((slug) => [slug, 2, generic(2)]),
   ];
   for (const vw of [320, 390, 1024, 1440]) {

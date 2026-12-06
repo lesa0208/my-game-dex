@@ -156,12 +156,14 @@ const KEEP_CASES: Readonly<Record<string, { kind: MediaKind; formats: readonly s
  * (`regions` null: every region, recorded or not). The case stands for the platform's
  * standard packaging, whatever the copy's completeness: never a claim that the copy has it.
  * A North American 3DO, CD-i or Jaguar CD jewel case often came inside a cardboard box; the case
- * itself is drawn. The Mega-CD's jewel case is the Japanese one only: North American and PAL
- * copies came in a larger case with no model yet, so they keep the placeholder (as a Mega-CD copy
- * of no known region does).
+ * itself is drawn. The Mega-CD's jewel case is the Japanese one; North American and PAL copies
+ * came in a larger case with no model yet, so they (and copies of no known region) are drawn in the
+ * generic jewel case as a representative visual model (approved fallback), not their regional
+ * packaging. A release's own cover must still fit the jewel case's cover area, so a long-case scan
+ * is refused, never cropped.
  */
 const JEWEL_CASES: Readonly<Record<string, { format: string; regions: readonly string[] | null }>> = {
-  "mega-cd": { format: "cd-rom", regions: [JAPAN] },
+  "mega-cd": { format: "cd-rom", regions: null },
   "pc-engine-cd": { format: "cd-rom", regions: null },
   "pc-fx": { format: "cd-rom", regions: null },
   "neo-geo-cd": { format: "cd-rom", regions: null },

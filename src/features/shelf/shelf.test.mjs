@@ -185,13 +185,12 @@ test("V3.4: CD jewel cases: the Dreamcast's regional inserts and the generic cas
   }
   assert.equal(physicalMedia("cd-i", "cd-rom", "pal"), null, "the CD-i's format is its own disc");
   assert.equal(physicalMedia("atari-jaguar-cd", "cd-rom", "pal"), null);
-  // The Mega-CD: the Japanese jewel case only. North American and PAL copies came in a larger case with no model yet,
-  // and a copy of no known region could be either: the placeholder, never a guessed case.
-  assert.deepEqual(physicalMedia("mega-cd", "cd-rom", "ntsc-j"), generic);
-  assert.deepEqual(physicalMedia("mega-cd", null, "ntsc-j"), generic);
-  assert.equal(physicalMedia("mega-cd", "cd-rom", "ntsc-uc"), null);
-  assert.equal(physicalMedia("mega-cd", null, "pal"), null);
-  assert.equal(physicalMedia("mega-cd", null, null), null);
+  // The Mega-CD: the Japanese jewel case; North American, PAL and region-unknown copies (a larger case with no model
+  // yet) in the generic jewel case as a representative visual model (the approved fallback). Never another disc.
+  for (const region of ["ntsc-j", "ntsc-uc", "pal", null]) {
+    assert.deepEqual(physicalMedia("mega-cd", "cd-rom", region), generic, `mega-cd ${region}`);
+    assert.deepEqual(physicalMedia("mega-cd", null, region), generic);
+  }
   assert.equal(physicalMedia("mega-cd", "rom-cartridge", "ntsc-j"), null);
   // No packaging variant applies to a jewel case; the PlayStation's own model is unchanged (multi-disc copies too).
   assert.deepEqual(physicalMedia("dreamcast", "gd-rom", "pal", "blue"), { kind: "dc-case", region: "PAL" });
@@ -551,15 +550,15 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // V3.3: the Blu-ray platforms' displays are their cases.
   assert.deepEqual(drawn("playstation-3", { pal: 1 }), { kind: "ps3-case", region: "NTSC-U" });
   assert.equal(lineup("xbox-series").imageKind, "case");
-  // V3.4: the CD platforms' displays are their jewel cases; the Mega-CD's is the Japanese one, the default where no
-  // region is dominant, and a mostly North American or PAL Mega-CD collection gets the placeholder.
+  // V3.4: the CD platforms' displays are their jewel cases, in every region (the Mega-CD's outside Japan the generic
+  // case as its representative fallback).
   assert.deepEqual(drawn("dreamcast", {}), { kind: "dc-case", region: "NTSC-U" });
   assert.deepEqual(drawn("dreamcast", { pal: 2, "ntsc-j": 1 }), { kind: "dc-case", region: "PAL" });
   assert.deepEqual(drawn("dreamcast", { "ntsc-j": 1 }), { kind: "dc-case", region: "NTSC-J" });
   assert.equal(lineup("dreamcast").imageKind, "case");
-  assert.ok(lineup("mega-cd").shell === "NTSC-J" && drawn("mega-cd", {}).kind === "jewel-case");
+  for (const counts of [{}, { pal: 2 }, { "ntsc-uc": 1 }, { "ntsc-j": 1 }]) assert.deepEqual(drawn("mega-cd", counts), { kind: "jewel-case", region: "NTSC-U" });
   for (const platform of ["pc-engine-cd", "pc-fx", "neo-geo-cd", "3do", "cd-i", "atari-jaguar-cd"]) assert.deepEqual(drawn(platform, { pal: 1 }), { kind: "jewel-case", region: "NTSC-U" });
-  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-vita", "mega-cd", "__proto__"]) {
+  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-vita", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);

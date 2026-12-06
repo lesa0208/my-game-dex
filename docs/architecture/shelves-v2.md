@@ -567,7 +567,7 @@ Noted during V3.4 (CD jewel cases), proposed as V6 items:
 
 - The generic jewel case's clear frame is lighter than the PlayStation's drawn case, so the two jewel cases read slightly differently side by side on a mixed shelf.
 - The PAL Dreamcast insert's blue band sits inset with a black margin, as in the reference; real PAL covers run the band closer to the edges.
-- On the Mega-CD's shelf, North American and region-unknown copies are placeholders beside the Japanese jewel cases until a model for the larger case exists.
+- Authentic Mega-CD regional cases: North American and PAL Mega-CD games came in a larger plastic case; until it has a model, those copies (and region-unknown ones) use the generic jewel case as a representative fallback.
 
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
