@@ -350,12 +350,11 @@ test("V3.6: the retro cartridges and the Famicom Disk System's disk card", () =>
   assert.equal(physicalMedia("famicom-disk-system", "rom-cartridge", "ntsc-j"), null);
   assert.equal(physicalMedia("nes", "famicom-disk-card", "ntsc-j"), null, "nor the disk card as a cartridge");
   assert.equal(shelfFrame("famicom-disk-system"), "fds-disk");
-  // The Master System: the export cartridge for North American and PAL copies only; the Japanese Mark III cartridge and
-  // the Sega Card have no model, and a copy of no recorded region stays the placeholder.
+  // The Master System: the export cartridge for North American and PAL copies, and (approved) as the representative
+  // model for a copy of no known region; the Japanese Mark III cartridge and the Sega Card have no model.
   for (const format of ["rom-cartridge", null]) {
-    assert.deepEqual(physicalMedia("master-system", format, "ntsc-uc"), { kind: "sms-cart", region: "NTSC-U" });
-    assert.deepEqual(physicalMedia("master-system", format, "pal"), { kind: "sms-cart", region: "NTSC-U" });
-    for (const region of ["ntsc-j", "ntsc-k", null]) assert.equal(physicalMedia("master-system", format, region), null, `master-system ${format} ${region}`);
+    for (const region of ["ntsc-uc", "pal", null]) assert.deepEqual(physicalMedia("master-system", format, region), { kind: "sms-cart", region: "NTSC-U" }, `master-system ${format} ${region}`);
+    for (const region of ["ntsc-j", "ntsc-k"]) assert.equal(physicalMedia("master-system", format, region), null, `master-system ${format} ${region}`);
   }
   for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) assert.equal(physicalMedia("master-system", "sega-card", region), null, "a Sega Card is never drawn as a cartridge");
   assert.equal(shelfFrame("master-system"), "sms-cart");

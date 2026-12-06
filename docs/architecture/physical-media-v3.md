@@ -9,7 +9,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | approved (276516d), completed |
 | V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | approved (7de3cec, with the Mega-CD fallback), completed |
 | V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | approved (47834e4), completed |
-| V3.6 | Retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar cartridges and the Famicom Disk System's disk card | local, awaiting review |
+| V3.6 | Retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar cartridges and the Famicom Disk System's disk card | approved (85dba6c, with the Master System's representative default), completed |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -609,7 +609,7 @@ The sizes are the ConsoleMods wiki's cartridge dimensions table (as quoted in se
 
 | Platform | Kind | Shell | Real size (mm) | Shelf height | Representative | Drawn for |
 | --- | --- | --- | --- | --- | --- | --- |
-| Master System | `sms-cart` | `master-system` | 108 × 69 | 0.68 | no | `rom-cartridge` or no format, North American or PAL copies |
+| Master System | `sms-cart` | `master-system` | 108 × 69 | 0.68 | no | `rom-cartridge` or no format; North American, PAL or no known region |
 | 32X | `32x-cart` | `sega-32x` | 111 × 72 | 0.69 | no | `rom-cartridge` or no format, every region |
 | Neo Geo AES | `aes-cart` | `neo-geo-aes` | 190.5 × 146.05 | 0.98 | no | `rom-cartridge` or no format, every region |
 | Neo Geo MVS | `mvs-cart` | `neo-geo-mvs` | not recorded | 0.91 (estimate) | no | `neo-geo-mvs-cartridge` or no format, every region |
@@ -622,7 +622,9 @@ The sizes are the ConsoleMods wiki's cartridge dimensions table (as quoted in se
 
 - **Shelf heights** use the square-root rule anchored on the PlayStation's 125 mm jewel case (0.91): 0.91 × √(height / 125). The MVS's height assumes its reference at the AES's width, and the disk card's assumes 76 mm.
 - **`RETRO_CARTRIDGES`** (`copies.ts`): the 32X, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar and the Neo Geo AES, for their only format (`rom-cartridge`) or none recorded; the MVS for its own `neo-geo-mvs-cartridge` or none. One shell in every region: the 32X's moulding is shared by every region and the Virtual Boy's Japanese and North American cartridges are identical (ConsoleMods). An AES copy recorded as an MVS cartridge, or the reverse, gets the placeholder.
-- **The Master System** is drawn in the export cartridge for North American and PAL copies only. The Japanese Mark III and Master System cartridge is a different shell (the platform's own note: not interchangeable), so a Japanese copy, another region and a copy of no recorded region keep the placeholder, as the Mega Drive's do. A Sega Card is never drawn as a cartridge.
+- **The Master System** is drawn in the export cartridge for North American and PAL copies. The Japanese Mark III and Master System cartridge is a different shell (the platform's own note: not interchangeable), so a Japanese (or Korean) copy keeps the placeholder. A Sega Card is never drawn as a cartridge.
+- **Representative default (approved correction):** a copy, release or wish of no known region, with no incompatible format recorded, is drawn in the standard export cartridge, the platform's representative model; so is a platform-only wish. The model is never a claim about the release's region or physical format, and nothing in the catalog or the collection changes.
+- **The Game Details hero** follows the shelves for a selected release of known region: the platform's frame is its representative model only when no region is known (no release selected, or the release's region unknown). A Japanese Master System release's hero is the neutral box, as on the shelves (previously the hero fell back to the platform's frame for any region the shelves don't draw).
 - **The Famicom Disk System** is drawn as the disk card, for `famicom-disk-card` or no format, never as a Famicom cartridge; an NES copy recorded as a disk card is still the placeholder.
 - **Featured displays:** each platform's display is its cartridge or the disk card. A mostly Japanese Master System collection's display keeps the placeholder.
 - **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, the List views, mixed shelves and the design cabinet (`retro-media`, `retro-mixed`).
@@ -639,7 +641,7 @@ The sizes are the ConsoleMods wiki's cartridge dimensions table (as quoted in se
   - featured displays;
   - each image against its manifest entry, near its measured aspect.
 - **`app:shelf-layout-checks`:** a collector with copies of every region and none on all ten platforms, at four widths. It checks:
-  - each copy in its shell at one height (the Master System's Japanese and region-unknown copies the placeholder);
+  - each copy in its shell at one height (the Master System's Japanese copies the placeholder, its region-unknown ones the export cartridge);
   - Recently Added at their relative real sizes on one baseline;
   - completeness unchanged;
   - axe.

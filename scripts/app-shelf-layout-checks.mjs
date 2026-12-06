@@ -32,7 +32,7 @@
  *   cartridges; completeness unchanged in the database; Recently Added on one baseline; axe.
  * - V3.6 retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Famicom Disk System and Atari 2600,
  *   5200, 7800 and Jaguar copies in their cartridge or disk card in every region (the Master System's export cartridge
- *   only for North American and PAL copies, its Japanese and region-unknown ones the placeholder); Recently Added at
+ *   for North American, PAL and region-unknown copies, its Japanese ones the placeholder); Recently Added at
  *   their relative real sizes on one baseline; axe.
  *
  * On fictional games (scripts/fixtures/catalog-search-fixture.sql), so it doesn't depend on any
@@ -668,7 +668,7 @@ const RETRO_COPIES = [
 ];
 /** What a retro copy of this region is drawn as. */
 const retroDrawn = (slug, kind, region) => {
-  if (slug === "master-system") return region === "ntsc-uc" || region === "pal" ? `${kind}:NTSC-U` : "placeholder";
+  if (slug === "master-system") return region === "ntsc-j" ? "placeholder" : `${kind}:NTSC-U`;
   return slug === "famicom-disk-system" ? `${kind}:NTSC-J` : `${kind}:NTSC-U`;
 };
 
@@ -695,7 +695,7 @@ async function retroMedia(user) {
       const n = RETRO_COPIES.length + 1;
       structure(m, slug, vw, n, COPY);
       const want = [...RETRO_COPIES.map(([, region]) => retroDrawn(slug, kind, region)), retroDrawn(slug, kind, slug === "famicom-disk-system" ? "ntsc-j" : "pal")].sort();
-      check(`${slug} ${vw}: ${slug === "master-system" ? "the North American and PAL copies in the export cartridge, the Japanese and region-unknown ones the placeholder" : "every copy, of any region, in its one shell"}`, JSON.stringify([...m.media].sort()) === JSON.stringify(want), m.media.join());
+      check(`${slug} ${vw}: ${slug === "master-system" ? "the North American, PAL and region-unknown copies in the export cartridge, the Japanese ones the placeholder" : "every copy, of any region, in its one shell"}`, JSON.stringify([...m.media].sort()) === JSON.stringify(want), m.media.join());
       const marks = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media, e.dataset.mediaVariant ?? ""]));
       check(`${slug} ${vw}: no colour variant inferred`, marks.every(([, variant]) => variant === ""));
       const heights = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.filter((e) => e.dataset.media !== "placeholder").map((e) => (e.querySelector("img") ?? e).getBoundingClientRect().height));

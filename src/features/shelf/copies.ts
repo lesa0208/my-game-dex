@@ -309,9 +309,11 @@ export function physicalMedia(platform: string, format: string | null, region: s
     case "master-system":
       // V3.6: the export cartridge, North American and PAL. The Japanese Mark III and Master System cartridge is a
       // different shell (the platform's note: not interchangeable) with no model yet, and a Sega Card is never drawn as a
-      // cartridge; a copy of no recorded region stays the placeholder, since the shells differ.
+      // cartridge. V3.6 (approved): a copy, release or wish of no known region is drawn in the standard export cartridge
+      // as the platform's representative model, never a claim about its region or format; any other recorded region
+      // (Japanese, Korean) keeps the placeholder.
       if (!generic) return null;
-      return region === NORTH_AMERICA || region === PAL ? { kind: "sms-cart", region: "NTSC-U" } : null;
+      return region === null || region === NORTH_AMERICA || region === PAL ? { kind: "sms-cart", region: "NTSC-U" } : null;
     case "game-boy":
       return format === null || format === "game-boy-game-pak" ? { kind: "gb-cart", region: "NTSC-U" } : null;
     case "game-boy-color":

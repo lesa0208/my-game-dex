@@ -96,7 +96,7 @@ Not integrated (product decision): the DS, 3DS, Switch, Switch 2 and PS Vita car
 
 | Asset | Kind | Platform | Regions drawn | Status |
 | --- | --- | --- | --- | --- |
-| `master-system.webp` | `sms-cart` | Master System | North American and PAL | integrated; the export cartridge; measured proportions; Japanese (Mark III) copies the placeholder |
+| `master-system.webp` | `sms-cart` | Master System | North American and PAL | integrated; the export cartridge (also the representative default for no known region); measured proportions; Japanese (Mark III) copies the placeholder |
 | `sega-32x.webp` | `32x-cart` | 32X | all | integrated; measured proportions |
 | `neo-geo-aes.webp` | `aes-cart` | Neo Geo AES | all | integrated; measured proportions |
 | `neo-geo-mvs.webp` | `mvs-cart` | Neo Geo MVS | all | integrated; its own shell, not the AES's; proportions and height not confirmed |
