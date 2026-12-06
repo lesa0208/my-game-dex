@@ -123,6 +123,30 @@ function collections(): Collection[] {
       ["3do", "3DO", { kind: "jewel-case", region: "NTSC-U" }],
     ] as const
   ).map(([key, system, media]) => ({ ...keepCase(ps1[0], `cd-${key}`, system, media), systemLabel: system }));
+  // V3.5: the six modern handhelds' retail cases (always the case, whatever the medium inside), then the retro handheld
+  // cartridges, the clear Game Boy Color variant among them.
+  const handheldCases = (
+    [
+      ["ds", "Nintendo DS", { kind: "ds-case", region: "NTSC-U" }],
+      ["3ds", "Nintendo 3DS", { kind: "3ds-case", region: "NTSC-U" }],
+      ["psp", "PSP", { kind: "psp-case", region: "NTSC-U" }],
+      ["vita", "PS Vita", { kind: "vita-case", region: "NTSC-U" }],
+      ["switch", "Nintendo Switch", { kind: "switch-case", region: "NTSC-U" }],
+      ["switch-2", "Nintendo Switch 2", { kind: "switch2-case", region: "NTSC-U" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(gb[0], `handheld-${key}`, system, media), systemLabel: system }));
+  const handheldCarts = (
+    [
+      ["gbc", "Game Boy Color", { kind: "gbc-cart", region: "NTSC-U" }],
+      ["gbc-clear", "Game Boy Color (clear)", { kind: "gbc-cart", region: "NTSC-U", variant: "clear" }],
+      ["game-gear", "Game Gear", { kind: "gg-cart", region: "NTSC-U" }],
+      ["lynx", "Atari Lynx", { kind: "lynx-cart", region: "NTSC-U" }],
+      ["ngp", "Neo Geo Pocket", { kind: "ngp-cart", region: "NTSC-U" }],
+      ["ngpc", "Neo Geo Pocket Color", { kind: "ngpc-cart", region: "NTSC-U" }],
+      ["ws", "WonderSwan", { kind: "ws-cart", region: "NTSC-U" }],
+      ["wsc", "WonderSwan Color", { kind: "wsc-cart", region: "NTSC-U" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(gb[0], `handheld-${key}`, system, media), systemLabel: system }));
   const mixed = [
     { ...snes[0], systemLabel: "SNES" },
     ...(nes[0] ? [{ ...nes[0], systemLabel: "NES" }] : []),
@@ -190,6 +214,16 @@ function collections(): Collection[] {
       title: "CD jewel cases beside cartridges, DVD and Blu-ray cases (V3.4)",
       note: "Each shell at its real size relative to the others, on one baseline",
       items: [{ ...snes[0], systemLabel: "SNES" }, cd[0], { ...ps1[0], systemLabel: "PlayStation" }, cd[3], cases[0], cd[1], bluRay[2], { ...md[0], systemLabel: "Mega Drive" }, cd[2], { ...gb[0], systemLabel: "Game Boy" }],
+      frame: null,
+      label: "Mixed",
+    },
+    { slug: "handheld-cases", title: "Handheld retail cases (V3.5)", note: "The DS, 3DS, PSP, PS Vita, Switch and Switch 2 cases, each in its own proportions: always the case, never the card or UMD", items: handheldCases, frame: null, label: "Mixed" },
+    { slug: "handheld-carts", title: "Retro handheld cartridges (V3.5)", note: "Game Boy Color (black, and the clear variant), Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color", items: handheldCarts, frame: null, label: "Mixed" },
+    {
+      slug: "handheld-mixed",
+      title: "Handheld cases and cartridges beside other media (V3.5)",
+      note: "Each shell at its real size relative to the others, on one baseline",
+      items: [{ ...gb[0], systemLabel: "Game Boy" }, handheldCarts[0], handheldCases[0], handheldCarts[2], { ...ps1[0], systemLabel: "PlayStation" }, handheldCases[2], handheldCarts[6], handheldCases[4], cases[0], handheldCarts[4], handheldCases[3], bluRay[1]],
       frame: null,
       label: "Mixed",
     },

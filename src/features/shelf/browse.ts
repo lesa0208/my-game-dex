@@ -9,7 +9,10 @@
  * Saturn long case are kinds of their own, since their sizes differ from the other regions'.
  * V3.4: the generic CD jewel case, shared by every platform whose games came in a standard
  * jewel case with no printed template of its own, and the Dreamcast's jewel case, whose
- * standard insert is printed differently in each region.
+ * standard insert is printed differently in each region. V3.5: the retail cases of the DS, 3DS,
+ * PSP, PS Vita, Switch and Switch 2 (always drawn for those platforms, whatever the medium
+ * inside), and the cartridges of the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket
+ * Color, and WonderSwan and WonderSwan Color.
  */
 export type MediaKind =
   | "snes-cart"
@@ -37,7 +40,20 @@ export type MediaKind =
   | "xone-case"
   | "xseries-case"
   | "jewel-case"
-  | "dc-case";
+  | "dc-case"
+  | "ds-case"
+  | "3ds-case"
+  | "psp-case"
+  | "vita-case"
+  | "switch-case"
+  | "switch2-case"
+  | "gbc-cart"
+  | "gg-cart"
+  | "lynx-cart"
+  | "ngp-cart"
+  | "ngpc-cart"
+  | "ws-cart"
+  | "wsc-cart";
 
 /**
  * The shell an item is drawn in. `variant` names a packaging variant of the kind's case (the
@@ -46,8 +62,11 @@ export type MediaKind =
  */
 export type DrawnMedia = { kind: MediaKind; region: Region; variant?: CaseVariant };
 
-/** Packaging variants a case can be drawn in (V3.1: the blue PlayStation 2 case). */
-export type CaseVariant = "blue";
+/**
+ * Packaging variants a shell can be drawn in (V3.1: the blue PlayStation 2 case; V3.5: the clear
+ * Game Boy Color cartridge).
+ */
+export type CaseVariant = "blue" | "clear";
 
 /** A console drawing in src/components/shelf/console-art.tsx. */
 export type ConsoleKind =

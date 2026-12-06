@@ -26,6 +26,10 @@
  *   cartridge and the North American long case taller, the Famicom cartridge and the Japanese
  *   GameCube package smaller), on one line per row; PC Engine and SuperGrafx copies without a
  *   recorded format drawn as the HuCard; axe.
+ * - V3.4 CD jewel cases: the Dreamcast's regional inserts, the Mega-CD and the generic case's platforms; axe.
+ * - V3.5 handhelds: loose, incomplete, complete and sealed copies (every region, and none) of the DS, 3DS, PSP, PS Vita,
+ *   Switch and Switch 2 all in the platform's one retail case, never a card or UMD, at one height; the retro handhelds'
+ *   cartridges; completeness unchanged in the database; Recently Added on one baseline; axe.
  *
  * On fictional games (scripts/fixtures/catalog-search-fixture.sql), so it doesn't depend on any
  * catalog, and on a copy of the demo catalog too.
@@ -558,6 +562,85 @@ async function cdCases(user) {
   }
 }
 
+// --- V3.5: handheld cases and cartridges ---------------------------------------------------------------
+
+const HANDHELD_CASES = [
+  ["nintendo-ds", "ds-case"],
+  ["nintendo-3ds", "3ds-case"],
+  ["playstation-portable", "psp-case"],
+  ["playstation-vita", "vita-case"],
+  ["nintendo-switch", "switch-case"],
+  ["nintendo-switch-2", "switch2-case"],
+];
+const HANDHELD_CARTS = [
+  ["game-boy-color", "gbc-cart"],
+  ["game-gear", "gg-cart"],
+  ["atari-lynx", "lynx-cart"],
+  ["neo-geo-pocket", "ngp-cart"],
+  ["neo-geo-pocket-color", "ngpc-cart"],
+  ["wonderswan", "ws-cart"],
+  ["wonderswan-color", "wsc-cart"],
+];
+const HANDHELD_COPIES = [
+  ["ClayBoxer Turbo", "ntsc-uc", "loose"],
+  ["Quiet Meadow", "pal", "incomplete"],
+  ["Starfall Odyssey", "ntsc-j", "complete"],
+  ["Twin Harbor", null, "sealed"],
+  ["The Crystal Warden", "pal", null],
+];
+
+/** A collector with two copies on each retro handheld, then five on each modern one: every completeness, region and none. */
+async function handheldCollector() {
+  const user = await collector("slh");
+  for (const [slug] of HANDHELD_CARTS) {
+    for (const [title, region, completeness] of HANDHELD_COPIES.slice(0, 2)) await claim(user, title, slug, region, completeness ? { completeness } : {});
+  }
+  for (const [slug] of HANDHELD_CASES) {
+    for (const [title, region, completeness] of HANDHELD_COPIES) await claim(user, title, slug, region, completeness ? { completeness } : {});
+  }
+  return user;
+}
+
+async function handhelds(user) {
+  section("V3.5 handhelds (the six retail cases for every copy, the retro handheld cartridges)");
+  const COPY = /^\/collection\/[0-9a-f-]{36}$/;
+  const completeness = () => psql(`select coalesce(completeness::text, '-'), count(*) from public.collection_items where owner_id = ${sql(user.id)} group by 1 order by 1;`);
+  const before = completeness();
+  for (const vw of [320, 390, 1024, 1440]) {
+    const page = await signIn(user, vw);
+    for (const [slug, kind, n] of [...HANDHELD_CASES.map(([s, k]) => [s, k, HANDHELD_COPIES.length]), ...HANDHELD_CARTS.map(([s, k]) => [s, k, 2])]) {
+      await go(page, `/collection/systems/${slug}`);
+      const m = await measure(page);
+      structure(m, slug, vw, n, COPY);
+      const isCase = kind.endsWith("-case");
+      check(`${slug} ${vw}: ${isCase ? "every copy, loose, incomplete, complete or sealed, of any region, in the one retail case" : "every copy in its cartridge"}`, m.media.length === n && m.media.every((x) => x === `${kind}:NTSC-U`), m.media.join());
+      const marks = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media, e.dataset.mediaBasis ?? "", e.dataset.mediaVariant ?? "", e.querySelector("img")?.getAttribute("src") ?? ""]));
+      check(`${slug} ${vw}: no colour variant inferred${isCase ? ", each marked as the platform's representative case" : ""}`, marks.every(([, basis, variant]) => variant === "" && (isCase ? basis === "representative" : true)));
+      // Never a bare card, cartridge or UMD for the six: no image of one exists in the app, and every item is the case's.
+      if (isCase) check(`${slug} ${vw}: never a card, cartridge or UMD`, marks.every(([, , , src]) => !/(cartridge|card|umd)/i.test(src)), marks.map((x) => x[3]).join());
+      const heights = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => (e.querySelector("img") ?? e).getBoundingClientRect().height));
+      check(`${slug} ${vw}: one height`, heights.length === n && Math.max(...heights) - Math.min(...heights) < 1.5, heights.map((h) => h.toFixed(1)).join());
+      if (vw === 390 || vw === 1440) {
+        const violations = await axe(page);
+        check(`${slug} ${vw}: axe finds no WCAG 2.2 AA violations`, violations.length === 0, violations.join(", "));
+      }
+    }
+    // Recently Added: the newest copies, the handheld cases, on one baseline inside the shelf.
+    await go(page, "/home");
+    const recent = await page.$$eval("[data-recent-shelf] li", (lis) =>
+      lis.map((li) => {
+        const m = li.querySelector("[data-media]");
+        const r = (m.querySelector("img") ?? m).getBoundingClientRect();
+        return { media: m.dataset.media, top: r.top, bottom: r.bottom, shelf: li.closest("ul").getBoundingClientRect().top };
+      }),
+    );
+    check(`recently added ${vw}: the handheld cases on the shelf`, recent.length > 0 && recent.every((r) => /^(ds|3ds|psp|vita|switch|switch2)-case:/.test(r.media)), recent.map((r) => r.media).join());
+    check(`recently added ${vw}: one baseline, nothing rising out of the shelf`, Math.max(...recent.map((r) => r.bottom)) - Math.min(...recent.map((r) => r.bottom)) < 12 && recent.every((r) => r.top >= r.shelf - 1));
+    await page.context().close();
+  }
+  check("the copies' completeness is unchanged by how they are drawn", completeness() === before, before.replace(/\n/g, " "));
+}
+
 async function empties(user) {
   section("Empty states");
   for (const vw of [390, 1440]) {
@@ -613,7 +696,7 @@ try {
   await add("poke-gb", { game_id: gameId("Pokétrail Rangers"), platform_id: platformId("game-boy") }, {}, "gb-cart:NTSC-U", false);
   await add("warden-md-pal", { game_id: gameId("The Crystal Warden"), platform_id: platformId("mega-drive"), region_code: "pal" }, {}, "md-cart:NTSC-U", false);
   await add("warden-md-jp", { game_id: gameId("The Crystal Warden"), platform_id: platformId("mega-drive"), region_code: "ntsc-j" }, {}, "md-jp-cart:NTSC-J", false);
-  await add("lynx", { game_id: gameId("Lynx Lancer"), platform_id: platformId("atari-lynx") }, {}, "placeholder", false);
+  await add("lynx", { game_id: gameId("Lynx Lancer"), platform_id: platformId("atari-lynx") }, {}, "lynx-cart:NTSC-U", false);
   await add("clay-us", { game_id: gameId("ClayBoxer Turbo"), platform_id: platformId("snes"), region_code: "ntsc-uc" }, {}, "snes-cart:NTSC-U", false);
 
   const empty = await collector("sle");
@@ -626,6 +709,7 @@ try {
   await keepCases(await keepCaseCollector());
   await regional(await regionalCollector());
   await cdCases(await cdCollector());
+  await handhelds(await handheldCollector());
   check("the longest title was cut short at rest at some width, so expanding it was checked", truncatedSeen > 0, String(truncatedSeen));
   check("nothing on any wish changed because of ownership", Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(wishes.id)};`)) === W.length);
 } catch (error) {
@@ -637,7 +721,7 @@ try {
   psql(`delete from public.wishlist_items where owner_id in (${ids});`);
   psql(`delete from public.collection_items where owner_id in (${ids});`);
   const deleted = await deleteUsers();
-  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%' or handle like 'slj\\_%');");
+  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%' or handle like 'slj\\_%' or handle like 'slh\\_%');");
   if (deleted.length) {
     psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${deleted.map(sql).join(",")}) or target_profile_id in (${deleted.map(sql).join(",")}); commit;`);
   }

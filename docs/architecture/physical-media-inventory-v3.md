@@ -67,7 +67,30 @@ Open points carried forward:
 
 Not prepared: the supplied Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Jaguar CD and PlayStation multi-disc references, whose inserts carry invented covers. North American, PAL and region-unknown Mega-CD copies (historically a larger case) use the generic jewel case as a representative visual model.
 
-**Coverage after V3.4:** 29 of 59 platforms have a drawn model. Every CD platform in section 4.3 is resolved; authentic Mega-CD regional cases are a V6 item. Handheld media (V3.5) is next, with references already prepared, and hasn't been started.
+**Coverage after V3.4:** 29 of 59 platforms have a drawn model. Every CD platform in section 4.3 is resolved; authentic Mega-CD regional cases are a V6 item.
+
+**V3.5 (handheld media, awaiting review; [physical-media-v3.md](physical-media-v3.md)):**
+
+| Asset | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `nintendo-ds.webp` | `ds-case` | Nintendo DS | all | integrated; every copy in the case; proportions corrected to 122 × 135 mm; the clear (European) case |
+| `nintendo-3ds.webp` | `3ds-case` | Nintendo 3DS | all | integrated; every copy in the case; proportions corrected, band moved to the hinge edge |
+| `psp.webp` | `psp-case` | PSP | all | integrated; every copy in the case (never the UMD) |
+| `ps-vita.webp` | `vita-case` | PS Vita | all | integrated; every copy in the case |
+| `switch.webp` | `switch-case` | Nintendo Switch | all | integrated; every copy in the case; the corner-logo cover |
+| `switch-2.webp` | `switch2-case` | Nintendo Switch 2 | all | integrated; every copy in the case |
+| `gbc-black.webp` | `gbc-cart` | Game Boy Color | all | integrated; the standard (black, dual-mode) cartridge |
+| `gbc-clear.webp` | `gbc-cart` (`clear` variant) | Game Boy Color | all | integrated; only from verified packaging, which nothing records yet |
+| `game-gear.webp` | `gg-cart` | Game Gear | all | integrated; height estimated |
+| `lynx.webp` | `lynx-cart` | Atari Lynx | all | integrated; height estimated; the flat moulding stands for both |
+| `neo-geo-pocket.webp` | `ngp-cart` | Neo Geo Pocket | all | integrated; height estimated |
+| `neo-geo-pocket-color.webp` | `ngpc-cart` | Neo Geo Pocket Color | all | integrated; height estimated |
+| `wonderswan.webp` | `ws-cart` | WonderSwan | all | integrated; height estimated |
+| `wonderswan-color.webp` | `wsc-cart` | WonderSwan Color | all | integrated; proportions corrected to the WonderSwan's shell; the clear cartridge |
+
+Not integrated (product decision): the DS, 3DS, Switch, Switch 2 and PS Vita card references and the PSP UMD reference, kept for later.
+
+**Coverage after V3.5:** 42 of 59 platforms have a drawn model. Every handheld in section 4.3 is resolved except the Virtual Boy. V3.6 (retro media, references in `design-references/v3/retro-media`) hasn't been started.
 
 The sections below still describe the tree before V3.1. Their "missing" lists for these platforms are superseded by the tables above.
 

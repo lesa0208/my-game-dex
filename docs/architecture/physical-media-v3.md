@@ -8,6 +8,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | approved (96a3509, V3.2b 2f540bb), completed |
 | V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | approved (276516d), completed |
 | V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | approved (7de3cec, with the Mega-CD fallback), completed |
+| V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | local, awaiting review |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -430,3 +431,117 @@ A standard jewel case is 142 × 125 mm (1.136). Each cover area is the front ins
 - **No North American or PAL Mega-CD case:** the generic jewel case stands in for the larger case until authentic models exist (V6).
 - **The Dreamcast NTSC-U reference's file name says PAL and NTSC-U;** it was assigned to North America by its print.
 - **Few catalog releases:** the demo catalog has no published release on these platforms (and few published games on some: 2 on the Jaguar CD, Neo Geo CD and PC-FX). On the demo, these cases are reached through unidentified copies and wishes.
+
+## V3.5: handheld physical media
+
+Product decisions (V3.5 brief):
+
+- **The six modern handhelds are always drawn in their retail case.** That covers the DS, 3DS, PSP, PS Vita, Switch and Switch 2. The case is drawn whatever the copy records: its completeness (loose, incomplete, complete, sealed), its condition, whether the box is owned, its region, and the medium inside (card, cartridge or UMD). They are never drawn as the bare card or UMD. The supplied card and UMD images are kept for later and aren't integrated.
+- **Showing the case is not an ownership claim.** Each case is marked representative, and the copy's completeness is unchanged.
+- **Retro handhelds keep their cartridges.** The Game Boy and the Game Boy Advance keep their existing cartridges. New cartridges: the Game Boy Color, Game Gear, Atari Lynx, Neo Geo Pocket, Neo Geo Pocket Color, WonderSwan and WonderSwan Color.
+- **The Game Boy Color cartridge is black.** Black, the dual-mode cartridge's colour, is the standard. The clear Game Boy Color-only cartridge is an alternative model, drawn only from verified packaging, never inferred from the title or the region.
+
+The models use the shared `physicalMedia` rules and the same renderer, and no platform has a component of its own.
+
+### Source assets and review
+
+The owner's references are in `design-references/v3/handheld` (`cases/` and `cartridges/`, outside Git, read only). Each was identified by how it looks.
+
+| Reference | Used as | Decision |
+| --- | --- | --- |
+| `cases/nds-case.png` | `nintendo-ds` | Prepared, with its proportions corrected (below). A clear case: the European one. North American and Japanese DS cases are black. |
+| `cases/3ds-case.png` | `nintendo-3ds` | Prepared, with its proportions corrected and its band moved to the hinge edge (below). A white case, as in every region. |
+| `cases/psp-case.png` | `psp` | Prepared. A clear UMD case with the black "PSP" header. |
+| `cases/ps-vita-case.png` | `ps-vita` | Prepared. The blue case with the blue "PS Vita" header. |
+| `cases/switch-case.png` | `switch` | Prepared. A clear case with the small red logo in the corner. |
+| `cases/switch-2-case.png` | `switch-2` | Prepared. The red case with the red "Switch 2" banner. |
+| `cartridges/gbc-black.png` | `gbc-black` | Prepared. The black dual-mode cartridge, with the Game Boy shell's notched corner. |
+| `cartridges/gbc-transparent.png` | `gbc-clear` | Prepared as the clear variant. |
+| `cartridges/game-gear-cartridge.png`, `atari-lynx-cartridge.png`, `neo-geo-pocket-cartridge.png`, `neo-geo-pocket-color-cartridge.png`, `wonderswan-cartridge.png` | `game-gear`, `lynx`, `neo-geo-pocket`, `neo-geo-pocket-color`, `wonderswan` | Prepared. |
+| `cartridges/wonderswan-color-cartridge.png` | `wonderswan-color` | Prepared, with its proportions corrected (below). |
+| `cartridges/nds-cartridge.png`, `3ds-cartridge.png`, `switch-cartridge.png`, `switch-2-cartridge.png`, `ps-vita-cartridge.png`, `psp-umd.png` | none | Not integrated (product decision). Kept for later. |
+
+Three references needed corrections:
+
+- **The DS and 3DS cases were drawn landscape**, at 1.14 and 1.11. The real case is 122 × 135 mm (0.904; the Keep case article's figures, height first as for the DVD case). The preparation's new `stretch` option resamples only plain rows to that aspect: the insert and frame above and below the logo, chosen to avoid the logo and the case's moulded clips. The "NINTENDO DS" and "NINTENDO 3DS" logos keep their own proportions, and no pixel is redrawn. The clips in the stretched rows are about 1.6 times taller than photographed.
+- **The 3DS reference printed its white band at the case's opening edge.** Every 3DS cover prints it at the hinge edge, as the DS's does. The new `move` option moves the band's columns, with the frame segment above and below them, to the hinge side. The logo reads as before, and the clasp stays at the opening edge.
+- **The WonderSwan Color reference is wider than the WonderSwan's** (1.72 against 1.44), but WonderSwan Color games use the WonderSwan's cartridge shell. The plain rows of its label recess are stretched to the WonderSwan's aspect. Neither reference's real size is confirmed by a source.
+
+### Preparation
+
+`scripts/prepare-photo-shells.mjs handheld <folder>` uses the V3.1 pipeline. Two new per-reference options run after `erase` and before the object is found:
+
+- **`move`:** moves a band of columns.
+- **`stretch`:** resamples rows to a real aspect. `cover` stays in the reference's own pixels and is mapped through the stretch.
+
+| Model | Image | Object (w ÷ h) | Artwork area (left, top, width, height, % of image) | Area w ÷ h | Bottom pad (% of width) | Blank |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nintendo-ds` | 545 × 600 | 0.904 | 6.59, 5.57, 87.13, 89.26 | 0.887 | 3.10 | its own insert |
+| `nintendo-3ds` | 545 × 600 | 0.904 | 3.79, 5.58, 89.62, 89.46 | 0.911 | 3.11 | its own insert |
+| `psp` | 360 × 600 | 0.576 | 6.19, 5.67, 84.89, 89.23 | 0.571 | 4.72 | its own insert |
+| `ps-vita` | 470 × 600 | 0.770 | 5.61, 6.05, 86.67, 88.41 | 0.768 | 3.58 | its own insert |
+| `switch` | 389 × 600 | 0.628 | 4.33, 5.21, 87.23, 89.57 | 0.632 | 4.33 | its own insert |
+| `switch-2` | 384 × 600 | 0.618 | 5.52, 5.58, 86.46, 89.10 | 0.621 | 4.41 | its own insert |
+| `gbc-black` | 535 × 600 | 0.886 | 14.65, 30.75, 70.70, 52.74 | 1.196 | 3.16 | dark recess |
+| `gbc-clear` | 531 × 600 | 0.879 | 15.46, 31.86, 69.00, 54.83 | 1.114 | 3.23 | dark recess |
+| `game-gear` | 600 × 507 | 1.197 | 10.30, 22.00, 79.33, 53.62 | 1.751 | 2.84 | dark recess |
+| `lynx` | 600 × 561 | 1.074 | 5.90, 29.89, 87.87, 54.69 | 1.718 | 2.87 | dark recess |
+| `neo-geo-pocket` | 600 × 558 | 1.080 | 11.15, 22.52, 77.28, 51.17 | 1.623 | 2.85 | dark recess |
+| `neo-geo-pocket-color` | 600 × 543 | 1.111 | 11.30, 25.22, 76.69, 46.62 | 1.816 | 2.83 | dark recess |
+| `wonderswan` | 600 × 428 | 1.438 | 8.00, 27.71, 84.35, 49.27 | 2.402 | 2.85 | dark recess |
+| `wonderswan-color` | 600 × 427 | 1.438 | 8.55, 28.30, 86.30, 47.71 | 2.539 | 2.80 | dark recess |
+
+- **A case's artwork area** is its whole insert, including the band or header every cover of the platform prints, so a full cover scan covers that print.
+- **A cartridge's artwork area** is its label recess.
+
+### Kinds, sizes and selection
+
+| Platform | Kind | Shell | Real size (mm) | Shelf height | Representative | Drawn for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nintendo DS | `ds-case` | `nintendo-ds` | 122 × 135 | 0.95 | yes | every copy |
+| Nintendo 3DS | `3ds-case` | `nintendo-3ds` | 122 × 135 | 0.95 | yes | every copy |
+| PSP | `psp-case` | `psp` | 99 × 168 | 1.05 | yes | every copy |
+| PS Vita | `vita-case` | `ps-vita` | 105 × 135 | 0.95 | yes | every copy |
+| Nintendo Switch | `switch-case` | `switch` | 104 × 170 | 1.06 | yes | every copy |
+| Nintendo Switch 2 | `switch2-case` | `switch-2` | 104 × 170 | 1.06 | yes | every copy |
+| Game Boy Color | `gbc-cart` | `gbc-black`; `gbc-clear` as the `clear` variant | the Game Boy's | 0.66 | yes (colour) | `game-boy-game-pak` or no format |
+| Game Gear | `gg-cart` | `game-gear` | not recorded | 0.60 (estimate) | no | `rom-cartridge` or no format |
+| Atari Lynx | `lynx-cart` | `lynx` | not recorded | 0.57 (estimate) | yes (two mouldings) | `rom-cartridge` or no format |
+| Neo Geo Pocket | `ngp-cart` | `neo-geo-pocket` | not recorded | 0.50 (estimate) | no | `rom-cartridge` or no format |
+| Neo Geo Pocket Color | `ngpc-cart` | `neo-geo-pocket-color` | not recorded | 0.50 (estimate) | no | `rom-cartridge` or no format |
+| WonderSwan | `ws-cart` | `wonderswan` | not recorded | 0.53 (estimate) | no | `rom-cartridge` or no format |
+| WonderSwan Color | `wsc-cart` | `wonderswan-color` | not recorded | 0.53 (estimate) | yes (colour) | `rom-cartridge` or no format |
+
+- **Shelf heights** use the square-root rule anchored on the PlayStation's 125 mm jewel case (0.91). The case sizes are the Keep case article's figures.
+- **Estimated cartridge heights.** The retro cartridges' real sizes aren't confirmed by a reliable source, so their heights are estimated from their references beside the Game Boy cartridge.
+- **The six modern handhelds (`HANDHELD_CASES`).** The case is returned before any format or region rule. That means every format (the catalog's `platform_media_formats` allows only the platform's own card or UMD, but any recorded value draws the case), every region known or not, and no packaging variant. Completeness and condition never reach `physicalMedia`.
+- **The retro cartridges (`HANDHELD_CARTRIDGES`).** One shell in every region, for the catalog's generic `rom-cartridge` (their only format) or no recorded format. Another recorded format gets the placeholder.
+- **The Game Boy Color.** `gbc-cart` is drawn for the Game Boy Game Pak or no recorded format. It is drawn clear only when `caseVariant` is `clear`, which nothing records yet: like the blue PlayStation 2 case, it awaits verified packaging data.
+- **Featured displays:** each handheld's display is its case or cartridge, the same in every region.
+- **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, mixed shelves and the List views.
+
+### Artwork and checks
+
+- **Artwork:** the V3.1 rule is unchanged: the exact release, its own region, fitting the artwork area. D15 is unchanged, and there's no authentic artwork.
+- **Synthetic artwork** (scratch only, via `MGD_LABEL_FIXTURES`) was checked on every new model. A cover with the wrong proportions was refused.
+- **`shelf:test`:**
+  - every platform's rule, for every format, region and variant;
+  - the six cases never yielding a card or UMD;
+  - the Game Boy Color's variant;
+  - featured displays;
+  - each image against its manifest entry, with its real aspect.
+- **`app:shelf-layout-checks`:** a collector with copies on all 13 platforms, checked at four widths:
+  - every copy of the six (loose, incomplete, complete, sealed and not recorded; every region and none) in the one retail case, at one height, marked representative, never a card image;
+  - the cartridges;
+  - Recently Added on one baseline;
+  - completeness unchanged in the database;
+  - axe.
+
+### Known limitations
+
+- **Regional cases.** One case per platform. North American and Japanese DS cases are black (the model is the clear European one), DSi-only cases are white, and some Mario titles came in red DS and 3DS cases. North American Switch covers print a red banner across the top (the model has the small corner logo). These are V6 items. Each case is representative, never a claim about a release.
+- **Corrected references:** the DS and 3DS proportions, the 3DS band and the WonderSwan Color proportions (above). The stretched clips on the DS case are slightly taller than real ones.
+- **Unconfirmed cartridge sizes:** the Game Gear, Lynx, Neo Geo Pocket and WonderSwan heights are estimates.
+- **The Lynx reference** shows the flat first moulding, which stands for both.
+- **The WonderSwan Color reference** is the clear cartridge. Black and coloured ones exist, and nothing records which a copy is.
+- **No console art** for the WonderSwan, WonderSwan Color and Switch 2 (the V1 cards' fallback), unchanged.

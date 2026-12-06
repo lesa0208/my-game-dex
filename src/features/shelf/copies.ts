@@ -111,6 +111,20 @@ const FRAMES: Record<string, MediaKind> = {
   "3do": "jewel-case",
   "cd-i": "jewel-case",
   "atari-jaguar-cd": "jewel-case",
+  // V3.5: the handheld retail cases and the retro handheld cartridges.
+  "nintendo-ds": "ds-case",
+  "nintendo-3ds": "3ds-case",
+  "playstation-portable": "psp-case",
+  "playstation-vita": "vita-case",
+  "nintendo-switch": "switch-case",
+  "nintendo-switch-2": "switch2-case",
+  "game-boy-color": "gbc-cart",
+  "game-gear": "gg-cart",
+  "atari-lynx": "lynx-cart",
+  "neo-geo-pocket": "ngp-cart",
+  "neo-geo-pocket-color": "ngpc-cart",
+  wonderswan: "ws-cart",
+  "wonderswan-color": "wsc-cart",
 };
 
 export function shelfFrame(platform: string): MediaKind | null {
@@ -172,6 +186,36 @@ const JEWEL_CASES: Readonly<Record<string, { format: string; regions: readonly s
   "atari-jaguar-cd": { format: "jaguar-cd", regions: null },
 };
 
+/**
+ * V3.5 (product decision): the handhelds whose copies are always drawn in the platform's retail case, never as the
+ * bare card, cartridge or UMD inside it. The case is chosen whatever the copy records: its medium (the catalog's
+ * platform_media_formats allows only the platform's own card or UMD), its completeness (loose, boxed or complete), its
+ * condition, whether the collector owns the box, and its region (no regional case model exists yet; the DS's black
+ * North American and Japanese case and the Switch's North American red banner are in the V6 backlog). It stands for the
+ * platform's standard packaging and is never a claim that the copy has its case: the copy's completeness is unchanged.
+ */
+const HANDHELD_CASES: Readonly<Record<string, MediaKind>> = {
+  "nintendo-ds": "ds-case",
+  "nintendo-3ds": "3ds-case",
+  "playstation-portable": "psp-case",
+  "playstation-vita": "vita-case",
+  "nintendo-switch": "switch-case",
+  "nintendo-switch-2": "switch2-case",
+};
+
+/**
+ * V3.5: the retro handhelds whose cartridge shell is the same in every region, by the catalog's generic
+ * `rom-cartridge` format (M1 reference seed: their only physical format), or no recorded format.
+ */
+const HANDHELD_CARTRIDGES: Readonly<Record<string, MediaKind>> = {
+  "game-gear": "gg-cart",
+  "atari-lynx": "lynx-cart",
+  "neo-geo-pocket": "ngp-cart",
+  "neo-geo-pocket-color": "ngpc-cart",
+  wonderswan: "ws-cart",
+  "wonderswan-color": "wsc-cart",
+};
+
 /** Platforms whose only physical format is the HuCard (M1 reference seed: platform_media_formats). */
 const HUCARD_ONLY: ReadonlySet<string> = new Set(["pc-engine", "supergrafx"]);
 
@@ -179,11 +223,16 @@ const HUCARD_ONLY: ReadonlySet<string> = new Set(["pc-engine", "supergrafx"]);
  * The shell a copy is drawn in, from its platform, its release's media format (null for
  * an unidentified copy or a release without one) and its region code (null: not known).
  * Null when the record doesn't decide it. `caseVariant` is a packaging variant known from the
- * release's verified packaging (the blue PlayStation 2 case); nothing records one yet, so
- * without it every case is the platform's standard one.
+ * release's verified packaging (the blue PlayStation 2 case, V3.5 the clear Game Boy Color
+ * cartridge); nothing records one yet, so without it every shell is the platform's standard one.
  */
 export function physicalMedia(platform: string, format: string | null, region: string | null, caseVariant: CaseVariant | null = null): Drawn | null {
   const generic = format === null || format === "rom-cartridge";
+  // V3.5: always the retail case, whatever the format, completeness or region (HANDHELD_CASES).
+  const handheldCase = Object.hasOwn(HANDHELD_CASES, platform) ? HANDHELD_CASES[platform]! : null;
+  if (handheldCase) return { kind: handheldCase, region: "NTSC-U" };
+  const handheldCartridge = Object.hasOwn(HANDHELD_CARTRIDGES, platform) ? HANDHELD_CARTRIDGES[platform]! : null;
+  if (handheldCartridge) return generic ? { kind: handheldCartridge, region: "NTSC-U" } : null;
   // V3.2b: a Japanese GameCube copy (its own disc, or no recorded format) in the Japanese package.
   if (platform === "gamecube" && region === JAPAN && (format === null || format === "gamecube-game-disc")) return { kind: "gc-jp-case", region: "NTSC-J" };
   // V3.2b (approved): on a platform whose only physical format is the HuCard (the catalog's platform_media_formats
@@ -227,6 +276,11 @@ export function physicalMedia(platform: string, format: string | null, region: s
       return generic ? { kind: "n64-cart", region: "NTSC-U" } : null;
     case "game-boy":
       return format === null || format === "game-boy-game-pak" ? { kind: "gb-cart", region: "NTSC-U" } : null;
+    case "game-boy-color":
+      // V3.5: the Game Boy Game Pak shell. Black (the dual-mode cartridge's colour) is the standard; the clear Game Boy
+      // Color-only cartridge only from verified packaging (`caseVariant`), never from the title or the region.
+      if (format !== null && format !== "game-boy-game-pak") return null;
+      return caseVariant === "clear" ? { kind: "gbc-cart", region: "NTSC-U", variant: "clear" } : { kind: "gbc-cart", region: "NTSC-U" };
     case "game-boy-advance":
       // One cartridge shell in every region.
       return format === null || format === "gba-game-pak" ? { kind: "gba-cart", region: "NTSC-U" } : null;
