@@ -1,7 +1,7 @@
-// V3.1 and V3.2: prepares shells from the owner's photographic references (kept outside Git, in
-// design-references/v3/<batch>): the DVD-style keep cases (batch "dvd-cases", V3.1) and the
-// regional variants (batch "regional-variants", V3.2: the Japanese Mega Drive cartridge and the
-// North American Saturn long case). Each reference is a front-view PNG on a transparent
+// V3.1 to V3.3: prepares shells from the owner's photographic references (kept outside Git, in
+// design-references/v3/<batch>): the DVD-style keep cases (batch "dvd-cases", V3.1), the
+// regional variants (batch "regional-variants", V3.2) and the Blu-ray cases (batch
+// "blu-ray-cases", V3.3). Each reference is a front-view PNG on a transparent
 // background; the shells are already photographic, so nothing is redrawn or recoloured:
 //
 // - the object is found as the rows and columns that are mostly solid (alpha >= 250), and
@@ -28,8 +28,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 const [batch, source] = process.argv.slice(2);
-if (!source || !["dvd-cases", "regional-variants"].includes(batch)) {
-  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants> <path to design-references/v3/<batch>>");
+if (!source || !["dvd-cases", "regional-variants", "blu-ray-cases"].includes(batch)) {
+  console.error("Usage: node scripts/prepare-photo-shells.mjs <dvd-cases | regional-variants | blu-ray-cases> <path to design-references/v3/<batch>> [model,model]");
   process.exit(1);
 }
 
@@ -60,6 +60,15 @@ const BATCHES = {
     { file: "famicom-front.png", name: "famicom", cover: [256, 265, 1305, 775] },
     // The whole blank outer sleeve; the clear case shows above and below it.
     { file: "gamecube-jp-fron.png", name: "gamecube-jp", cover: [78, 130, 984, 1398] },
+  ],
+  // V3.3: the Blu-ray cases. Each cover area runs from the hinge line and the top of the printed header band to
+  // the sleeve's inner right and bottom edges (the PS3's clear case shows its moulded top section above it).
+  "blu-ray-cases": [
+    { file: "Empty PS3 Blu-ray Game Case.png", name: "ps3", cover: [35, 192, 1044, 1355] },
+    { file: "Blank PS4 Game Case Mockup.png", name: "ps4", cover: [30, 63, 1082, 1355] },
+    { file: "Photorealistic PS5 Game Case Template.png", name: "ps5", cover: [30, 65, 1077, 1349] },
+    { file: "Xbox One Case Template.png", name: "xbox-one", cover: [30, 62, 1085, 1354] },
+    { file: "Xbox Series X Game Case Cover.png", name: "xbox-series", cover: [30, 60, 1083, 1348] },
   ],
 };
 /** Optional: only these models of the batch (comma-separated), so approved images aren't rewritten. */

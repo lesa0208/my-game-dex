@@ -6,6 +6,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | --- | --- | --- |
 | V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | approved (f6323fa), completed |
 | V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | approved (96a3509, V3.2b 2f540bb), completed |
+| V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | ready for review |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -275,3 +276,71 @@ The featured display follows the same rules:
 - Famicom cartridges came in many colours; black is the representative colour, never a claim about a release.
 - At small sizes, blank black cartridges (Japanese Mega Drive, Famicom) read close to the neutral placeholder (V6).
 - Some North American Saturn copies (console bundles) came in a standard jewel case. The long case is the platform's representative packaging, and it is marked so.
+
+## V3.3: Blu-ray cases
+
+### Source assets and review
+
+The owner supplied five references in `design-references/v3/blu-ray-cases/`, outside Git, each mapped by its content. They were checked against collector and reference sources:
+
+| Reference file | Model | Case | Printed header (on the insert) |
+| --- | --- | --- | --- |
+| `Empty PS3 Blu-ray Game Case.png` | `ps3` | Clear Blu-ray case, its top section moulded with the Blu-ray Disc logo above the insert | "PS3" and a PlayStation Network logo |
+| `Blank PS4 Game Case Mockup.png` | `ps4` | Blue case | "PS4" and "Only On PlayStation" |
+| `Photorealistic PS5 Game Case Template.png` | `ps5` | Blue case | White band with "PS5" |
+| `Xbox One Case Template.png` | `xbox-one` | Green case | Green band with "XBOX ONE" |
+| `Xbox Series X Game Case Cover.png` | `xbox-series` | Green case | "XBOX SERIES X" band |
+
+- **Sizes:** a Blu-ray case is 135 × 171.5 mm, and the PS4, PS5 and Xbox cases share that footprint (about 135 × 170 mm). The references are 0.778–0.794 wide for their height, against the real 0.787.
+- **Case colours:** the case colours are the platforms' standard ones (PS3 clear, PS4 and PS5 blue, Xbox green). They are drawn as each platform's representative retail case.
+- **Headers that vary by title:** the PS4 header's "Only On PlayStation" banner was printed on exclusive titles only, and the PS3 header's PlayStation Network logo also varies by title and era. Showing either on every blank case would be wrong for most games. These two cases therefore draw their blank cover area with the dark recess. Their cover area is still the whole insert, so approved artwork covers the header with its own print. The PS5 and Xbox headers are the same on every cover and show as photographed.
+
+### Preparation
+
+`scripts/prepare-photo-shells.mjs blu-ray-cases <folder>`, the V3.1 pipeline:
+
+- real alpha;
+- 47,000–78,000 faint fringe pixels cleared per image (the green and blue halos);
+- the shared 3% padding, fitted into 600 px, WebP at quality 90.
+
+| Model | Image | Size | Object (w ÷ h) | Cover area (left, top, width, height, % of image) | Cover w ÷ h | Bottom pad (% of width) | Blank |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ps3` | 475 × 600 | 17 KB | 0.779 | 5.27, 12.93, 88.66, 80.88 | 0.868 | 3.60 | dark recess |
+| `ps4` | 482 × 600 | 16 KB | 0.792 | 4.71, 5.78, 90.07, 88.92 | 0.814 | 3.51 | dark recess |
+| `ps5` | 481 × 600 | 13 KB | 0.790 | 4.71, 6.18, 89.72, 88.19 | 0.815 | 3.51 | its own insert |
+| `xbox-one` | 484 × 600 | 15 KB | 0.794 | 4.71, 5.45, 90.33, 89.16 | 0.817 | 3.51 | its own insert |
+| `xbox-series` | 480 × 600 | 17 KB | 0.789 | 4.63, 5.83, 90.23, 88.34 | 0.818 | 3.51 | its own insert |
+
+The PS3 cover area starts below the case's moulded top section, as a Blu-ray insert does (about 130 × 150 mm, 0.867). The other covers run nearly the case's full height.
+
+### Kinds, sizes and selection
+
+- **Kinds:** `ps3-case`, `ps4-case`, `ps5-case`, `xone-case` and `xseries-case`, all keep cases.
+  - **Real size:** 135 × 171.5 mm.
+  - **Shelf height:** 1.07 (0.91 × √(171.5 / 125)), between the PlayStation jewel case (0.91) and a DVD keep case (1.12).
+  - **Representative:** yes.
+- **Sleeve:** every case keeps the clear sleeve's gloss over approved artwork, including the PS3 and PS4, whose blank cover is the dark recess. This uses the new `sleeve` flag on a shell.
+- **Selection** (`physicalMedia`, `KEEP_CASES`): every region, for the platform's own disc or no recorded format.
+  - The disc is `blu-ray-disc` on the PS3, PS4 and Xbox One, and `ultra-hd-blu-ray` on the PS5 and Xbox Series.
+  - Another disc is never drawn in the case.
+- **Retail case regardless of completeness:** the case is the standard presentation whatever the copy's completeness. It doesn't claim the collector owns the case.
+- **No disc is drawn.**
+
+### Artwork and checks
+
+- **Artwork:** the V3.1 rule is unchanged: exact release, own region, fitting the cover area. D15 is unchanged and there's no authentic artwork.
+- **Synthetic covers** (scratch only) were checked on all five cases. A square one was refused.
+- **`shelf:test`:**
+  - the five platforms' rules and frames;
+  - formats that don't match;
+  - no inferred variant;
+  - each image against its manifest entry.
+- **`app:shelf-layout-checks`:**
+  - the five platforms' shelves at four widths, with axe;
+  - Recently Added's Blu-ray cases one height, and shorter than a DVD case.
+
+### Known limitations
+
+- **Header era:** the references show one header design per platform. PS3 covers changed header style over the console's life (an earlier "PLAYSTATION 3" header), and Xbox Series covers vary ("XBOX SERIES X", "XBOX SERIES X|S", cross-generation headers). The blank PS5 and Xbox headers are representative, never a claim about a release.
+- **Missing Xbox titles:** the demo catalog has one Xbox One game and no Xbox Series games, so on the demo these cases are reached mostly through unidentified copies and fixtures.
+- **Thickness:** PS4 and PS5 cases are slightly thicker than a movie Blu-ray case. Front views don't show thickness.

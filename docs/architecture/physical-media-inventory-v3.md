@@ -44,7 +44,19 @@ Open points carried forward:
 
 **Coverage after V3.2:** 16 of 59 platforms have a drawn model: 9 before V3, 6 added in V3.1, and the SuperGrafx. Every regional row of section 4.4 is now resolved for the NES, Mega Drive, Saturn, SNES and GameCube. The ones still open are a region the `Region` type can't express, the PlayStation double-depth case, big-box packaging, and the PC Engine CD-ROM² (a separate platform).
 
-The sections below still describe the tree before V3.1. Their "missing" lists for these six platforms are superseded by the tables above.
+**V3.3 (Blu-ray cases, ready for review; [physical-media-v3.md](physical-media-v3.md)):**
+
+| Asset | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `ps3.webp` | `ps3-case` | PlayStation 3 | all | integrated; blank cover drawn dark (the header's network logo varies by title) |
+| `ps4.webp` | `ps4-case` | PlayStation 4 | all | integrated; blank cover drawn dark (the header's "Only On PlayStation" is exclusives only) |
+| `ps5.webp` | `ps5-case` | PlayStation 5 | all | integrated |
+| `xbox-one.webp` | `xone-case` | Xbox One | all | integrated |
+| `xbox-series.webp` | `xseries-case` | Xbox Series | all | integrated; header design representative (Series X) |
+
+**Coverage after V3.3:** 21 of 59 platforms have a drawn model. Every Blu-ray platform in section 4.3 is resolved. CD cases (V3.4) and handheld media (V3.5) are next, with references already prepared, and haven't been started.
+
+The sections below still describe the tree before V3.1. Their "missing" lists for these platforms are superseded by the tables above.
 
 ---
 

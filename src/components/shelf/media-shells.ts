@@ -12,6 +12,9 @@ import megaDriveJp from "@/assets/collection/media/mega-drive-jp.webp";
 import n64 from "@/assets/collection/media/n64.webp";
 import nes from "@/assets/collection/media/nes.webp";
 import playstation from "@/assets/collection/media/playstation.webp";
+import ps3 from "@/assets/collection/media/ps3.webp";
+import ps4 from "@/assets/collection/media/ps4.webp";
+import ps5 from "@/assets/collection/media/ps5.webp";
 import ps2Black from "@/assets/collection/media/ps2-black.webp";
 import ps2Blue from "@/assets/collection/media/ps2-blue.webp";
 import saturn from "@/assets/collection/media/saturn.webp";
@@ -22,6 +25,8 @@ import wii from "@/assets/collection/media/wii.webp";
 import wiiU from "@/assets/collection/media/wii-u.webp";
 import xbox from "@/assets/collection/media/xbox.webp";
 import xbox360 from "@/assets/collection/media/xbox-360.webp";
+import xboxOne from "@/assets/collection/media/xbox-one.webp";
+import xboxSeries from "@/assets/collection/media/xbox-series.webp";
 import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shelf/browse";
 
 // The physical media models: every shell a game can be drawn in, and every kind of media
@@ -63,6 +68,12 @@ type ShellSpec = {
    * clear sleeve, as photographed, with nothing drawn over it.
    */
   blank: "dark" | "light" | "insert";
+  /**
+   * The artwork sits under a clear plastic sleeve even though the blank shell is drawn with the dark
+   * recess (V3.3: the PS3 and PS4 cases, whose printed headers vary by title). By default, a case whose
+   * blank shows its own insert.
+   */
+  sleeve?: boolean;
 };
 
 /** The default bottom margin of the derived cartridges and drawn disc cases. */
@@ -100,6 +111,15 @@ const SHELLS: Record<ShellKey, ShellSpec> = {
   gamecube: { image: gamecube, radius: INSERT_RADIUS, bottomPad: 3.93, blank: "insert" },
   wii: { image: wii, radius: INSERT_RADIUS, bottomPad: 3.93, blank: "insert" },
   "wii-u": { image: wiiU, radius: INSERT_RADIUS, bottomPad: 3.92, blank: "insert" },
+  // V3.3 Blu-ray cases. The PS3 and PS4 inserts' printed headers vary by title (a PlayStation Network logo; an
+  // "Only On PlayStation" banner, printed on exclusives only), so their blank shells cover the whole insert with the
+  // dark recess rather than show a header that would be wrong for most games; the PS5 and Xbox headers are the same
+  // on every cover and show as photographed. Every one keeps the clear sleeve's gloss over approved artwork.
+  ps3: { image: ps3, radius: INSERT_RADIUS, bottomPad: 3.6, blank: "dark", sleeve: true },
+  ps4: { image: ps4, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "dark", sleeve: true },
+  ps5: { image: ps5, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "insert" },
+  "xbox-one": { image: xboxOne, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "insert" },
+  "xbox-series": { image: xboxSeries, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "insert" },
 };
 
 type KindSpec = {
@@ -125,6 +145,9 @@ type KindSpec = {
 /** A 190 mm DVD-style keep case on a mixed shelf (see shelfHeight). */
 const KEEP_CASE_HEIGHT = 1.12;
 const KEEP_CASE_SIZE = { width: 135, height: 190 };
+/** V3.3: a Blu-ray case, 135 × 171.5 mm (PS4, PS5 and Xbox cases share its footprint): 0.91 × √(171.5 / 125) = 1.07. */
+const BLU_RAY_CASE_HEIGHT = 1.07;
+const BLU_RAY_CASE_SIZE = { width: 135, height: 171.5 };
 const keepCase = (standard: ShellKey, variants?: KindSpec["shells"]["variants"]): KindSpec => ({
   object: "keep-case",
   shells: { standard, variants },
@@ -167,6 +190,13 @@ const KINDS: Record<MediaKind, KindSpec> = {
   "wii-case": keepCase("wii"),
   // The Wii U case's height isn't confirmed by a reliable source; its reference has a keep case's proportions (physical-media-v3.md).
   "wiiu-case": keepCase("wii-u"),
+  // V3.3: Blu-ray cases (the PS3's clear, the PS4's and PS5's blue, the Xbox One's and Series' green), each the
+  // platform's representative retail case.
+  "ps3-case": { ...keepCase("ps3"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
+  "ps4-case": { ...keepCase("ps4"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
+  "ps5-case": { ...keepCase("ps5"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
+  "xone-case": { ...keepCase("xbox-one"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
+  "xseries-case": { ...keepCase("xbox-series"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
 };
 
 export type Shell = {
@@ -208,7 +238,7 @@ export function shellFor(kind: MediaKind, region: Region, variant?: CaseVariant)
     radius: spec.radius,
     isCase: object === "jewel-case" || object === "keep-case" || object === "sleeved-case",
     blank: spec.blank,
-    sleeve: spec.blank === "insert" && object !== "sleeved-case",
+    sleeve: spec.sleeve ?? (spec.blank === "insert" && object !== "sleeved-case"),
     bottomPad: spec.bottomPad,
   };
 }

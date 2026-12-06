@@ -132,7 +132,28 @@ test("shells the art doesn't show are never substituted", () => {
   assert.deepEqual(physicalMedia("gamecube", null, "ntsc-j"), { kind: "gc-jp-case", region: "NTSC-J" });
   assert.equal(physicalMedia("gamecube", "dvd-rom", "ntsc-j"), null, "another disc is never drawn in the GameCube package");
   assert.equal(physicalMedia("gamecube", null, null), null, "a GameCube copy of no known region isn't given a case");
-  assert.equal(physicalMedia("playstation-3", "blu-ray-disc", "pal"), null, "no Blu-ray case yet");
+  assert.equal(physicalMedia("playstation-vita", "playstation-vita-card", "pal"), null, "no handheld card model yet");
+});
+
+test("V3.3: Blu-ray cases for the PlayStation 3, 4 and 5, Xbox One and Xbox Series", () => {
+  const ntsc = (kind) => ({ kind, region: "NTSC-U" });
+  // The platform's own disc, or no recorded format, in every region; the retail case whatever the copy's completeness.
+  for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) {
+    assert.deepEqual(physicalMedia("playstation-3", "blu-ray-disc", region), ntsc("ps3-case"));
+    assert.deepEqual(physicalMedia("playstation-4", null, region), ntsc("ps4-case"));
+    assert.deepEqual(physicalMedia("playstation-5", "ultra-hd-blu-ray", region), ntsc("ps5-case"));
+    assert.deepEqual(physicalMedia("xbox-one", "blu-ray-disc", region), ntsc("xone-case"));
+    assert.deepEqual(physicalMedia("xbox-series", null, region), ntsc("xseries-case"));
+  }
+  // Another disc is never drawn in the case.
+  assert.equal(physicalMedia("playstation-5", "blu-ray-disc", "pal"), null, "the PS5's format is the Ultra HD Blu-ray");
+  assert.equal(physicalMedia("playstation-3", "dvd-rom", "pal"), null);
+  assert.equal(physicalMedia("xbox-series", "blu-ray-disc", "pal"), null);
+  assert.equal(physicalMedia("playstation-4", "blu-ray-disc", "pal", "blue").variant, undefined, "no packaging variant is inferred");
+  assert.deepEqual(
+    ["playstation-3", "playstation-4", "playstation-5", "xbox-one", "xbox-series"].map(shelfFrame),
+    ["ps3-case", "ps4-case", "ps5-case", "xone-case", "xseries-case"],
+  );
 });
 
 test("V3.1: DVD-style keep cases for the PlayStation 2, Xbox, Xbox 360, GameCube, Wii and Wii U", () => {
@@ -193,7 +214,7 @@ test("consoles and shelf frames exist only for platforms with art", () => {
   assert.deepEqual(physicalMedia("game-boy-advance", null, "pal"), { kind: "gba-cart", region: "NTSC-U" });
   assert.deepEqual(physicalMedia("game-boy-advance", "gba-game-pak", null), { kind: "gba-cart", region: "NTSC-U" });
   assert.equal(physicalMedia("game-boy-advance", "nintendo-ds-game-card", null), null);
-  assert.equal(shelfFrame("xbox-one"), null);
+  assert.equal(shelfFrame("nintendo-ds"), null);
 });
 
 // ---------------------------------------------------------------------------
@@ -482,7 +503,10 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // V3.2b: a mostly Japanese GameCube collection's display is the Japanese package.
   assert.deepEqual(drawn("gamecube", { "ntsc-j": 2 }), { kind: "gc-jp-case", region: "NTSC-J" });
   assert.equal(lineup("gamecube", { "ntsc-j": 2 }).imageKind, "case");
-  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-3", "pc-engine-cd", "__proto__"]) {
+  // V3.3: the Blu-ray platforms' displays are their cases.
+  assert.deepEqual(drawn("playstation-3", { pal: 1 }), { kind: "ps3-case", region: "NTSC-U" });
+  assert.equal(lineup("xbox-series").imageKind, "case");
+  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-vita", "pc-engine-cd", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);
@@ -526,7 +550,7 @@ test("V3.1: every keep case image matches its manifest entry, keeps its own prop
   assert.ok(aspects.size > 1, "the cases were never stretched to one size");
 });
 
-test("V3.2: the regional variants' images match their manifest entries, with their artwork areas inside the shell", async () => {
+test("V3.2 and V3.3: the regional variants' and Blu-ray cases' images match their manifest entries, with their artwork areas inside the shell", async () => {
   const { readFileSync } = await import("node:fs");
   const { default: sharp } = await import("sharp");
   const root = new URL("../../assets/collection/", import.meta.url);
@@ -538,6 +562,12 @@ test("V3.2: the regional variants' images match their manifest entries, with the
     ["saturn-na", [0.64, 0.72]],
     ["famicom", [1.48, 1.6]],
     ["gamecube-jp", [0.66, 0.73]],
+    // V3.3: Blu-ray cases near the real 135 × 171.5 mm (0.787).
+    ["ps3", [0.76, 0.81]],
+    ["ps4", [0.76, 0.81]],
+    ["ps5", [0.76, 0.81]],
+    ["xbox-one", [0.76, 0.81]],
+    ["xbox-series", [0.76, 0.81]],
   ]) {
     const file = readFileSync(new URL(`media/${name}.webp`, root));
     const meta = await sharp(file).metadata();

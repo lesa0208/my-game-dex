@@ -100,6 +100,16 @@ function collections(): Collection[] {
       ["sgx", "SuperGrafx HuCard", { kind: "hucard", region: "NTSC-J" }],
     ] as const
   ).map(([key, system, media]) => ({ ...keepCase(md[0], `regional-${key}`, system, media), systemLabel: system }));
+  // V3.3: the Blu-ray cases, then beside DVD, jewel and cartridge shells.
+  const bluRay = (
+    [
+      ["ps3", "PlayStation 3", { kind: "ps3-case", region: "NTSC-U" }],
+      ["ps4", "PlayStation 4", { kind: "ps4-case", region: "NTSC-U" }],
+      ["ps5", "PlayStation 5", { kind: "ps5-case", region: "NTSC-U" }],
+      ["xbox-one", "Xbox One", { kind: "xone-case", region: "NTSC-U" }],
+      ["xbox-series", "Xbox Series X", { kind: "xseries-case", region: "NTSC-U" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(ps1[0], `blu-ray-${key}`, `${system.startsWith("Xbox") ? "An" : "A"} ${system} game`, media), systemLabel: system }));
   const mixed = [
     { ...snes[0], systemLabel: "SNES" },
     ...(nes[0] ? [{ ...nes[0], systemLabel: "NES" }] : []),
@@ -152,6 +162,15 @@ function collections(): Collection[] {
     { slug: "playstation", title: "PlayStation jewel cases", note: `${ps1.length} cases`, items: ps1, frame: "ps1-case", label: "PlayStation" },
     { slug: "ps2", title: "PlayStation 2 keep cases (V3.1)", note: `${ps2.length} cases, the platform's standard black case`, items: ps2, frame: "ps2-case", label: "PS2" },
     { slug: "regional", title: "Regional shells (V3.2)", note: "Each platform's regional shells side by side, at their real sizes relative to each other", items: regional, frame: null, label: "Mixed" },
+    { slug: "blu-ray", title: "Blu-ray cases (V3.3)", note: "The PlayStation 3, 4 and 5, Xbox One and Xbox Series X cases, each in its own proportions", items: bluRay, frame: null, label: "Mixed" },
+    {
+      slug: "mixed-media",
+      title: "Blu-ray cases beside DVD, jewel cases and cartridges (V3.3)",
+      note: "Each shell at its real size relative to the others, on one baseline",
+      items: [{ ...snes[0], systemLabel: "SNES" }, { ...ps1[0], systemLabel: "PlayStation" }, cases[0], bluRay[0], cases[5], bluRay[2], cases[3], bluRay[3], bluRay[4]],
+      frame: null,
+      label: "Mixed",
+    },
     { slug: "keep-cases", title: "Every keep case model (V3.1)", note: "The six platforms' cases and the blue PlayStation 2 variant, each in its own proportions", items: cases, frame: null, label: "Mixed" },
     {
       slug: "mixed-cases",

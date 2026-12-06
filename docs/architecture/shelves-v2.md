@@ -558,6 +558,11 @@ Noted during V3.2 (regional variants), proposed as V6 items:
 - The Japanese GameCube package's blank sleeve is a flat dark grey, close to the Western GameCube case's tone, so on a mixed GameCube shelf the two tell apart mostly by size.
 - The Saturn long case (1.19 stages) rises a little higher than a keep case into Recently Added's upper padding.
 
+Noted during V3.3 (Blu-ray cases), proposed as V6 items:
+
+- The PS3 and PS4 cases' blank covers are drawn as the dark recess (their printed headers vary by title), so blank they read plainer than the PS5 and Xbox cases, which show their headers.
+- The Xbox Series case's header shows the Series X design only; cross-generation and Series X|S headers aren't distinguished.
+
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
 ## V2.4: the wishlist in the cabinet

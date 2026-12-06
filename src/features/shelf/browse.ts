@@ -27,7 +27,12 @@ export type MediaKind =
   | "x360-case"
   | "gc-case"
   | "wii-case"
-  | "wiiu-case";
+  | "wiiu-case"
+  | "ps3-case"
+  | "ps4-case"
+  | "ps5-case"
+  | "xone-case"
+  | "xseries-case";
 
 /**
  * The shell an item is drawn in. `variant` names a packaging variant of the kind's case (the
