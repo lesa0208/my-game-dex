@@ -15,7 +15,7 @@
  *   where a qualifying copy (by target and minimum completeness) is owned, never in My Collection;
  *   long-title hover and focus without shifting anything; a single tap opens an item, nothing stays
  *   expanded; no transitions with reduced motion; empty states; axe WCAG 2.2 AA.
- * - V3.1 keep cases: each keep-case platform's shelf in its case (the GameCube's Japanese and
+ * - V3.1 keep cases (and V3.3 the Blu-ray cases): each keep-case platform's shelf in its case (the GameCube's Japanese and
  *   region-unknown copies the placeholder), marked as the platform's representative case with no
  *   colour inferred; Recently Added with the taller cases on one baseline, inside the shelf; axe.
  *   (A wish names a platform its game is published on, and publishing one needs a published
@@ -400,6 +400,12 @@ const KEEP_CASES = [
   ["gamecube", "gc-case"],
   ["wii", "wii-case"],
   ["wii-u", "wiiu-case"],
+  // V3.3: the Blu-ray cases.
+  ["playstation-3", "ps3-case"],
+  ["playstation-4", "ps4-case"],
+  ["playstation-5", "ps5-case"],
+  ["xbox-one", "xone-case"],
+  ["xbox-series", "xseries-case"],
 ];
 const KEEP_TITLES = ["ClayBoxer Turbo", "Quiet Meadow", "Starfall Odyssey", "Twin Harbor", "Neon Drift Racing", "Echoes of Tessaly", "The Crystal Warden"];
 
@@ -444,8 +450,12 @@ async function keepCases(user) {
         return { media: m.dataset.media, top: r.top, bottom: r.bottom, h: r.height, shelf: li.closest("ul").getBoundingClientRect().top };
       }),
     );
-    const tall = recent.filter((r) => /^(ps2|xbox|x360|gc|wii|wiiu)-case/.test(r.media));
-    check(`recently added ${vw}: keep cases on the shelf, all one height`, tall.length > 0 && Math.max(...tall.map((r) => r.h)) - Math.min(...tall.map((r) => r.h)) < 1.5, String(tall.length));
+    const dvd = recent.filter((r) => /^(ps2|xbox|x360|gc|wii|wiiu)-case/.test(r.media));
+    const bluRay = recent.filter((r) => /^(ps3|ps4|ps5|xone|xseries)-case/.test(r.media));
+    const oneHeight = (rs) => rs.length === 0 || Math.max(...rs.map((r) => r.h)) - Math.min(...rs.map((r) => r.h)) < 1.5;
+    check(`recently added ${vw}: keep cases on the shelf, each kind of case one height`, dvd.length + bluRay.length > 0 && oneHeight(dvd) && oneHeight(bluRay), `${dvd.length}/${bluRay.length}`);
+    // V3.3: a Blu-ray case (171.5 mm) is shorter than a DVD case (190 mm).
+    if (dvd.length && bluRay.length) check(`recently added ${vw}: a Blu-ray case stands shorter than a DVD case`, bluRay[0].h < dvd[0].h * 0.98, `${bluRay[0].h.toFixed(1)} vs ${dvd[0].h.toFixed(1)}`);
     check(`recently added ${vw}: one baseline, nothing rising out of the shelf`, Math.max(...recent.map((r) => r.bottom)) - Math.min(...recent.map((r) => r.bottom)) < 12 && recent.every((r) => r.top >= r.shelf - 1));
     await page.context().close();
   }

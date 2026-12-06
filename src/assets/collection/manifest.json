@@ -209,6 +209,56 @@
         "width": 91.33,
         "height": 89.87
       }
+    },
+    "ps3": {
+      "width": 475,
+      "height": 600,
+      "label": {
+        "left": 5.27,
+        "top": 12.93,
+        "width": 88.66,
+        "height": 80.88
+      }
+    },
+    "ps4": {
+      "width": 482,
+      "height": 600,
+      "label": {
+        "left": 4.71,
+        "top": 5.78,
+        "width": 90.07,
+        "height": 88.92
+      }
+    },
+    "ps5": {
+      "width": 481,
+      "height": 600,
+      "label": {
+        "left": 4.71,
+        "top": 6.18,
+        "width": 89.72,
+        "height": 88.19
+      }
+    },
+    "xbox-one": {
+      "width": 484,
+      "height": 600,
+      "label": {
+        "left": 4.71,
+        "top": 5.45,
+        "width": 90.33,
+        "height": 89.16
+      }
+    },
+    "xbox-series": {
+      "width": 480,
+      "height": 600,
+      "label": {
+        "left": 4.63,
+        "top": 5.83,
+        "width": 90.23,
+        "height": 88.34
+      }
     }
   }
 }

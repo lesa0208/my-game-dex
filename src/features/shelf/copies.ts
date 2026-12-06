@@ -97,6 +97,11 @@ const FRAMES: Record<string, MediaKind> = {
   gamecube: "gc-case",
   wii: "wii-case",
   "wii-u": "wiiu-case",
+  "playstation-3": "ps3-case",
+  "playstation-4": "ps4-case",
+  "playstation-5": "ps5-case",
+  "xbox-one": "xone-case",
+  "xbox-series": "xseries-case",
 };
 
 export function shelfFrame(platform: string): MediaKind | null {
@@ -127,6 +132,12 @@ const KEEP_CASES: Readonly<Record<string, { kind: MediaKind; formats: readonly s
   gamecube: { kind: "gc-case", formats: ["gamecube-game-disc"], regions: [NORTH_AMERICA, PAL] },
   wii: { kind: "wii-case", formats: ["wii-optical-disc"], regions: null },
   "wii-u": { kind: "wiiu-case", formats: ["wii-u-optical-disc"], regions: null },
+  // V3.3: the Blu-ray cases, in every region, for the platform's own disc (the catalog's platform_media_formats).
+  "playstation-3": { kind: "ps3-case", formats: ["blu-ray-disc"], regions: null },
+  "playstation-4": { kind: "ps4-case", formats: ["blu-ray-disc"], regions: null },
+  "playstation-5": { kind: "ps5-case", formats: ["ultra-hd-blu-ray"], regions: null },
+  "xbox-one": { kind: "xone-case", formats: ["blu-ray-disc"], regions: null },
+  "xbox-series": { kind: "xseries-case", formats: ["ultra-hd-blu-ray"], regions: null },
 };
 
 /** Platforms whose only physical format is the HuCard (M1 reference seed: platform_media_formats). */
