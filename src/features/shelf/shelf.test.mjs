@@ -126,7 +126,8 @@ test("shells the art doesn't show are never substituted", () => {
   assert.deepEqual(physicalMedia("sega-saturn", "cd-rom", "ntsc-j")?.kind, "saturn-case");
   assert.equal(physicalMedia("sega-saturn", "cd-rom", null), null);
   assert.equal(physicalMedia("sega-saturn", "cartridge", "ntsc-uc"), null, "only a CD is drawn in a Saturn case");
-  assert.equal(physicalMedia("famicom-disk-system", "famicom-disk-card", "ntsc-j"), null);
+  // V3.6: the disk card is its own kind, never a cartridge.
+  assert.deepEqual(physicalMedia("famicom-disk-system", "famicom-disk-card", "ntsc-j"), { kind: "fds-disk", region: "NTSC-J" });
   // V3.2b: Japanese GameCube games came in a smaller package of their own, drawn as its own kind.
   assert.deepEqual(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j"), { kind: "gc-jp-case", region: "NTSC-J" }, "Japanese GameCube cases differ");
   assert.deepEqual(physicalMedia("gamecube", null, "ntsc-j"), { kind: "gc-jp-case", region: "NTSC-J" });
@@ -134,7 +135,7 @@ test("shells the art doesn't show are never substituted", () => {
   assert.equal(physicalMedia("gamecube", null, null), null, "a GameCube copy of no known region isn't given a case");
   // V3.5: a PS Vita card is never drawn bare: the platform's copies are always in their retail case.
   assert.deepEqual(physicalMedia("playstation-vita", "playstation-vita-card", "pal"), { kind: "vita-case", region: "NTSC-U" });
-  assert.equal(physicalMedia("virtual-boy", "rom-cartridge", "ntsc-uc"), null, "no Virtual Boy model yet");
+  assert.equal(physicalMedia("sg-1000", "rom-cartridge", "ntsc-j"), null, "no SG-1000 model yet");
 });
 
 test("V3.3: Blu-ray cases for the PlayStation 3, 4 and 5, Xbox One and Xbox Series", () => {
@@ -261,7 +262,8 @@ test("consoles and shelf frames exist only for platforms with art", () => {
   assert.deepEqual(physicalMedia("game-boy-advance", "gba-game-pak", null), { kind: "gba-cart", region: "NTSC-U" });
   assert.equal(physicalMedia("game-boy-advance", "nintendo-ds-game-card", null), null);
   assert.equal(shelfFrame("nintendo-ds"), "ds-case");
-  assert.equal(shelfFrame("virtual-boy"), null);
+  assert.equal(shelfFrame("virtual-boy"), "vb-cart");
+  assert.equal(shelfFrame("sg-1000"), null);
 });
 
 test("V3.5: the six modern handhelds are always drawn in their retail case, never as the card, cartridge or UMD", () => {
@@ -313,6 +315,55 @@ test("V3.5: the retro handhelds' cartridges; the Game Boy Color's black, the cle
   assert.deepEqual(physicalMedia("game-boy", "game-boy-game-pak", "pal"), { kind: "gb-cart", region: "NTSC-U" });
   assert.deepEqual(physicalMedia("game-boy", "game-boy-game-pak", "pal", "clear"), { kind: "gb-cart", region: "NTSC-U" });
   assert.deepEqual(physicalMedia("game-boy-advance", "gba-game-pak", "ntsc-j"), { kind: "gba-cart", region: "NTSC-U" });
+});
+
+test("V3.6: the retro cartridges and the Famicom Disk System's disk card", () => {
+  // One shell in every region: the generic cartridge, or none recorded.
+  const carts = { "sega-32x": "32x-cart", "virtual-boy": "vb-cart", "atari-2600": "2600-cart", "atari-5200": "5200-cart", "atari-7800": "7800-cart", "atari-jaguar": "jaguar-cart", "neo-geo-aes": "aes-cart" };
+  for (const [platform, kind] of Object.entries(carts)) {
+    for (const region of ["ntsc-uc", "pal", "ntsc-j", "ntsc-k", null]) {
+      assert.deepEqual(physicalMedia(platform, "rom-cartridge", region), { kind, region: "NTSC-U" }, `${platform} ${region}`);
+      assert.deepEqual(physicalMedia(platform, null, region), { kind, region: "NTSC-U" });
+    }
+    assert.equal(physicalMedia(platform, "cd-rom", "pal"), null, `${platform}: another format is never drawn as its cartridge`);
+    assert.equal(physicalMedia(platform, "rom-cartridge", "pal", "clear").variant, undefined, `${platform}: no variant`);
+    assert.equal(shelfFrame(platform), kind);
+    assert.ok(!kind.endsWith("-case"), `${kind}: a loose object`);
+  }
+  assert.equal(physicalMedia("atari-jaguar", "jaguar-cd", "ntsc-uc"), null, "a Jaguar CD disc is never drawn as a Jaguar cartridge");
+  assert.equal(physicalMedia("atari-jaguar-cd", "jaguar-cd", "ntsc-uc")?.kind, "jewel-case", "the Jaguar CD keeps its jewel case");
+  // The Neo Geo AES and MVS cartridges are two different shells, each only for its own platform's format.
+  for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) {
+    assert.deepEqual(physicalMedia("neo-geo-mvs", "neo-geo-mvs-cartridge", region), { kind: "mvs-cart", region: "NTSC-U" });
+    assert.deepEqual(physicalMedia("neo-geo-mvs", null, region), { kind: "mvs-cart", region: "NTSC-U" });
+  }
+  assert.equal(physicalMedia("neo-geo-mvs", "rom-cartridge", "ntsc-j"), null, "only the MVS's own cartridge format");
+  assert.equal(physicalMedia("neo-geo-aes", "neo-geo-mvs-cartridge", "ntsc-j"), null, "an MVS cartridge is never drawn as the AES's");
+  assert.notEqual(shelfFrame("neo-geo-aes"), shelfFrame("neo-geo-mvs"));
+  assert.equal(physicalMedia("neo-geo-cd", "cd-rom", "ntsc-j")?.kind, "jewel-case", "the Neo Geo CD keeps its jewel case");
+  // The Famicom Disk System: the disk card in every region recorded, never a Famicom cartridge.
+  for (const region of ["ntsc-j", "ntsc-uc", null]) {
+    assert.deepEqual(physicalMedia("famicom-disk-system", "famicom-disk-card", region), { kind: "fds-disk", region: "NTSC-J" });
+    assert.deepEqual(physicalMedia("famicom-disk-system", null, region), { kind: "fds-disk", region: "NTSC-J" });
+  }
+  assert.equal(physicalMedia("famicom-disk-system", "famicom-cartridge", "ntsc-j"), null, "a cartridge is never drawn as the disk card");
+  assert.equal(physicalMedia("famicom-disk-system", "rom-cartridge", "ntsc-j"), null);
+  assert.equal(physicalMedia("nes", "famicom-disk-card", "ntsc-j"), null, "nor the disk card as a cartridge");
+  assert.equal(shelfFrame("famicom-disk-system"), "fds-disk");
+  // The Master System: the export cartridge for North American and PAL copies only; the Japanese Mark III cartridge and
+  // the Sega Card have no model, and a copy of no recorded region stays the placeholder.
+  for (const format of ["rom-cartridge", null]) {
+    assert.deepEqual(physicalMedia("master-system", format, "ntsc-uc"), { kind: "sms-cart", region: "NTSC-U" });
+    assert.deepEqual(physicalMedia("master-system", format, "pal"), { kind: "sms-cart", region: "NTSC-U" });
+    for (const region of ["ntsc-j", "ntsc-k", null]) assert.equal(physicalMedia("master-system", format, region), null, `master-system ${format} ${region}`);
+  }
+  for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) assert.equal(physicalMedia("master-system", "sega-card", region), null, "a Sega Card is never drawn as a cartridge");
+  assert.equal(shelfFrame("master-system"), "sms-cart");
+  // Still without a model: the neutral placeholder.
+  for (const platform of ["sg-1000", "nintendo-64dd", "intellivision", "colecovision", "odyssey-2", "vectrex", "channel-f"]) {
+    assert.equal(physicalMedia(platform, null, "ntsc-uc"), null, platform);
+    assert.equal(shelfFrame(platform), null, platform);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -489,13 +540,16 @@ test("the hero is the first release whose shell is decided, or none", () => {
   const undecided = gameOverview({ platforms: [platformCount("snes", 1)], regions: [], releases: [pickerRelease("s1", "snes", "unknown", "rom-cartridge")] });
   assert.equal(undecided.hero, null);
   const later = gameOverview({
-    platforms: [platformCount("virtual-boy", 1), platformCount("snes", 1)],
+    platforms: [platformCount("sg-1000", 1), platformCount("snes", 1)],
     regions: [],
-    releases: [pickerRelease("v1", "virtual-boy", "ntsc-j", "rom-cartridge"), pickerRelease("s1", "snes", "pal", "rom-cartridge")],
+    releases: [pickerRelease("v1", "sg-1000", "ntsc-j", "rom-cartridge"), pickerRelease("s1", "snes", "pal", "rom-cartridge")],
   });
   assert.equal(later.hero.release.id, "s1");
   // V3.5: a DS release is decided (its retail case), whatever its region.
   assert.deepEqual(releaseMedia(pickerRelease("d1", "nintendo-ds", "unknown", "nintendo-ds-game-card")), { kind: "ds-case", region: "NTSC-U" });
+  // V3.6: a Virtual Boy release is decided (its one cartridge), a Master System one only in an export region.
+  assert.deepEqual(releaseMedia(pickerRelease("v2", "virtual-boy", "ntsc-j", "rom-cartridge")), { kind: "vb-cart", region: "NTSC-U" });
+  assert.equal(releaseMedia(pickerRelease("m1", "master-system", "ntsc-j", "rom-cartridge")), null);
   // A HuCard release is decided: the PC Engine's HuCard shell.
   assert.deepEqual(releaseMedia(pickerRelease("h1", "pc-engine", "ntsc-j", "hucard")), { kind: "hucard", region: "NTSC-J" });
   assert.deepEqual(releaseMedia(pickerRelease("x", "playstation", "unknown", "cd-rom")), { kind: "ps1-case", region: "NTSC-U" });
@@ -625,7 +679,20 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   }
   assert.equal(lineup("playstation-vita").imageKind, "case");
   assert.equal(lineup("game-gear").imageKind, "cartridge");
-  for (const platform of ["virtual-boy", "famicom-disk-system", "__proto__"]) {
+  // V3.6: the retro platforms' displays are their cartridges or the disk card; a mostly Japanese Master System collection
+  // keeps the placeholder (the Mark III cartridge has no model).
+  for (const counts of [{}, { pal: 2 }, { "ntsc-j": 1 }]) {
+    assert.deepEqual(drawn("neo-geo-aes", counts), { kind: "aes-cart", region: "NTSC-U" });
+    assert.deepEqual(drawn("neo-geo-mvs", counts), { kind: "mvs-cart", region: "NTSC-U" });
+    assert.deepEqual(drawn("atari-jaguar", counts), { kind: "jaguar-cart", region: "NTSC-U" });
+    assert.deepEqual(drawn("famicom-disk-system", counts), { kind: "fds-disk", region: "NTSC-J" });
+  }
+  assert.deepEqual(drawn("master-system", {}), { kind: "sms-cart", region: "NTSC-U" });
+  assert.deepEqual(drawn("master-system", { pal: 3, "ntsc-j": 1 }), { kind: "sms-cart", region: "NTSC-U" });
+  assert.equal(drawn("master-system", { "ntsc-j": 2 }), null);
+  assert.ok(lineup("master-system", { "ntsc-j": 2 }).slots.every((slot) => slot.game === null));
+  assert.equal(lineup("famicom-disk-system").imageKind, "cartridge", "the disk card is a loose object, not a case");
+  for (const platform of ["sg-1000", "nintendo-64dd", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);
@@ -669,7 +736,7 @@ test("V3.1: every keep case image matches its manifest entry, keeps its own prop
   assert.ok(aspects.size > 1, "the cases were never stretched to one size");
 });
 
-test("V3.2 to V3.5: the regional variants', Blu-ray, jewel and handheld cases' and handheld cartridges' images match their manifest entries, with their artwork areas inside the shell", async () => {
+test("V3.2 to V3.6: the regional variants', Blu-ray, jewel and handheld cases', handheld and retro cartridges' and the disk card's images match their manifest entries, with their artwork areas inside the shell", async () => {
   const { readFileSync } = await import("node:fs");
   const { default: sharp } = await import("sharp");
   const root = new URL("../../assets/collection/", import.meta.url);
@@ -708,6 +775,20 @@ test("V3.2 to V3.5: the regional variants', Blu-ray, jewel and handheld cases' a
     ["neo-geo-pocket-color", [1.04, 1.15]],
     ["wonderswan", [1.4, 1.48]],
     ["wonderswan-color", [1.4, 1.48]],
+    // V3.6: the retro cartridges near their measured sizes (Master System 108 × 69 mm, 1.565; 32X 111 × 72, 1.542; Neo
+    // Geo AES 190.5 × 146.05, 1.304; Virtual Boy 75.8 × 68.36, 1.109; Atari 2600 82 × 98, 0.837; 5200 112 × 104,
+    // 1.077; 7800 81 × 87, 0.931; Jaguar 108 × 88.4, 1.222), less the shared transparent margin; the Neo Geo MVS
+    // cartridge and the disk card at their references' proportions.
+    ["master-system", [1.48, 1.56]],
+    ["sega-32x", [1.46, 1.54]],
+    ["neo-geo-aes", [1.25, 1.33]],
+    ["neo-geo-mvs", [1.43, 1.51]],
+    ["virtual-boy", [1.07, 1.14]],
+    ["famicom-disk", [0.95, 1.03]],
+    ["atari-2600", [0.81, 0.87]],
+    ["atari-5200", [1.04, 1.11]],
+    ["atari-7800", [0.9, 0.97]],
+    ["atari-jaguar", [1.17, 1.25]],
   ]) {
     const file = readFileSync(new URL(`media/${name}.webp`, root));
     const meta = await sharp(file).metadata();
@@ -729,4 +810,16 @@ test("V3.2 to V3.5: the regional variants', Blu-ray, jewel and handheld cases' a
   const fc = media.famicom;
   const fcAspect = (fc.label.width * fc.width) / (fc.label.height * fc.height);
   assert.ok(Math.abs(fcAspect / (89.9 / 43.7) - 1) < 0.02, `famicom: a real label's proportions (${fcAspect.toFixed(3)})`);
+  // V3.6: the openings through the object stay fully transparent, with no background left in them: the Jaguar handle's,
+  // and the disk card's hub hole and two corner holes (at their places in the prepared images, as shares of the image).
+  for (const [name, holes] of [
+    ["atari-jaguar", [[0.5, 0.207]]],
+    ["famicom-disk", [[0.497, 0.443], [0.081, 0.147], [0.933, 0.147]]],
+  ]) {
+    const { data, info } = await sharp(readFileSync(new URL(`media/${name}.webp`, root))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (const [fx, fy] of holes) {
+      const [x, y] = [Math.round(fx * info.width), Math.round(fy * info.height)];
+      assert.equal(data[(y * info.width + x) * 4 + 3], 0, `${name}: the opening at ${x}, ${y} is transparent`);
+    }
+  }
 });

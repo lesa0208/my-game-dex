@@ -53,7 +53,17 @@ export type MediaKind =
   | "ngp-cart"
   | "ngpc-cart"
   | "ws-cart"
-  | "wsc-cart";
+  | "wsc-cart"
+  | "sms-cart"
+  | "32x-cart"
+  | "vb-cart"
+  | "fds-disk"
+  | "2600-cart"
+  | "5200-cart"
+  | "7800-cart"
+  | "jaguar-cart"
+  | "aes-cart"
+  | "mvs-cart";
 
 /**
  * The shell an item is drawn in. `variant` names a packaging variant of the kind's case (the

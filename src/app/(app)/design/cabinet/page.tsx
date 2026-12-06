@@ -147,6 +147,21 @@ function collections(): Collection[] {
       ["wsc", "WonderSwan Color", { kind: "wsc-cart", region: "NTSC-U" }],
     ] as const
   ).map(([key, system, media]) => ({ ...keepCase(gb[0], `handheld-${key}`, system, media), systemLabel: system }));
+  // V3.6: the retro cartridges and the Famicom Disk System's disk card.
+  const retro = (
+    [
+      ["sms", "Master System", { kind: "sms-cart", region: "NTSC-U" }],
+      ["32x", "32X", { kind: "32x-cart", region: "NTSC-U" }],
+      ["aes", "Neo Geo AES", { kind: "aes-cart", region: "NTSC-U" }],
+      ["mvs", "Neo Geo MVS", { kind: "mvs-cart", region: "NTSC-U" }],
+      ["vb", "Virtual Boy", { kind: "vb-cart", region: "NTSC-U" }],
+      ["fds", "Famicom Disk System", { kind: "fds-disk", region: "NTSC-J" }],
+      ["2600", "Atari 2600", { kind: "2600-cart", region: "NTSC-U" }],
+      ["5200", "Atari 5200", { kind: "5200-cart", region: "NTSC-U" }],
+      ["7800", "Atari 7800", { kind: "7800-cart", region: "NTSC-U" }],
+      ["jaguar", "Atari Jaguar", { kind: "jaguar-cart", region: "NTSC-U" }],
+    ] as const
+  ).map(([key, system, media]) => ({ ...keepCase(gb[0], `retro-${key}`, system, media), systemLabel: system }));
   const mixed = [
     { ...snes[0], systemLabel: "SNES" },
     ...(nes[0] ? [{ ...nes[0], systemLabel: "NES" }] : []),
@@ -224,6 +239,15 @@ function collections(): Collection[] {
       title: "Handheld cases and cartridges beside other media (V3.5)",
       note: "Each shell at its real size relative to the others, on one baseline",
       items: [{ ...gb[0], systemLabel: "Game Boy" }, handheldCarts[0], handheldCases[0], handheldCarts[2], { ...ps1[0], systemLabel: "PlayStation" }, handheldCases[2], handheldCarts[6], handheldCases[4], cases[0], handheldCarts[4], handheldCases[3], bluRay[1]],
+      frame: null,
+      label: "Mixed",
+    },
+    { slug: "retro-media", title: "Retro cartridges and the disk card (V3.6)", note: "Master System, 32X, Neo Geo AES and MVS, Virtual Boy, the Famicom Disk System's disk card, Atari 2600, 5200, 7800 and Jaguar", items: retro, frame: null, label: "Mixed" },
+    {
+      slug: "retro-mixed",
+      title: "Retro cartridges beside other media (V3.6)",
+      note: "Each shell at its real size relative to the others, on one baseline",
+      items: [{ ...snes[0], systemLabel: "SNES" }, retro[0], retro[2], { ...md[0], systemLabel: "Mega Drive" }, retro[1], retro[5], { ...gb[0], systemLabel: "Game Boy" }, retro[6], retro[9], { ...ps1[0], systemLabel: "PlayStation" }, retro[3], retro[4], retro[7], handheldCarts[2], retro[8], { ...nes[0] ?? snes[1], systemLabel: nes[0] ? "NES" : "SNES" }],
       frame: null,
       label: "Mixed",
     },

@@ -90,7 +90,26 @@ Not prepared: the supplied Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, 
 
 Not integrated (product decision): the DS, 3DS, Switch, Switch 2 and PS Vita card references and the PSP UMD reference, kept for later.
 
-**Coverage after V3.5:** 42 of 59 platforms have a drawn model. Every handheld in section 4.3 is resolved except the Virtual Boy. V3.6 (retro media, references in `design-references/v3/retro-media`) hasn't been started.
+**Coverage after V3.5:** 42 of 59 platforms have a drawn model. Every handheld in section 4.3 is resolved except the Virtual Boy.
+
+**V3.6 (retro media, awaiting review; [physical-media-v3.md](physical-media-v3.md)):**
+
+| Asset | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `master-system.webp` | `sms-cart` | Master System | North American and PAL | integrated; the export cartridge; measured proportions; Japanese (Mark III) copies the placeholder |
+| `sega-32x.webp` | `32x-cart` | 32X | all | integrated; measured proportions |
+| `neo-geo-aes.webp` | `aes-cart` | Neo Geo AES | all | integrated; measured proportions |
+| `neo-geo-mvs.webp` | `mvs-cart` | Neo Geo MVS | all | integrated; its own shell, not the AES's; proportions and height not confirmed |
+| `virtual-boy.webp` | `vb-cart` | Virtual Boy | all | integrated; measured proportions |
+| `famicom-disk.webp` | `fds-disk` | Famicom Disk System | all | integrated; the yellow disk card; proportions and height not confirmed |
+| `atari-2600.webp` | `2600-cart` | Atari 2600 | all | integrated; measured proportions; representative of many publishers' shells |
+| `atari-5200.webp` | `5200-cart` | Atari 5200 | all | integrated; measured proportions |
+| `atari-7800.webp` | `7800-cart` | Atari 7800 | all | integrated; measured proportions |
+| `atari-jaguar.webp` | `jaguar-cart` | Atari Jaguar | all | integrated; measured proportions; the handle's opening transparent |
+
+Deferred on purpose (no references, not part of V3; their platforms keep the placeholder): the SG-1000 cartridge, the Sega Card, the Japanese Mark III and Master System cartridge, the Intellivision, ColecoVision, Odyssey² and Vectrex cartridges, the Channel F Videocart and the 64DD disk.
+
+**Coverage after V3.6:** 52 of 59 platforms have a drawn model. Still the placeholder: the SG-1000, Nintendo 64DD, Intellivision, ColecoVision, Odyssey², Vectrex and Channel F; and, on covered platforms, Japanese Master System copies, Sega Cards, and the region or format cases the earlier milestones list.
 
 The sections below still describe the tree before V3.1. Their "missing" lists for these platforms are superseded by the tables above.
 

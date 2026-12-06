@@ -9,6 +9,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | approved (276516d), completed |
 | V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | approved (7de3cec, with the Mega-CD fallback), completed |
 | V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | approved (47834e4), completed |
+| V3.6 | Retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar cartridges and the Famicom Disk System's disk card | local, awaiting review |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -547,3 +548,120 @@ Three references needed corrections:
 - **The Lynx reference** shows the flat first moulding, which stands for both.
 - **The WonderSwan Color reference** is the clear cartridge. Black and coloured ones exist, and nothing records which a copy is.
 - **No console art** for the WonderSwan, WonderSwan Color and Switch 2 (the V1 cards' fallback), unchanged.
+
+## V3.6: retro physical media
+
+Product decisions (V3.6 brief): ten new models, through the shared `physicalMedia` rules, `media-shells.ts` and the same renderer, with no component of any platform's own. The Neo Geo AES and MVS cartridges are two different models. The Famicom Disk System is drawn as its disk card, never a Famicom cartridge. Platforms still without a model keep the neutral placeholder. The nine other models of the original V3.6 plan are deferred on purpose and don't block V3 (below).
+
+### Source assets and review
+
+The owner's references are in `design-references/v3/retro-media` (outside Git, read only), one front view per model. Each was identified by how it looks; every file's name matched its content.
+
+| Reference | Used as | Decision |
+| --- | --- | --- |
+| `sega-master-system-front.png` | `master-system` | Prepared, at its measured proportions (below). The export (North American and PAL) cartridge: the label recess, the ribbed lower half and the moulded "SEGA Master System" plate. The Japanese Mark III cartridge is a different shell and isn't drawn. |
+| `sega-32x-front.png` | `sega-32x` | Prepared, at its measured proportions. The rounded top shoulders and the moulded "SEGA 32X" mark. |
+| `neo-geo-aes-front.png` | `neo-geo-aes` | Prepared, at its measured proportions. The raised centre of the top edge and the label recess under it; the ribbed lower edge. |
+| `neo-geo-mvs-front.png` | `neo-geo-mvs` | Prepared at its own proportions (no reliable measurement). The light label strip at the top, the ribbing, the two screws and the moulded "MVS" plate: a different shell from the AES's. |
+| `virtual-boy-front.png` | `virtual-boy` | Prepared, at its measured proportions. The wide body, the narrower connector edge and the moulded Nintendo mark and arrow. |
+| `famicom-disk-system-front.png` | `famicom-disk` | Prepared at its own proportions (no reliable measurement). The yellow disk card without a shutter: the head window, the hub, the moulded "FAMICOM DISK SYSTEM" mark and Disk-kun, the light label panel and the moulded "NINTENDO" along the bottom. The hub's hole and the two corner holes are transparent. |
+| `atari-2600-front.png` | `atari-2600` | Prepared, at its measured proportions. A plain cartridge with a full-face label recess and the narrower connector end. |
+| `atari-5200-front.png` | `atari-5200` | Prepared, at its measured proportions. The ribbed sides and the moulded "ATARI 5200" mark under the label recess. |
+| `atari-7800-front.png` | `atari-7800` | Prepared, at its measured proportions. The moulded "ATARI 7800 PROSYSTEM" header above the label recess. |
+| `atari-jaguar-front.png` | `atari-jaguar` | Prepared, at its measured proportions. The cartridge's handle, whose opening is transparent, the label recess and the ribbed lower edge. |
+
+Every shape is authentic. Seven references were drawn wider or narrower than their real cartridge. Each was resampled evenly to the measured size, every row together, so nothing is redrawn and no detail moves. Moulded marks are stretched by the same amount as the rest, at most 14% (the 5200's).
+
+| Model | Measured (width × height, mm) | Reference (w ÷ h) | Drawn (w ÷ h) |
+| --- | --- | --- | --- |
+| `master-system` | 108 × 69 | 1.518 | 1.566 |
+| `sega-32x` | 111 × 72 | 1.716 | 1.543 |
+| `neo-geo-aes` | 190.5 × 146.05 | 1.418 | 1.306 |
+| `virtual-boy` | 75.8 × 68.36 | 1.204 | 1.109 |
+| `atari-2600` | 82 × 98 | 0.818 | 0.837 |
+| `atari-5200` | 112 × 104 | 1.230 | 1.077 |
+| `atari-7800` | 81 × 87 | 0.829 | 0.931 |
+| `atari-jaguar` | 108 × 88.4 (handle included) | 1.378 | 1.221 |
+
+The sizes are the ConsoleMods wiki's cartridge dimensions table (as quoted in search results; the page itself refuses automated reads), with the 2600's confirmed by AtariAge measurements and a museum record. Its column order isn't reliable in those quotes. Each orientation was taken from the cartridge's shape: the 5200's label is the 2600's turned on its side (AtariAge), and the 32X's cartridge is a landscape Mega Drive shape, slightly bigger. The Neo Geo MVS and the disk card (often quoted at about 71 × 76 mm, without a reliable source) keep their reference's proportions.
+
+### Preparation
+
+`scripts/prepare-photo-shells.mjs retro-media <folder>` uses the V3.1 pipeline, with `stretch` (V3.5) taking all of the object's rows. A new per-reference option, `span`, is the share of a row or column that must be solid to belong to the object (default 30%). The Jaguar uses 8%, since its handle's ends stand alone above the body and would otherwise be cut off.
+
+| Model | Image | Object (w ÷ h) | Artwork area (left, top, width, height, % of image) | Area w ÷ h | Bottom pad (% of width) | Blank |
+| --- | --- | --- | --- | --- | --- | --- |
+| `master-system` | 600 × 395 | 1.566 | 8.91, 10.98, 82.38, 51.73 | 2.419 | 2.81 | dark recess |
+| `sega-32x` | 600 × 401 | 1.543 | 17.98, 16.31, 65.09, 50.00 | 1.948 | 2.82 | dark recess |
+| `neo-geo-aes` | 600 × 467 | 1.306 | 28.06, 5.10, 44.35, 39.37 | 1.447 | 2.81 | dark recess |
+| `neo-geo-mvs` | 600 × 409 | 1.509 | 7.88, 9.26, 84.38, 11.06 | 11.192 | 2.85 | light label strip |
+| `virtual-boy` | 600 × 545 | 1.109 | 16.49, 11.08, 66.79, 53.14 | 1.384 | 2.81 | dark recess |
+| `famicom-disk` | 593 × 600 | 0.987 | 13.47, 58.35, 72.73, 22.11 | 3.251 | 2.86 | light label panel |
+| `atari-2600` | 507 × 600 | 0.837 | 10.08, 11.09, 79.28, 75.08 | 0.892 | 3.33 | dark recess |
+| `atari-5200` | 600 × 559 | 1.077 | 13.47, 11.21, 72.77, 63.85 | 1.223 | 2.80 | dark recess |
+| `atari-7800` | 561 × 600 | 0.931 | 9.70, 15.97, 80.59, 74.45 | 1.012 | 3.05 | dark recess |
+| `atari-jaguar` | 600 × 497 | 1.221 | 9.23, 33.99, 81.12, 41.17 | 2.379 | 2.80 | dark recess |
+
+- **The artwork area** is the label recess: the label panel on the disk card and the top label strip on the MVS cartridge, where a real label goes. A release's approved label must fit it, never cropped.
+- **The alpha channel** is cleaned as in V3.1: everything outside the object cleared, faint haze cleared, the body made opaque and the soft rim recoloured from its solid neighbours, so no background colour or halo survives. The references have no outer shadow. The Jaguar handle's opening and the disk card's holes stay fully transparent.
+
+### Kinds, sizes and selection
+
+| Platform | Kind | Shell | Real size (mm) | Shelf height | Representative | Drawn for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Master System | `sms-cart` | `master-system` | 108 × 69 | 0.68 | no | `rom-cartridge` or no format, North American or PAL copies |
+| 32X | `32x-cart` | `sega-32x` | 111 × 72 | 0.69 | no | `rom-cartridge` or no format, every region |
+| Neo Geo AES | `aes-cart` | `neo-geo-aes` | 190.5 × 146.05 | 0.98 | no | `rom-cartridge` or no format, every region |
+| Neo Geo MVS | `mvs-cart` | `neo-geo-mvs` | not recorded | 0.91 (estimate) | no | `neo-geo-mvs-cartridge` or no format, every region |
+| Virtual Boy | `vb-cart` | `virtual-boy` | 75.8 × 68.36 | 0.67 | no | `rom-cartridge` or no format, every region |
+| Famicom Disk System | `fds-disk` | `famicom-disk` | not recorded (about 71 × 76) | 0.71 (estimate) | yes (colour) | `famicom-disk-card` or no format, every region |
+| Atari 2600 | `2600-cart` | `atari-2600` | 82 × 98 | 0.81 | yes (publishers' shells) | `rom-cartridge` or no format, every region |
+| Atari 5200 | `5200-cart` | `atari-5200` | 112 × 104 | 0.83 | no | `rom-cartridge` or no format, every region |
+| Atari 7800 | `7800-cart` | `atari-7800` | 81 × 87 | 0.76 | no | `rom-cartridge` or no format, every region |
+| Atari Jaguar | `jaguar-cart` | `atari-jaguar` | 108 × 88.4 | 0.77 | no | `rom-cartridge` or no format, every region |
+
+- **Shelf heights** use the square-root rule anchored on the PlayStation's 125 mm jewel case (0.91): 0.91 × √(height / 125). The MVS's height assumes its reference at the AES's width, and the disk card's assumes 76 mm.
+- **`RETRO_CARTRIDGES`** (`copies.ts`): the 32X, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar and the Neo Geo AES, for their only format (`rom-cartridge`) or none recorded; the MVS for its own `neo-geo-mvs-cartridge` or none. One shell in every region: the 32X's moulding is shared by every region and the Virtual Boy's Japanese and North American cartridges are identical (ConsoleMods). An AES copy recorded as an MVS cartridge, or the reverse, gets the placeholder.
+- **The Master System** is drawn in the export cartridge for North American and PAL copies only. The Japanese Mark III and Master System cartridge is a different shell (the platform's own note: not interchangeable), so a Japanese copy, another region and a copy of no recorded region keep the placeholder, as the Mega Drive's do. A Sega Card is never drawn as a cartridge.
+- **The Famicom Disk System** is drawn as the disk card, for `famicom-disk-card` or no format, never as a Famicom cartridge; an NES copy recorded as a disk card is still the placeholder.
+- **Featured displays:** each platform's display is its cartridge or the disk card. A mostly Japanese Master System collection's display keeps the placeholder.
+- **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, the List views, mixed shelves and the design cabinet (`retro-media`, `retro-mixed`).
+
+### Artwork and checks
+
+- **Artwork:** the V3.1 rule is unchanged: the exact release, its own region, fitting the artwork area. D15 is unchanged, and there's no authentic artwork.
+- **Synthetic labels** (scratch only, via `MGD_LABEL_FIXTURES`) were checked on every new model. Two labels with the wrong proportions were refused, and a Japanese Master System release's label is never drawn (it has no shell).
+- **`shelf:test`:**
+  - every platform's rule, for every format, region and variant;
+  - AES and MVS kept apart;
+  - the disk card never a cartridge;
+  - the Master System's regions;
+  - featured displays;
+  - each image against its manifest entry, near its measured aspect.
+- **`app:shelf-layout-checks`:** a collector with copies of every region and none on all ten platforms, at four widths. It checks:
+  - each copy in its shell at one height (the Master System's Japanese and region-unknown copies the placeholder);
+  - Recently Added at their relative real sizes on one baseline;
+  - completeness unchanged;
+  - axe.
+
+### Deferred (not part of V3)
+
+The nine other models of the original V3.6 plan are deferred on purpose. They have no references, none is generated, and none blocks V3. Their platforms keep the neutral placeholder.
+
+- **Sega:** the SG-1000 cartridge, the Sega Card (SG-1000 and Master System) and the Japanese Mark III and Master System cartridge.
+- **Other consoles:**
+  - the Intellivision, ColecoVision, Odyssey² and Vectrex cartridges;
+  - the Channel F Videocart;
+  - the 64DD disk.
+
+### Known limitations
+
+- **Resampled references:** seven references were resampled evenly to their measured proportions (above). Their moulded marks are stretched by the same amount, at most 14%. References photographed at the real proportions would replace them (V6).
+- **Unconfirmed sizes:** the MVS cartridge and the disk card have no reliable measurement, so their proportions are their references' and their shelf heights are estimates.
+- **Representative shells:**
+  - 2600 cartridges came in many publishers' shells;
+  - disk cards were also sold blue, with a shutter;
+  - Codemasters, Tec Toy and other publishers made Master System and other cartridges of their own.
+  
+  Each model is the platform's standard shell, never a claim about a release.
+- **The Neo Geo AES label** is drawn as the reference's recess under the raised top edge. A real AES label's exact extent would be confirmed with a verified release (V6).

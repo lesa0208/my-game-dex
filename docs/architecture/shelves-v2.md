@@ -575,6 +575,13 @@ Noted during V3.5 (handheld media), proposed as V6 items:
 - The DS and 3DS references were corrected from landscape to the real 122 × 135 mm by stretching plain rows; a reference photographed at the real proportions would replace them, with the clips at their true size.
 - Confirmed sizes for the Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridges, whose shelf heights are estimates.
 
+Noted during V3.6 (retro media), proposed as V6 items:
+
+- References photographed at the real proportions for the seven retro cartridges resampled to their measured sizes (the Master System, 32X, Neo Geo AES, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar's, at most 14%).
+- Confirmed sizes for the Neo Geo MVS cartridge and the Famicom Disk System's disk card, whose proportions are their references' and whose shelf heights are estimates.
+- Variant shells only verified packaging could decide: the blue disk card with a shutter, and publishers' own 2600, Master System and other cartridges.
+- The deferred retro models (the SG-1000 cartridge, the Sega Card, the Japanese Mark III cartridge, the Intellivision, ColecoVision, Odyssey² and Vectrex cartridges, the Channel F Videocart and the 64DD disk), if references are ever supplied.
+
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
 ## V2.4: the wishlist in the cabinet

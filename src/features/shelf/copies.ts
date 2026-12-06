@@ -125,6 +125,17 @@ const FRAMES: Record<string, MediaKind> = {
   "neo-geo-pocket-color": "ngpc-cart",
   wonderswan: "ws-cart",
   "wonderswan-color": "wsc-cart",
+  // V3.6: the retro cartridges and the Famicom Disk System's disk card.
+  "master-system": "sms-cart",
+  "sega-32x": "32x-cart",
+  "virtual-boy": "vb-cart",
+  "famicom-disk-system": "fds-disk",
+  "atari-2600": "2600-cart",
+  "atari-5200": "5200-cart",
+  "atari-7800": "7800-cart",
+  "atari-jaguar": "jaguar-cart",
+  "neo-geo-aes": "aes-cart",
+  "neo-geo-mvs": "mvs-cart",
 };
 
 export function shelfFrame(platform: string): MediaKind | null {
@@ -216,6 +227,23 @@ const HANDHELD_CARTRIDGES: Readonly<Record<string, MediaKind>> = {
   "wonderswan-color": "wsc-cart",
 };
 
+/**
+ * V3.6: the retro platforms whose cartridge shell is the same in every region, by the catalog's generic
+ * `rom-cartridge` format (M1 reference seed: their only physical format) or the Neo Geo MVS's own (M5), or no recorded
+ * format. Measured: the 32X's moulding is shared by every region, and the Virtual Boy's Japanese and North American
+ * cartridges are identical.
+ */
+const RETRO_CARTRIDGES: Readonly<Record<string, { kind: MediaKind; format: string }>> = {
+  "sega-32x": { kind: "32x-cart", format: "rom-cartridge" },
+  "virtual-boy": { kind: "vb-cart", format: "rom-cartridge" },
+  "atari-2600": { kind: "2600-cart", format: "rom-cartridge" },
+  "atari-5200": { kind: "5200-cart", format: "rom-cartridge" },
+  "atari-7800": { kind: "7800-cart", format: "rom-cartridge" },
+  "atari-jaguar": { kind: "jaguar-cart", format: "rom-cartridge" },
+  "neo-geo-aes": { kind: "aes-cart", format: "rom-cartridge" },
+  "neo-geo-mvs": { kind: "mvs-cart", format: "neo-geo-mvs-cartridge" },
+};
+
 /** Platforms whose only physical format is the HuCard (M1 reference seed: platform_media_formats). */
 const HUCARD_ONLY: ReadonlySet<string> = new Set(["pc-engine", "supergrafx"]);
 
@@ -233,6 +261,10 @@ export function physicalMedia(platform: string, format: string | null, region: s
   if (handheldCase) return { kind: handheldCase, region: "NTSC-U" };
   const handheldCartridge = Object.hasOwn(HANDHELD_CARTRIDGES, platform) ? HANDHELD_CARTRIDGES[platform]! : null;
   if (handheldCartridge) return generic ? { kind: handheldCartridge, region: "NTSC-U" } : null;
+  const retroCartridge = Object.hasOwn(RETRO_CARTRIDGES, platform) ? RETRO_CARTRIDGES[platform]! : null;
+  if (retroCartridge) return format === null || format === retroCartridge.format ? { kind: retroCartridge.kind, region: "NTSC-U" } : null;
+  // V3.6: the Famicom Disk System's disk card (its only format), sold in Japan only.
+  if (platform === "famicom-disk-system") return format === null || format === "famicom-disk-card" ? { kind: "fds-disk", region: "NTSC-J" } : null;
   // V3.2b: a Japanese GameCube copy (its own disc, or no recorded format) in the Japanese package.
   if (platform === "gamecube" && region === JAPAN && (format === null || format === "gamecube-game-disc")) return { kind: "gc-jp-case", region: "NTSC-J" };
   // V3.2b (approved): on a platform whose only physical format is the HuCard (the catalog's platform_media_formats
@@ -274,6 +306,12 @@ export function physicalMedia(platform: string, format: string | null, region: s
     case "nintendo-64":
       // One cartridge shell in every region.
       return generic ? { kind: "n64-cart", region: "NTSC-U" } : null;
+    case "master-system":
+      // V3.6: the export cartridge, North American and PAL. The Japanese Mark III and Master System cartridge is a
+      // different shell (the platform's note: not interchangeable) with no model yet, and a Sega Card is never drawn as a
+      // cartridge; a copy of no recorded region stays the placeholder, since the shells differ.
+      if (!generic) return null;
+      return region === NORTH_AMERICA || region === PAL ? { kind: "sms-cart", region: "NTSC-U" } : null;
     case "game-boy":
       return format === null || format === "game-boy-game-pak" ? { kind: "gb-cart", region: "NTSC-U" } : null;
     case "game-boy-color":

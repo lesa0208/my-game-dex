@@ -1,9 +1,14 @@
 import type { StaticImageData } from "next/image";
 
 import manifest from "@/assets/collection/manifest.json";
+import atari2600 from "@/assets/collection/media/atari-2600.webp";
+import atari5200 from "@/assets/collection/media/atari-5200.webp";
+import atari7800 from "@/assets/collection/media/atari-7800.webp";
+import atariJaguar from "@/assets/collection/media/atari-jaguar.webp";
 import dreamcastJp from "@/assets/collection/media/dreamcast-jp.webp";
 import dreamcastNa from "@/assets/collection/media/dreamcast-na.webp";
 import dreamcastPal from "@/assets/collection/media/dreamcast-pal.webp";
+import famicomDisk from "@/assets/collection/media/famicom-disk.webp";
 import famicom from "@/assets/collection/media/famicom.webp";
 import gameBoy from "@/assets/collection/media/game-boy.webp";
 import gameGear from "@/assets/collection/media/game-gear.webp";
@@ -15,9 +20,12 @@ import gbcClear from "@/assets/collection/media/gbc-clear.webp";
 import hucard from "@/assets/collection/media/hucard.webp";
 import jewelCase from "@/assets/collection/media/jewel-case.webp";
 import lynx from "@/assets/collection/media/lynx.webp";
+import masterSystem from "@/assets/collection/media/master-system.webp";
 import megaDrive from "@/assets/collection/media/mega-drive.webp";
 import megaDriveJp from "@/assets/collection/media/mega-drive-jp.webp";
 import n64 from "@/assets/collection/media/n64.webp";
+import neoGeoAes from "@/assets/collection/media/neo-geo-aes.webp";
+import neoGeoMvs from "@/assets/collection/media/neo-geo-mvs.webp";
 import neoGeoPocket from "@/assets/collection/media/neo-geo-pocket.webp";
 import neoGeoPocketColor from "@/assets/collection/media/neo-geo-pocket-color.webp";
 import nes from "@/assets/collection/media/nes.webp";
@@ -33,10 +41,12 @@ import ps2Blue from "@/assets/collection/media/ps2-blue.webp";
 import psp from "@/assets/collection/media/psp.webp";
 import saturn from "@/assets/collection/media/saturn.webp";
 import saturnNa from "@/assets/collection/media/saturn-na.webp";
+import sega32x from "@/assets/collection/media/sega-32x.webp";
 import snesNtscU from "@/assets/collection/media/snes-ntsc-u.webp";
 import snesPal from "@/assets/collection/media/snes-pal.webp";
 import nintendoSwitch from "@/assets/collection/media/switch.webp";
 import nintendoSwitch2 from "@/assets/collection/media/switch-2.webp";
+import virtualBoy from "@/assets/collection/media/virtual-boy.webp";
 import wii from "@/assets/collection/media/wii.webp";
 import wiiU from "@/assets/collection/media/wii-u.webp";
 import wonderswan from "@/assets/collection/media/wonderswan.webp";
@@ -55,7 +65,8 @@ import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shel
 // The images: cartridges derived from the owner's references and disc cases drawn as exact
 // front-view geometry (scripts/derive-collection-art.mjs), the PC Engine HuCard drawn as exact
 // geometry (scripts/lib/hucard-shell.mjs), and the DVD-style keep cases (V3.1), regional
-// variants (V3.2), Blu-ray cases (V3.3), CD jewel cases (V3.4) and handheld cases and cartridges (V3.5) prepared
+// variants (V3.2), Blu-ray cases (V3.3), CD jewel cases (V3.4), handheld cases and cartridges (V3.5) and retro
+// cartridges and the Famicom Disk System's disk card (V3.6) prepared
 // from the owner's photographic references
 // (scripts/prepare-photo-shells.mjs). The scripts write each
 // image's size and its artwork area (a cartridge's label recess, a case's front cover) to
@@ -166,6 +177,19 @@ const SHELLS: Record<ShellKey, ShellSpec> = {
   "neo-geo-pocket-color": { image: neoGeoPocketColor, radius: "3% / 5%", bottomPad: 2.83, blank: "dark" },
   wonderswan: { image: wonderswan, radius: "2% / 4%", bottomPad: 2.85, blank: "dark" },
   "wonderswan-color": { image: wonderswanColor, radius: "2% / 4%", bottomPad: 2.8, blank: "dark" },
+  // V3.6 retro cartridges: each label recess drawn dark, as every cartridge's. The Famicom Disk System's disk card shows
+  // its own blank label panel and the Neo Geo MVS cartridge its blank top label strip, light as photographed, as the
+  // HuCard's unprinted label.
+  "master-system": { image: masterSystem, radius: "1.5% / 2.5%", bottomPad: 2.81, blank: "dark" },
+  "sega-32x": { image: sega32x, radius: "2.5% / 4%", bottomPad: 2.82, blank: "dark" },
+  "virtual-boy": { image: virtualBoy, radius: "2% / 2.5%", bottomPad: 2.81, blank: "dark" },
+  "famicom-disk": { image: famicomDisk, radius: "4% / 9%", bottomPad: 2.86, blank: "light" },
+  "atari-2600": { image: atari2600, radius: "1.5% / 1.5%", bottomPad: 3.33, blank: "dark" },
+  "atari-5200": { image: atari5200, radius: "2.5% / 3%", bottomPad: 2.8, blank: "dark" },
+  "atari-7800": { image: atari7800, radius: "1.5% / 1.5%", bottomPad: 3.05, blank: "dark" },
+  "atari-jaguar": { image: atariJaguar, radius: "2% / 4%", bottomPad: 2.8, blank: "dark" },
+  "neo-geo-aes": { image: neoGeoAes, radius: "1.5% / 2%", bottomPad: 2.81, blank: "dark" },
+  "neo-geo-mvs": { image: neoGeoMvs, radius: "1% / 10%", bottomPad: 2.85, blank: "light" },
 };
 
 type KindSpec = {
@@ -288,6 +312,31 @@ const KINDS: Record<MediaKind, KindSpec> = {
   "ws-cart": { object: "cartridge", shells: { standard: "wonderswan" }, size: null, shelfHeight: 0.53, representative: false },
   // WonderSwan Color cartridges came clear, black and in other colours; the clear one is the representative.
   "wsc-cart": { object: "cartridge", shells: { standard: "wonderswan-color" }, size: null, shelfHeight: 0.53, representative: true },
+  // V3.6: the retro cartridges and the Famicom Disk System's disk card. The sizes are measured cartridges' (width ×
+  // height, physical-media-v3.md), each 0.91 × √(height / 125). The Master System cartridge is the export (North
+  // American and PAL) one: the Japanese Mark III cartridge differs and has no model yet.
+  // 108 × 69 mm: 0.68.
+  "sms-cart": { object: "cartridge", shells: { standard: "master-system" }, size: { width: 108, height: 69 }, shelfHeight: 0.68, representative: false },
+  // 111 × 72 mm, one moulding in every region: 0.69.
+  "32x-cart": { object: "cartridge", shells: { standard: "sega-32x" }, size: { width: 111, height: 72 }, shelfHeight: 0.69, representative: false },
+  // 75.8 × 68.36 mm, the same in Japan and North America: 0.67.
+  "vb-cart": { object: "cartridge", shells: { standard: "virtual-boy" }, size: { width: 75.8, height: 68.36 }, shelfHeight: 0.67, representative: false },
+  // The disk card's size isn't reliably recorded (about 71 × 76 mm is often cited): 0.91 × √(76 / 125) = 0.71, an
+  // estimate. Yellow is its representative colour; blue cards (with a shutter) were also sold, which nothing records.
+  "fds-disk": { object: "card", shells: { standard: "famicom-disk" }, size: null, shelfHeight: 0.71, representative: true },
+  // 82 × 98 mm: 0.81. The 2600's cartridges came in many publishers' shells; the plain one is the representative.
+  "2600-cart": { object: "cartridge", shells: { standard: "atari-2600" }, size: { width: 82, height: 98 }, shelfHeight: 0.81, representative: true },
+  // 112 × 104 mm: 0.83.
+  "5200-cart": { object: "cartridge", shells: { standard: "atari-5200" }, size: { width: 112, height: 104 }, shelfHeight: 0.83, representative: false },
+  // 81 × 87 mm: 0.76.
+  "7800-cart": { object: "cartridge", shells: { standard: "atari-7800" }, size: { width: 81, height: 87 }, shelfHeight: 0.76, representative: false },
+  // 108 × 88.4 mm, the handle included: 0.77.
+  "jaguar-cart": { object: "cartridge", shells: { standard: "atari-jaguar" }, size: { width: 108, height: 88.4 }, shelfHeight: 0.77, representative: false },
+  // The Neo Geo AES and MVS cartridges are two different shells. The AES's, 190.5 × 146.05 mm: 0.98.
+  "aes-cart": { object: "cartridge", shells: { standard: "neo-geo-aes" }, size: { width: 190.5, height: 146.05 }, shelfHeight: 0.98, representative: false },
+  // The MVS's size isn't reliably recorded: at the AES's width its reference is about 126 mm tall, so 0.91 × √(126 /
+  // 125) = 0.91, an estimate.
+  "mvs-cart": { object: "cartridge", shells: { standard: "neo-geo-mvs" }, size: null, shelfHeight: 0.91, representative: false },
 };
 
 export type Shell = {
