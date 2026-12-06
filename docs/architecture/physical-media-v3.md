@@ -6,7 +6,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | --- | --- | --- |
 | V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | approved (f6323fa), completed |
 | V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | approved (96a3509, V3.2b 2f540bb), completed |
-| V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | ready for review |
+| V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | approved (276516d), completed |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -278,6 +278,8 @@ The featured display follows the same rules:
 - Some North American Saturn copies (console bundles) came in a standard jewel case. The long case is the platform's representative packaging, and it is marked so.
 
 ## V3.3: Blu-ray cases
+
+Product decisions (V3.3 approval): the PS3 and PS4 blank covers show the neutral dark recess rather than a possibly wrong header; the PS5, Xbox One and Xbox Series keep their standard headers; the platform's case is always shown, whatever the copy's completeness, condition or original packaging, and never claims the collector owns that packaging. Non-functional visual points are in the V6 backlog.
 
 ### Source assets and review
 

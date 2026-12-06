@@ -44,7 +44,7 @@ Open points carried forward:
 
 **Coverage after V3.2:** 16 of 59 platforms have a drawn model: 9 before V3, 6 added in V3.1, and the SuperGrafx. Every regional row of section 4.4 is now resolved for the NES, Mega Drive, Saturn, SNES and GameCube. The ones still open are a region the `Region` type can't express, the PlayStation double-depth case, big-box packaging, and the PC Engine CD-ROM² (a separate platform).
 
-**V3.3 (Blu-ray cases, ready for review; [physical-media-v3.md](physical-media-v3.md)):**
+**V3.3 (Blu-ray cases, approved and completed; [physical-media-v3.md](physical-media-v3.md)):**
 
 | Asset | Kind | Platform | Regions drawn | Status |
 | --- | --- | --- | --- | --- |
