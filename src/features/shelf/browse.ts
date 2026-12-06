@@ -7,6 +7,9 @@
  * ends in "-case" (V3.1: the DVD-style keep cases of the PlayStation 2, Xbox, Xbox 360,
  * GameCube, Wii and Wii U). V3.2: the Japanese Mega Drive cartridge and the North American
  * Saturn long case are kinds of their own, since their sizes differ from the other regions'.
+ * V3.4: the generic CD jewel case, shared by every platform whose games came in a standard
+ * jewel case with no printed template of its own, and the Dreamcast's jewel case, whose
+ * standard insert is printed differently in each region.
  */
 export type MediaKind =
   | "snes-cart"
@@ -32,7 +35,9 @@ export type MediaKind =
   | "ps4-case"
   | "ps5-case"
   | "xone-case"
-  | "xseries-case";
+  | "xseries-case"
+  | "jewel-case"
+  | "dc-case";
 
 /**
  * The shell an item is drawn in. `variant` names a packaging variant of the kind's case (the

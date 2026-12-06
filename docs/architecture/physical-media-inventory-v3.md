@@ -54,7 +54,20 @@ Open points carried forward:
 | `xbox-one.webp` | `xone-case` | Xbox One | all | integrated |
 | `xbox-series.webp` | `xseries-case` | Xbox Series | all | integrated; header design representative (Series X) |
 
-**Coverage after V3.3:** 21 of 59 platforms have a drawn model. Every Blu-ray platform in section 4.3 is resolved. CD cases (V3.4) and handheld media (V3.5) are next, with references already prepared, and haven't been started.
+**Coverage after V3.3:** 21 of 59 platforms have a drawn model. Every Blu-ray platform in section 4.3 is resolved.
+
+**V3.4 (CD jewel cases, approved and completed; [physical-media-v3.md](physical-media-v3.md)):**
+
+| Asset | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `dreamcast-jp.webp` | `dc-case` | Dreamcast | Japan | integrated; the Japanese printed insert |
+| `dreamcast-pal.webp` | `dc-case` | Dreamcast | PAL | integrated; the PAL printed insert |
+| `dreamcast-na.webp` | `dc-case` | Dreamcast | North America | integrated; the publisher logo removed from the band |
+| `jewel-case.webp` | `jewel-case` | Dreamcast (region not known or without a template), Mega-CD (all regions; outside Japan a representative fallback), PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD | all | integrated; a clear jewel case with no insert |
+
+Not prepared: the supplied Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Jaguar CD and PlayStation multi-disc references, whose inserts carry invented covers. North American, PAL and region-unknown Mega-CD copies (historically a larger case) use the generic jewel case as a representative visual model.
+
+**Coverage after V3.4:** 29 of 59 platforms have a drawn model. Every CD platform in section 4.3 is resolved; authentic Mega-CD regional cases are a V6 item. Handheld media (V3.5) is next, with references already prepared, and hasn't been started.
 
 The sections below still describe the tree before V3.1. Their "missing" lists for these platforms are superseded by the tables above.
 

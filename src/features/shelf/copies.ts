@@ -102,6 +102,15 @@ const FRAMES: Record<string, MediaKind> = {
   "playstation-5": "ps5-case",
   "xbox-one": "xone-case",
   "xbox-series": "xseries-case",
+  // V3.4: the CD jewel cases.
+  dreamcast: "dc-case",
+  "mega-cd": "jewel-case",
+  "pc-engine-cd": "jewel-case",
+  "pc-fx": "jewel-case",
+  "neo-geo-cd": "jewel-case",
+  "3do": "jewel-case",
+  "cd-i": "jewel-case",
+  "atari-jaguar-cd": "jewel-case",
 };
 
 export function shelfFrame(platform: string): MediaKind | null {
@@ -140,6 +149,29 @@ const KEEP_CASES: Readonly<Record<string, { kind: MediaKind; formats: readonly s
   "xbox-series": { kind: "xseries-case", formats: ["ultra-hd-blu-ray"], regions: null },
 };
 
+/**
+ * V3.4: platforms whose games came in a standard CD jewel case with no printed template of its
+ * own, drawn in the generic jewel case: a copy of the platform's own disc (the catalog's
+ * platform_media_formats), or of no recorded format, in the regions the case is right for
+ * (`regions` null: every region, recorded or not). The case stands for the platform's
+ * standard packaging, whatever the copy's completeness: never a claim that the copy has it.
+ * A North American 3DO, CD-i or Jaguar CD jewel case often came inside a cardboard box; the case
+ * itself is drawn. The Mega-CD's jewel case is the Japanese one; North American and PAL copies
+ * came in a larger case with no model yet, so they (and copies of no known region) are drawn in the
+ * generic jewel case as a representative visual model (approved fallback), not their regional
+ * packaging. A release's own cover must still fit the jewel case's cover area, so a long-case scan
+ * is refused, never cropped.
+ */
+const JEWEL_CASES: Readonly<Record<string, { format: string; regions: readonly string[] | null }>> = {
+  "mega-cd": { format: "cd-rom", regions: null },
+  "pc-engine-cd": { format: "cd-rom", regions: null },
+  "pc-fx": { format: "cd-rom", regions: null },
+  "neo-geo-cd": { format: "cd-rom", regions: null },
+  "3do": { format: "cd-rom", regions: null },
+  "cd-i": { format: "cd-i-disc", regions: null },
+  "atari-jaguar-cd": { format: "jaguar-cd", regions: null },
+};
+
 /** Platforms whose only physical format is the HuCard (M1 reference seed: platform_media_formats). */
 const HUCARD_ONLY: ReadonlySet<string> = new Set(["pc-engine", "supergrafx"]);
 
@@ -164,6 +196,12 @@ export function physicalMedia(platform: string, format: string | null, region: s
     if (keepCase.regions && (region === null || !keepCase.regions.includes(region))) return null;
     const variant = caseVariant && keepCase.variants?.includes(caseVariant) ? caseVariant : null;
     return variant ? { kind: keepCase.kind, region: "NTSC-U", variant } : { kind: keepCase.kind, region: "NTSC-U" };
+  }
+  const jewelCase = Object.hasOwn(JEWEL_CASES, platform) ? JEWEL_CASES[platform]! : null;
+  if (jewelCase) {
+    if (format !== null && format !== jewelCase.format) return null;
+    if (jewelCase.regions && (region === null || !jewelCase.regions.includes(region))) return null;
+    return { kind: "jewel-case", region: "NTSC-U" };
   }
   switch (platform) {
     case "snes":
@@ -210,6 +248,14 @@ export function physicalMedia(platform: string, format: string | null, region: s
       if (region === JAPAN || region === PAL) return { kind: "saturn-case", region: "NTSC-J" };
       if (region === NORTH_AMERICA) return { kind: "saturn-long-case", region: "NTSC-U" };
       return null;
+    case "dreamcast":
+      // V3.4: the same jewel case everywhere, with each region's standard printed insert; a copy of no known region
+      // (or one with no template of its own) in the generic jewel case, since only the print differs.
+      if (format !== null && format !== "gd-rom") return null;
+      if (region === JAPAN) return { kind: "dc-case", region: "NTSC-J" };
+      if (region === PAL) return { kind: "dc-case", region: "PAL" };
+      if (region === NORTH_AMERICA) return { kind: "dc-case", region: "NTSC-U" };
+      return { kind: "jewel-case", region: "NTSC-U" };
     default:
       return null;
   }

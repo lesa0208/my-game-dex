@@ -156,6 +156,49 @@ test("V3.3: Blu-ray cases for the PlayStation 3, 4 and 5, Xbox One and Xbox Seri
   );
 });
 
+test("V3.4: CD jewel cases: the Dreamcast's regional inserts and the generic case", () => {
+  const generic = { kind: "jewel-case", region: "NTSC-U" };
+  // The Dreamcast: its own disc (the GD-ROM), or no recorded format, in each region's printed insert.
+  assert.deepEqual(physicalMedia("dreamcast", "gd-rom", "ntsc-j"), { kind: "dc-case", region: "NTSC-J" });
+  assert.deepEqual(physicalMedia("dreamcast", null, "pal"), { kind: "dc-case", region: "PAL" });
+  assert.deepEqual(physicalMedia("dreamcast", "gd-rom", "ntsc-uc"), { kind: "dc-case", region: "NTSC-U" });
+  // No known region, or one with no template of its own: the same case, blank, never another region's print.
+  assert.deepEqual(physicalMedia("dreamcast", "gd-rom", null), generic);
+  assert.deepEqual(physicalMedia("dreamcast", null, "ntsc-k"), generic);
+  assert.deepEqual(physicalMedia("dreamcast", null, "asia"), generic);
+  assert.equal(physicalMedia("dreamcast", "cd-rom", "pal"), null, "only the platform's own disc is drawn in its case");
+  // The platforms with a standard jewel case and no template of their own: their own disc, or none recorded, in every region.
+  for (const [platform, format] of [
+    ["pc-engine-cd", "cd-rom"],
+    ["pc-fx", "cd-rom"],
+    ["neo-geo-cd", "cd-rom"],
+    ["3do", "cd-rom"],
+    ["cd-i", "cd-i-disc"],
+    ["atari-jaguar-cd", "jaguar-cd"],
+  ]) {
+    for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) {
+      assert.deepEqual(physicalMedia(platform, format, region), generic, `${platform} ${region}`);
+      assert.deepEqual(physicalMedia(platform, null, region), generic);
+    }
+    assert.equal(physicalMedia(platform, "dvd-rom", "pal"), null, `${platform}: another disc is never drawn in its case`);
+    assert.equal(shelfFrame(platform), "jewel-case");
+  }
+  assert.equal(physicalMedia("cd-i", "cd-rom", "pal"), null, "the CD-i's format is its own disc");
+  assert.equal(physicalMedia("atari-jaguar-cd", "cd-rom", "pal"), null);
+  // The Mega-CD: the Japanese jewel case; North American, PAL and region-unknown copies (a larger case with no model
+  // yet) in the generic jewel case as a representative visual model (the approved fallback). Never another disc.
+  for (const region of ["ntsc-j", "ntsc-uc", "pal", null]) {
+    assert.deepEqual(physicalMedia("mega-cd", "cd-rom", region), generic, `mega-cd ${region}`);
+    assert.deepEqual(physicalMedia("mega-cd", null, region), generic);
+  }
+  assert.equal(physicalMedia("mega-cd", "rom-cartridge", "ntsc-j"), null);
+  // No packaging variant applies to a jewel case; the PlayStation's own model is unchanged (multi-disc copies too).
+  assert.deepEqual(physicalMedia("dreamcast", "gd-rom", "pal", "blue"), { kind: "dc-case", region: "PAL" });
+  assert.deepEqual(physicalMedia("3do", null, "pal", "blue"), generic);
+  assert.deepEqual(physicalMedia("playstation", "cd-rom", "pal"), { kind: "ps1-case", region: "NTSC-U" });
+  assert.deepEqual(["dreamcast", "mega-cd", "playstation", "sega-saturn"].map(shelfFrame), ["dc-case", "jewel-case", "ps1-case", "saturn-case"]);
+});
+
 test("V3.1: DVD-style keep cases for the PlayStation 2, Xbox, Xbox 360, GameCube, Wii and Wii U", () => {
   const ntsc = (kind) => ({ kind, region: "NTSC-U" });
   // The platform's own disc, or no recorded format, in every region.
@@ -490,8 +533,9 @@ test("the featured lineup's shell is the collector's dominant region, else the p
     assert.equal(physicalMedia(platform, "cd-rom", "ntsc-j"), null, `${platform}: a recorded CD is never drawn as a HuCard`);
     assert.equal(physicalMedia(platform, "rom-cartridge", "ntsc-j"), null, `${platform}: nor another cartridge`);
   }
-  assert.equal(physicalMedia("pc-engine-cd", "cd-rom", "ntsc-j"), null);
-  assert.equal(physicalMedia("pc-engine-cd", null, "ntsc-j"), null, "the CD-ROM² platform is never given the HuCard");
+  // V3.4: the CD-ROM² platform's copies are drawn in the generic jewel case, never as a HuCard.
+  assert.equal(physicalMedia("pc-engine-cd", "cd-rom", "ntsc-j")?.kind, "jewel-case");
+  assert.equal(physicalMedia("pc-engine-cd", null, "ntsc-j")?.kind, "jewel-case", "the CD-ROM² platform is never given the HuCard");
   for (const counts of [{}, { "ntsc-j": 2 }]) assert.deepEqual(drawn("supergrafx", counts), { kind: "hucard", region: "NTSC-J" });
   assert.equal(shelfFrame("supergrafx"), "hucard");
   assert.equal(shelfFrame("pc-engine"), "hucard");
@@ -506,7 +550,15 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // V3.3: the Blu-ray platforms' displays are their cases.
   assert.deepEqual(drawn("playstation-3", { pal: 1 }), { kind: "ps3-case", region: "NTSC-U" });
   assert.equal(lineup("xbox-series").imageKind, "case");
-  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-vita", "pc-engine-cd", "__proto__"]) {
+  // V3.4: the CD platforms' displays are their jewel cases, in every region (the Mega-CD's outside Japan the generic
+  // case as its representative fallback).
+  assert.deepEqual(drawn("dreamcast", {}), { kind: "dc-case", region: "NTSC-U" });
+  assert.deepEqual(drawn("dreamcast", { pal: 2, "ntsc-j": 1 }), { kind: "dc-case", region: "PAL" });
+  assert.deepEqual(drawn("dreamcast", { "ntsc-j": 1 }), { kind: "dc-case", region: "NTSC-J" });
+  assert.equal(lineup("dreamcast").imageKind, "case");
+  for (const counts of [{}, { pal: 2 }, { "ntsc-uc": 1 }, { "ntsc-j": 1 }]) assert.deepEqual(drawn("mega-cd", counts), { kind: "jewel-case", region: "NTSC-U" });
+  for (const platform of ["pc-engine-cd", "pc-fx", "neo-geo-cd", "3do", "cd-i", "atari-jaguar-cd"]) assert.deepEqual(drawn(platform, { pal: 1 }), { kind: "jewel-case", region: "NTSC-U" });
+  for (const platform of ["game-boy-color", "nintendo-ds", "playstation-vita", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
     assert.equal(other.slots.length, FEATURED_COUNT);
@@ -550,7 +602,7 @@ test("V3.1: every keep case image matches its manifest entry, keeps its own prop
   assert.ok(aspects.size > 1, "the cases were never stretched to one size");
 });
 
-test("V3.2 and V3.3: the regional variants' and Blu-ray cases' images match their manifest entries, with their artwork areas inside the shell", async () => {
+test("V3.2 to V3.4: the regional variants', Blu-ray cases' and jewel cases' images match their manifest entries, with their artwork areas inside the shell", async () => {
   const { readFileSync } = await import("node:fs");
   const { default: sharp } = await import("sharp");
   const root = new URL("../../assets/collection/", import.meta.url);
@@ -568,6 +620,11 @@ test("V3.2 and V3.3: the regional variants' and Blu-ray cases' images match thei
     ["ps5", [0.76, 0.81]],
     ["xbox-one", [0.76, 0.81]],
     ["xbox-series", [0.76, 0.81]],
+    // V3.4: jewel cases near the real 142 × 125 mm (1.136).
+    ["jewel-case", [1.1, 1.18]],
+    ["dreamcast-jp", [1.1, 1.18]],
+    ["dreamcast-pal", [1.1, 1.18]],
+    ["dreamcast-na", [1.1, 1.18]],
   ]) {
     const file = readFileSync(new URL(`media/${name}.webp`, root));
     const meta = await sharp(file).metadata();

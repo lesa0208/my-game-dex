@@ -1,12 +1,16 @@
 import type { StaticImageData } from "next/image";
 
 import manifest from "@/assets/collection/manifest.json";
+import dreamcastJp from "@/assets/collection/media/dreamcast-jp.webp";
+import dreamcastNa from "@/assets/collection/media/dreamcast-na.webp";
+import dreamcastPal from "@/assets/collection/media/dreamcast-pal.webp";
 import famicom from "@/assets/collection/media/famicom.webp";
 import gameBoy from "@/assets/collection/media/game-boy.webp";
 import gamecube from "@/assets/collection/media/gamecube.webp";
 import gamecubeJp from "@/assets/collection/media/gamecube-jp.webp";
 import gba from "@/assets/collection/media/gba.webp";
 import hucard from "@/assets/collection/media/hucard.webp";
+import jewelCase from "@/assets/collection/media/jewel-case.webp";
 import megaDrive from "@/assets/collection/media/mega-drive.webp";
 import megaDriveJp from "@/assets/collection/media/mega-drive-jp.webp";
 import n64 from "@/assets/collection/media/n64.webp";
@@ -36,8 +40,8 @@ import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shel
 //
 // The images: cartridges derived from the owner's references and disc cases drawn as exact
 // front-view geometry (scripts/derive-collection-art.mjs), the PC Engine HuCard drawn as exact
-// geometry (scripts/lib/hucard-shell.mjs), and the DVD-style keep cases (V3.1) and regional
-// variants (V3.2) prepared from the owner's photographic references
+// geometry (scripts/lib/hucard-shell.mjs), and the DVD-style keep cases (V3.1), regional
+// variants (V3.2), Blu-ray cases (V3.3) and CD jewel cases (V3.4) prepared from the owner's photographic references
 // (scripts/prepare-photo-shells.mjs). The scripts write each
 // image's size and its artwork area (a cartridge's label recess, a case's front cover) to
 // manifest.json as percentages of the image. A release's approved artwork is a separate layer
@@ -120,6 +124,14 @@ const SHELLS: Record<ShellKey, ShellSpec> = {
   ps5: { image: ps5, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "insert" },
   "xbox-one": { image: xboxOne, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "insert" },
   "xbox-series": { image: xboxSeries, radius: INSERT_RADIUS, bottomPad: 3.51, blank: "insert" },
+  // V3.4 CD jewel cases. The generic case is a clear jewel case with no insert: its blank shows the black tray through
+  // the lid, as photographed, with nothing printed. The Dreamcast cases show each region's standard printed insert (the
+  // Japanese orange corner, the PAL blue band, the North American white band; the publisher's logo removed from it).
+  // Every one keeps the clear lid's gloss over approved artwork.
+  "jewel-case": { image: jewelCase, radius: "0.4%", bottomPad: 2.81, blank: "insert" },
+  "dreamcast-jp": { image: dreamcastJp, radius: "0.4%", bottomPad: 2.82, blank: "insert" },
+  "dreamcast-pal": { image: dreamcastPal, radius: "0.4%", bottomPad: 2.83, blank: "insert" },
+  "dreamcast-na": { image: dreamcastNa, radius: "0.4%", bottomPad: 2.84, blank: "insert" },
 };
 
 type KindSpec = {
@@ -148,6 +160,9 @@ const KEEP_CASE_SIZE = { width: 135, height: 190 };
 /** V3.3: a Blu-ray case, 135 × 171.5 mm (PS4, PS5 and Xbox cases share its footprint): 0.91 × √(171.5 / 125) = 1.07. */
 const BLU_RAY_CASE_HEIGHT = 1.07;
 const BLU_RAY_CASE_SIZE = { width: 135, height: 171.5 };
+/** V3.4: a standard CD jewel case, 142 × 125 mm, the PlayStation's: 0.91 on a mixed shelf (see shelfHeight). */
+const JEWEL_CASE_SIZE = { width: 142, height: 125 };
+const JEWEL_CASE_HEIGHT = 0.91;
 const keepCase = (standard: ShellKey, variants?: KindSpec["shells"]["variants"]): KindSpec => ({
   object: "keep-case",
   shells: { standard, variants },
@@ -197,6 +212,18 @@ const KINDS: Record<MediaKind, KindSpec> = {
   "ps5-case": { ...keepCase("ps5"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
   "xone-case": { ...keepCase("xbox-one"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
   "xseries-case": { ...keepCase("xbox-series"), size: BLU_RAY_CASE_SIZE, shelfHeight: BLU_RAY_CASE_HEIGHT },
+  // V3.4: the generic jewel case, the representative case of every platform whose games came in a standard jewel case
+  // (copies.ts names them), and the Dreamcast's, whose standard insert is printed differently in Japan, PAL regions and
+  // North America. A Dreamcast copy of no known region is drawn in the generic case: the case is the same, only the
+  // print differs. PAL Dreamcast cases are thicker; seen from the front, the footprint is the same.
+  "jewel-case": { object: "jewel-case", shells: { standard: "jewel-case" }, size: JEWEL_CASE_SIZE, shelfHeight: JEWEL_CASE_HEIGHT, representative: true },
+  "dc-case": {
+    object: "jewel-case",
+    shells: { standard: "dreamcast-na", regions: { "NTSC-J": "dreamcast-jp", PAL: "dreamcast-pal" } },
+    size: JEWEL_CASE_SIZE,
+    shelfHeight: JEWEL_CASE_HEIGHT,
+    representative: true,
+  },
 };
 
 export type Shell = {

@@ -510,6 +510,54 @@ async function regional(user) {
   }
 }
 
+// --- V3.4: CD jewel cases ---------------------------------------------------------------------------
+
+/** A collector with Dreamcast copies of every region, Mega-CD copies of three, and copies on the generic jewel case's platforms. */
+async function cdCollector() {
+  const user = await collector("slj");
+  const titles = ["ClayBoxer Turbo", "Quiet Meadow", "Starfall Odyssey", "Twin Harbor", "The Crystal Warden"];
+  for (const [i, title] of titles.entries()) await claim(user, title, "dreamcast", ["ntsc-j", "pal", "ntsc-uc", null, "pal"][i]);
+  for (const [i, title] of titles.slice(0, 3).entries()) await claim(user, title, "mega-cd", ["ntsc-j", "ntsc-uc", null][i]);
+  for (const slug of ["pc-engine-cd", "pc-fx", "neo-geo-cd", "3do", "cd-i", "atari-jaguar-cd"]) {
+    for (const [i, title] of titles.slice(0, 2).entries()) await claim(user, title, slug, ["ntsc-uc", null][i], i % 2 ? { completeness: "loose" } : {});
+  }
+  return user;
+}
+
+async function cdCases(user) {
+  section("V3.4 CD jewel cases (the Dreamcast's regional inserts, the Mega-CD, the generic case's platforms)");
+  const COPY = /^\/collection\/[0-9a-f-]{36}$/;
+  const generic = (n) => ({ "jewel-case:NTSC-U": n });
+  const SHELVES = [
+    // A region-unknown Dreamcast copy is the same case without a region's print.
+    ["dreamcast", 5, { "dc-case:NTSC-J": 1, "dc-case:PAL": 2, "dc-case:NTSC-U": 1, "jewel-case:NTSC-U": 1 }],
+    // The Mega-CD: the Japanese jewel case, and the generic case as the representative fallback for North American and
+    // region-unknown copies.
+    ["mega-cd", 3, { "jewel-case:NTSC-U": 3 }],
+    ...["pc-engine-cd", "pc-fx", "neo-geo-cd", "3do", "cd-i", "atari-jaguar-cd"].map((slug) => [slug, 2, generic(2)]),
+  ];
+  for (const vw of [320, 390, 1024, 1440]) {
+    const page = await signIn(user, vw);
+    for (const [slug, n, want] of SHELVES) {
+      await go(page, `/collection/systems/${slug}`);
+      const m = await measure(page);
+      structure(m, slug, vw, n, COPY);
+      const counts = m.media.reduce((c, x) => ({ ...c, [x]: (c[x] ?? 0) + 1 }), {});
+      check(`${slug} ${vw}: each copy in its case, whatever its completeness`, JSON.stringify(Object.entries(counts).sort()) === JSON.stringify(Object.entries(want).sort()), m.media.join());
+      const marks = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media, e.dataset.mediaBasis ?? "", e.dataset.mediaVariant ?? ""]));
+      check(`${slug} ${vw}: each case marked as the platform's representative case`, marks.every(([media, basis, variant]) => variant === "" && (media === "placeholder" ? basis === "" : basis === "representative")));
+      // The jewel cases are one footprint: on a Dreamcast shelf the regional and generic cases stand at one height.
+      const heights = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.filter((e) => e.dataset.media !== "placeholder").map((e) => (e.querySelector("img") ?? e).getBoundingClientRect().height));
+      check(`${slug} ${vw}: its jewel cases stand at one height`, heights.length > 0 && Math.max(...heights) - Math.min(...heights) < 2.5, heights.map((h) => h.toFixed(1)).join());
+      if (vw === 390 || vw === 1440) {
+        const violations = await axe(page);
+        check(`${slug} ${vw}: axe finds no WCAG 2.2 AA violations`, violations.length === 0, violations.join(", "));
+      }
+    }
+    await page.context().close();
+  }
+}
+
 async function empties(user) {
   section("Empty states");
   for (const vw of [390, 1440]) {
@@ -577,6 +625,7 @@ try {
   await empties(empty);
   await keepCases(await keepCaseCollector());
   await regional(await regionalCollector());
+  await cdCases(await cdCollector());
   check("the longest title was cut short at rest at some width, so expanding it was checked", truncatedSeen > 0, String(truncatedSeen));
   check("nothing on any wish changed because of ownership", Number(psql(`select count(*) from public.wishlist_items where owner_id = ${sql(wishes.id)};`)) === W.length);
 } catch (error) {
@@ -588,7 +637,7 @@ try {
   psql(`delete from public.wishlist_items where owner_id in (${ids});`);
   psql(`delete from public.collection_items where owner_id in (${ids});`);
   const deleted = await deleteUsers();
-  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%');");
+  psql("delete from private.handle_holds where kind = 'released' and (handle like 'slc\\_%' or handle like 'slw\\_%' or handle like 'sle\\_%' or handle like 'slk\\_%' or handle like 'slr\\_%' or handle like 'slj\\_%');");
   if (deleted.length) {
     psql(`begin; set local session_replication_role = replica; delete from private.audit_events where actor_id in (${deleted.map(sql).join(",")}) or target_profile_id in (${deleted.map(sql).join(",")}); commit;`);
   }
