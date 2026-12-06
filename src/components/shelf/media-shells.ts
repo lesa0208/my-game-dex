@@ -1,8 +1,10 @@
 import type { StaticImageData } from "next/image";
 
 import manifest from "@/assets/collection/manifest.json";
+import famicom from "@/assets/collection/media/famicom.webp";
 import gameBoy from "@/assets/collection/media/game-boy.webp";
 import gamecube from "@/assets/collection/media/gamecube.webp";
+import gamecubeJp from "@/assets/collection/media/gamecube-jp.webp";
 import gba from "@/assets/collection/media/gba.webp";
 import hucard from "@/assets/collection/media/hucard.webp";
 import megaDrive from "@/assets/collection/media/mega-drive.webp";
@@ -43,8 +45,11 @@ import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shel
 /** One shell image, by its manifest key. */
 type ShellKey = keyof typeof manifest.media;
 
-/** What the physical object is: drawn loose (a cartridge or card), or as its case. */
-export type MediaObject = "cartridge" | "card" | "jewel-case" | "keep-case";
+/**
+ * What the physical object is: drawn loose (a cartridge or card), or as its case. V3.2b: a
+ * "sleeved-case" is a clear plastic case in a paperboard outer sleeve (the Japanese GameCube's).
+ */
+export type MediaObject = "cartridge" | "card" | "jewel-case" | "keep-case" | "sleeved-case";
 
 type ShellSpec = {
   image: StaticImageData;
@@ -82,6 +87,11 @@ const SHELLS: Record<ShellKey, ShellSpec> = {
   // printed on every North American cover.
   "mega-drive-jp": { image: megaDriveJp, radius: "2.5% / 4%", bottomPad: 2.8, blank: "dark" },
   "saturn-na": { image: saturnNa, radius: "0.5%", bottomPad: 4.16, blank: "insert" },
+  // V3.2b: the Famicom cartridge's artwork area is a real label's proportions inside its wider moulded
+  // recess, drawn blank as every cartridge label; the Japanese GameCube's is its whole blank outer
+  // sleeve, shown as photographed.
+  famicom: { image: famicom, radius: "1.6% / 3%", bottomPad: 2.82, blank: "dark" },
+  "gamecube-jp": { image: gamecubeJp, radius: "0.4%", bottomPad: 4.03, blank: "insert" },
   // V3.1 keep cases: 3% of the image's height under the case (prepare-photo-shells.mjs prints it).
   "ps2-black": { image: ps2Black, radius: INSERT_RADIUS, bottomPad: 3.9, blank: "insert" },
   "ps2-blue": { image: ps2Blue, radius: INSERT_RADIUS, bottomPad: 3.83, blank: "insert" },
@@ -126,6 +136,12 @@ const keepCase = (standard: ShellKey, variants?: KindSpec["shells"]["variants"])
 const KINDS: Record<MediaKind, KindSpec> = {
   "saturn-case": { object: "jewel-case", shells: { standard: "saturn" }, size: null, shelfHeight: 1, representative: false },
   "nes-cart": { object: "cartridge", shells: { standard: "nes" }, size: null, shelfHeight: 0.94, representative: false },
+  // V3.2b: the Famicom cartridge, 108 × 69 mm: 0.91 × √(69 / 125) = 0.68. Black is its representative
+  // colour; real cartridges came in many colours, which nothing records.
+  "famicom-cart": { object: "cartridge", shells: { standard: "famicom" }, size: { width: 108, height: 69 }, shelfHeight: 0.68, representative: true },
+  // V3.2b: the Japanese GameCube package, a clear case in a paperboard sleeve, measured at about
+  // 106 × 148 mm (a single-disc package): 0.91 × √(148 / 125) = 0.99.
+  "gc-jp-case": { object: "sleeved-case", shells: { standard: "gamecube-jp" }, size: { width: 106, height: 148 }, shelfHeight: 0.99, representative: true },
   "ps1-case": { object: "jewel-case", shells: { standard: "playstation" }, size: { width: 142, height: 125 }, shelfHeight: 0.91, representative: false },
   // The North American cartridge is angular; PAL and Super Famicom cartridges share one rounded shell
   // (the same moulding: only their printed labels differ), so the PAL reference draws both (V3.2).
@@ -163,6 +179,8 @@ export type Shell = {
   isCase: boolean;
   /** How the artwork area looks without approved artwork (see ShellSpec). */
   blank: ShellSpec["blank"];
+  /** The artwork sits under a clear plastic sleeve (a keep case's or a jewel case's insert), not on an outer paperboard sleeve. */
+  sleeve: boolean;
   /** The transparent margin under the object, as a percentage of the image's width. */
   bottomPad: number;
 };
@@ -188,8 +206,9 @@ export function shellFor(kind: MediaKind, region: Region, variant?: CaseVariant)
     image: spec.image,
     label: manifest.media[key].label,
     radius: spec.radius,
-    isCase: object === "jewel-case" || object === "keep-case",
+    isCase: object === "jewel-case" || object === "keep-case" || object === "sleeved-case",
     blank: spec.blank,
+    sleeve: spec.blank === "insert" && object !== "sleeved-case",
     bottomPad: spec.bottomPad,
   };
 }

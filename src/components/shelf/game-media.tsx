@@ -37,7 +37,7 @@ function ApprovedLabel({ label, shell, sizes, style }: { label: ShelfLabel; shel
   return (
     <div data-label-image={label.id} className="absolute overflow-hidden" style={{ ...style, borderRadius: radius }}>
       <Image src={label.src} alt="" width={label.width} height={label.height} sizes={sizes} unoptimized={label.src.startsWith("data:")} draggable={false} className="absolute inset-0 size-full object-cover" />
-      {shell.blank === "insert" ? (
+      {shell.sleeve ? (
         // V3.1: a keep case's front cover sits under its clear sleeve: a glossier sheen than a paper
         // label's, with the sleeve's bright edge along the hinge. Drawn, not taken from the case's
         // photograph, so nothing printed on the empty insert (a header band) shows through the cover.

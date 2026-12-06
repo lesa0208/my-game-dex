@@ -21,9 +21,11 @@
  *   (A wish names a platform its game is published on, and publishing one needs a published
  *   release, which the fixture's games don't have on these platforms: the wishes' keep-case
  *   models are covered by shelf:test's physicalMedia rules.)
- * - V3.2 regional variants: Mega Drive and Saturn shelves holding both regions' shells, each copy
- *   in its own region's shell, the Japanese cartridge and the North American long case taller
- *   than the other region's, on one line per row; axe.
+ * - V3.2 regional variants: Mega Drive, Saturn, NES and GameCube shelves holding both regions'
+ *   shells, each copy in its own region's shell, the real-size order kept (the Japanese Mega Drive
+ *   cartridge and the North American long case taller, the Famicom cartridge and the Japanese
+ *   GameCube package smaller), on one line per row; PC Engine and SuperGrafx copies without a
+ *   recorded format drawn as the HuCard; axe.
  *
  * On fictional games (scripts/fixtures/catalog-search-fixture.sql), so it doesn't depend on any
  * catalog, and on a copy of the demo catalog too.
@@ -422,9 +424,10 @@ async function keepCases(user) {
       await go(page, `/collection/systems/${slug}`);
       const m = await measure(page);
       structure(m, slug, vw, KEEP_TITLES.length, COPY);
-      const cases = m.media.filter((x) => x === `${kind}:NTSC-U`).length;
-      const expected = slug === "gamecube" ? KEEP_TITLES.length - 2 : KEEP_TITLES.length;
-      check(`${slug} ${vw}: its copies stand in its keep case${slug === "gamecube" ? ", Japanese and region-unknown ones the placeholder" : ""}`, cases === expected && m.media.length - cases === KEEP_TITLES.length - expected, m.media.join());
+      // V3.2b: the GameCube's Japanese copy in the Japanese package; its region-unknown one stays the placeholder.
+      const want = slug === "gamecube" ? { "gc-case:NTSC-U": 5, "gc-jp-case:NTSC-J": 1, placeholder: 1 } : { [`${kind}:NTSC-U`]: KEEP_TITLES.length };
+      const got = m.media.reduce((c, x) => ({ ...c, [x]: (c[x] ?? 0) + 1 }), {});
+      check(`${slug} ${vw}: its copies stand in its keep case${slug === "gamecube" ? ", a Japanese one in the Japanese package, a region-unknown one the placeholder" : ""}`, JSON.stringify(Object.entries(got).sort()) === JSON.stringify(Object.entries(want).sort()), m.media.join());
       const marks = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media, e.dataset.mediaBasis ?? "", e.dataset.mediaVariant ?? ""]));
       check(`${slug} ${vw}: each case marked as the platform's representative case, no colour variant inferred`, marks.every(([media, basis, variant]) => variant === "" && (media === "placeholder" ? basis === "" : basis === "representative")));
       if (vw === 390 || vw === 1440) {
@@ -456,15 +459,25 @@ async function regionalCollector() {
   const titles = ["ClayBoxer Turbo", "Quiet Meadow", "Starfall Odyssey", "Twin Harbor", "The Crystal Warden"];
   for (const [i, title] of titles.entries()) await claim(user, title, "mega-drive", ["ntsc-uc", "ntsc-j", "pal", "ntsc-j", "ntsc-j"][i]);
   for (const [i, title] of titles.slice(0, 4).entries()) await claim(user, title, "sega-saturn", ["ntsc-j", "ntsc-uc", "pal", "ntsc-uc"][i]);
+  // V3.2b: NES Game Paks and Famicom cartridges, Western and Japanese GameCube packages, and PC Engine and SuperGrafx
+  // copies without a recorded format (drawn as the HuCard, those platforms' only format).
+  for (const [i, title] of titles.entries()) await claim(user, title, "nes", ["ntsc-uc", "ntsc-j", "pal", "ntsc-j", "ntsc-j"][i]);
+  for (const [i, title] of titles.slice(0, 4).entries()) await claim(user, title, "gamecube", ["ntsc-uc", "ntsc-j", "pal", "ntsc-j"][i]);
+  for (const [i, title] of titles.slice(0, 3).entries()) await claim(user, title, "pc-engine", ["ntsc-j", "ntsc-uc", null][i]);
+  for (const title of titles.slice(0, 2)) await claim(user, title, "supergrafx", "ntsc-j");
   return user;
 }
 
 async function regional(user) {
-  section("V3.2 regional variants (Genesis and Japanese Mega Drive cartridges, the Saturn's two cases)");
+  section("V3.2 regional variants (Mega Drive, Saturn, NES and Famicom, Western and Japanese GameCube, PC Engine and SuperGrafx HuCards)");
   const COPY = /^\/collection\/[0-9a-f-]{36}$/;
   const SHELVES = [
     ["mega-drive", 5, { "md-cart:NTSC-U": 2, "md-jp-cart:NTSC-J": 3 }, "md-jp-cart", "md-cart"],
     ["sega-saturn", 4, { "saturn-case:NTSC-J": 2, "saturn-long-case:NTSC-U": 2 }, "saturn-long-case", "saturn-case"],
+    ["nes", 5, { "nes-cart:NTSC-U": 2, "famicom-cart:NTSC-J": 3 }, "nes-cart", "famicom-cart"],
+    ["gamecube", 4, { "gc-case:NTSC-U": 2, "gc-jp-case:NTSC-J": 2 }, "gc-case", "gc-jp-case"],
+    ["pc-engine", 3, { "hucard:NTSC-J": 3 }, null, null],
+    ["supergrafx", 2, { "hucard:NTSC-J": 2 }, null, null],
   ];
   for (const vw of [320, 390, 1024, 1440]) {
     const page = await signIn(user, vw);
@@ -477,7 +490,7 @@ async function regional(user) {
       // Two kinds on one platform's shelf: each at its real size relative to the other, as on a shelf of mixed systems.
       const heights = await page.$$eval("main .cabinet-grid [data-media]", (els) => els.map((e) => [e.dataset.media.split(":")[0], (e.querySelector("img") ?? e).getBoundingClientRect().height]));
       const h = (kind) => Math.min(...heights.filter(([k]) => k === kind).map(([, v]) => v));
-      check(`${slug} ${vw}: the ${taller} stands taller than the ${shorter}, as in life`, h(taller) > h(shorter) * 1.03, `${h(taller).toFixed(1)} vs ${h(shorter).toFixed(1)}`);
+      if (taller) check(`${slug} ${vw}: the ${taller} stands taller than the ${shorter}, as in life`, h(taller) > h(shorter) * 1.03, `${h(taller).toFixed(1)} vs ${h(shorter).toFixed(1)}`);
       if (vw === 390 || vw === 1440) {
         const violations = await axe(page);
         check(`${slug} ${vw}: axe finds no WCAG 2.2 AA violations`, violations.length === 0, violations.join(", "));

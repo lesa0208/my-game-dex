@@ -93,6 +93,10 @@ function collections(): Collection[] {
       ["snes-pal", "SNES (PAL)", { kind: "snes-cart", region: "PAL" }],
       ["sfc", "Super Famicom", { kind: "snes-cart", region: "NTSC-J" }],
       ["snes-us", "SNES (North America)", { kind: "snes-cart", region: "NTSC-U" }],
+      ["nes", "NES Game Pak", { kind: "nes-cart", region: "NTSC-U" }],
+      ["famicom", "Famicom", { kind: "famicom-cart", region: "NTSC-J" }],
+      ["gc", "GameCube (North America, PAL)", { kind: "gc-case", region: "NTSC-U" }],
+      ["gc-jp", "GameCube (Japan)", { kind: "gc-jp-case", region: "NTSC-J" }],
       ["sgx", "SuperGrafx HuCard", { kind: "hucard", region: "NTSC-J" }],
     ] as const
   ).map(([key, system, media]) => ({ ...keepCase(md[0], `regional-${key}`, system, media), systemLabel: system }));

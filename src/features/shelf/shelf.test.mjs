@@ -110,8 +110,13 @@ test("a SNES copy's shell follows its recorded format, then its region", () => {
 });
 
 test("shells the art doesn't show are never substituted", () => {
-  assert.equal(physicalMedia("nes", "famicom-cartridge", "ntsc-j"), null, "a Famicom cartridge isn't an NES Game Pak");
-  assert.equal(physicalMedia("nes", "rom-cartridge", "ntsc-j"), null);
+  // V3.2b: the Famicom cartridge is its own kind, never the NES Game Pak, and the Game Pak never the Famicom.
+  assert.deepEqual(physicalMedia("nes", "famicom-cartridge", "ntsc-j"), { kind: "famicom-cart", region: "NTSC-J" }, "a Famicom cartridge isn't an NES Game Pak");
+  assert.deepEqual(physicalMedia("nes", "rom-cartridge", "ntsc-j"), { kind: "famicom-cart", region: "NTSC-J" });
+  assert.deepEqual(physicalMedia("nes", null, "ntsc-j"), { kind: "famicom-cart", region: "NTSC-J" });
+  assert.deepEqual(physicalMedia("nes", "nes-game-pak", "ntsc-j"), { kind: "nes-cart", region: "NTSC-U" }, "a recorded format wins over the region");
+  assert.equal(physicalMedia("nes", null, null), null, "an NES copy of no known region: the shells differ, so the placeholder");
+  assert.equal(physicalMedia("nes", "famicom-disk-card", "ntsc-j"), null, "a disk card is never drawn as a cartridge");
   assert.deepEqual(physicalMedia("nes", "nes-game-pak", "pal"), { kind: "nes-cart", region: "NTSC-U" });
   // V3.2: the Japanese Mega Drive cartridge and the North American Saturn long case are their own kinds, never the other regions' shells.
   assert.deepEqual(physicalMedia("mega-drive", "rom-cartridge", "ntsc-j"), { kind: "md-jp-cart", region: "NTSC-J" }, "Japanese Mega Drive shells differ");
@@ -122,8 +127,10 @@ test("shells the art doesn't show are never substituted", () => {
   assert.equal(physicalMedia("sega-saturn", "cd-rom", null), null);
   assert.equal(physicalMedia("sega-saturn", "cartridge", "ntsc-uc"), null, "only a CD is drawn in a Saturn case");
   assert.equal(physicalMedia("famicom-disk-system", "famicom-disk-card", "ntsc-j"), null);
-  // V3.1: Japanese GameCube games came in a much smaller case than the North American and PAL one drawn.
-  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j"), null, "Japanese GameCube cases differ");
+  // V3.2b: Japanese GameCube games came in a smaller package of their own, drawn as its own kind.
+  assert.deepEqual(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j"), { kind: "gc-jp-case", region: "NTSC-J" }, "Japanese GameCube cases differ");
+  assert.deepEqual(physicalMedia("gamecube", null, "ntsc-j"), { kind: "gc-jp-case", region: "NTSC-J" });
+  assert.equal(physicalMedia("gamecube", "dvd-rom", "ntsc-j"), null, "another disc is never drawn in the GameCube package");
   assert.equal(physicalMedia("gamecube", null, null), null, "a GameCube copy of no known region isn't given a case");
   assert.equal(physicalMedia("playstation-3", "blu-ray-disc", "pal"), null, "no Blu-ray case yet");
 });
@@ -152,7 +159,8 @@ test("V3.1: DVD-style keep cases for the PlayStation 2, Xbox, Xbox 360, GameCube
   assert.equal(physicalMedia("playstation-2", "dvd-rom", "pal").variant, undefined);
   assert.deepEqual(physicalMedia("playstation-2", "dvd-rom", "pal", "blue"), { kind: "ps2-case", region: "NTSC-U", variant: "blue" });
   assert.deepEqual(physicalMedia("xbox", "dvd-rom", "pal", "blue"), ntsc("xbox-case"), "a variant a platform's case doesn't have is ignored");
-  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j", "blue"), null, "a variant never makes up for a missing case");
+  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", null, "blue"), null, "a variant never makes up for a missing case");
+  assert.equal(physicalMedia("gamecube", "gamecube-game-disc", "ntsc-j", "blue").variant, undefined, "nor applies to a case that has none");
   // Each platform's shelf is framed for its case.
   assert.deepEqual(
     ["playstation-2", "xbox", "xbox-360", "gamecube", "wii", "wii-u"].map(shelfFrame),
@@ -433,8 +441,8 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   const drawn = (platform, counts) => lineup(platform, counts).media;
   assert.deepEqual(drawn("nes", {}), { kind: "nes-cart", region: "NTSC-U" });
   assert.deepEqual(drawn("nes", { pal: 2 }), { kind: "nes-cart", region: "NTSC-U" });
-  // A mostly Famicom collection: no accurate Famicom cartridge, so the neutral placeholder, never the NES Game Pak.
-  assert.equal(drawn("nes", { "ntsc-j": 3, pal: 1 }), null);
+  // V3.2b: a mostly Famicom collection's display is the Famicom cartridge, never the NES Game Pak.
+  assert.deepEqual(drawn("nes", { "ntsc-j": 3, pal: 1 }), { kind: "famicom-cart", region: "NTSC-J" });
   assert.deepEqual(drawn("mega-drive", { pal: 1 }), { kind: "md-cart", region: "NTSC-U" });
   // V3.2: a mostly Japanese Mega Drive collection's display is the Japanese cartridge.
   assert.deepEqual(drawn("mega-drive", { "ntsc-j": 1 }), { kind: "md-jp-cart", region: "NTSC-J" });
@@ -450,14 +458,19 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   // The PC Engine's display is its own medium, the HuCard, in every region (TurboChips are the same card).
   for (const counts of [{}, { "ntsc-uc": 3 }, { "ntsc-j": 1 }]) assert.deepEqual(drawn("pc-engine", counts), { kind: "hucard", region: "NTSC-J" });
   assert.equal(lineup("pc-engine").imageKind, "cartridge");
-  // Its copies are HuCards only when recorded as one: no format, or CD, is never guessed a HuCard.
-  assert.equal(physicalMedia("pc-engine", null, "ntsc-j"), null);
-  assert.equal(physicalMedia("pc-engine", "cd-rom", "ntsc-j"), null);
+  // V3.2b (approved rule): the HuCard is the only physical format of the PC Engine and the SuperGrafx, so a copy
+  // without a recorded format is drawn as one too, in every region; a recorded incompatible format never is, and the
+  // PC Engine CD-ROM² stays its own platform.
+  for (const platform of ["pc-engine", "supergrafx"]) {
+    for (const region of ["ntsc-j", "ntsc-uc", null]) {
+      assert.deepEqual(physicalMedia(platform, "hucard", region), { kind: "hucard", region: "NTSC-J" });
+      assert.deepEqual(physicalMedia(platform, null, region), { kind: "hucard", region: "NTSC-J" }, `${platform}: no recorded format is a HuCard`);
+    }
+    assert.equal(physicalMedia(platform, "cd-rom", "ntsc-j"), null, `${platform}: a recorded CD is never drawn as a HuCard`);
+    assert.equal(physicalMedia(platform, "rom-cartridge", "ntsc-j"), null, `${platform}: nor another cartridge`);
+  }
   assert.equal(physicalMedia("pc-engine-cd", "cd-rom", "ntsc-j"), null);
-  // V3.2: the SuperGrafx reuses the approved HuCard, by the same rule (recorded as a HuCard only).
-  assert.deepEqual(physicalMedia("supergrafx", "hucard", "ntsc-j"), { kind: "hucard", region: "NTSC-J" });
-  assert.equal(physicalMedia("supergrafx", null, "ntsc-j"), null, "the PC Engine's fallback policy: no recorded format, no HuCard");
-  assert.equal(physicalMedia("supergrafx", "cd-rom", "ntsc-j"), null);
+  assert.equal(physicalMedia("pc-engine-cd", null, "ntsc-j"), null, "the CD-ROM² platform is never given the HuCard");
   for (const counts of [{}, { "ntsc-j": 2 }]) assert.deepEqual(drawn("supergrafx", counts), { kind: "hucard", region: "NTSC-J" });
   assert.equal(shelfFrame("supergrafx"), "hucard");
   assert.equal(shelfFrame("pc-engine"), "hucard");
@@ -466,7 +479,9 @@ test("the featured lineup's shell is the collector's dominant region, else the p
   assert.deepEqual(drawn("playstation-2", { pal: 3 }), { kind: "ps2-case", region: "NTSC-U" });
   assert.equal(lineup("wii").imageKind, "case");
   assert.deepEqual(drawn("gamecube", {}), { kind: "gc-case", region: "NTSC-U" });
-  assert.equal(drawn("gamecube", { "ntsc-j": 2 }), null);
+  // V3.2b: a mostly Japanese GameCube collection's display is the Japanese package.
+  assert.deepEqual(drawn("gamecube", { "ntsc-j": 2 }), { kind: "gc-jp-case", region: "NTSC-J" });
+  assert.equal(lineup("gamecube", { "ntsc-j": 2 }).imageKind, "case");
   for (const platform of ["game-boy-color", "nintendo-ds", "playstation-3", "pc-engine-cd", "__proto__"]) {
     const other = lineup(platform, { pal: 1 });
     assert.equal(other.media, null);
@@ -516,8 +531,14 @@ test("V3.2: the regional variants' images match their manifest entries, with the
   const { default: sharp } = await import("sharp");
   const root = new URL("../../assets/collection/", import.meta.url);
   const { media } = JSON.parse(readFileSync(new URL("manifest.json", root), "utf8"));
-  // [name, width over height range]: the Japanese Mega Drive cartridge is landscape, the Saturn long case portrait.
-  for (const [name, [min, max]] of [["mega-drive-jp", [1.4, 1.55]], ["saturn-na", [0.64, 0.72]]]) {
+  // [name, width over height range]: the cartridges are landscape, the cases portrait. V3.2b: the Famicom cartridge
+  // near its real 108 × 69 mm, the Japanese GameCube package near its measured 106 × 148 mm.
+  for (const [name, [min, max]] of [
+    ["mega-drive-jp", [1.4, 1.55]],
+    ["saturn-na", [0.64, 0.72]],
+    ["famicom", [1.48, 1.6]],
+    ["gamecube-jp", [0.66, 0.73]],
+  ]) {
     const file = readFileSync(new URL(`media/${name}.webp`, root));
     const meta = await sharp(file).metadata();
     const entry = media[name];
@@ -532,6 +553,10 @@ test("V3.2: the regional variants' images match their manifest entries, with the
     assert.equal(alpha(0, 0) + alpha(info.width - 1, info.height - 1), 0, `${name}: transparent margins`);
     assert.equal(alpha(info.width >> 1, info.height >> 1), 255, `${name}: an opaque body`);
   }
-  // The references that weren't accepted (Famicom, Super Famicom, Japanese GameCube) left no image behind.
-  for (const name of ["famicom", "super-famicom", "gamecube-jp"]) assert.equal(media[name], undefined, `${name}: not in the manifest`);
+  // The Super Famicom reference wasn't needed (the PAL shell is the same moulding): it left no image behind.
+  assert.equal(media["super-famicom"], undefined, "super-famicom: not in the manifest");
+  // The Famicom artwork area has a real label's proportions (about 89.9 × 43.7 mm), so a real label scan fits it.
+  const fc = media.famicom;
+  const fcAspect = (fc.label.width * fc.width) / (fc.label.height * fc.height);
+  assert.ok(Math.abs(fcAspect / (89.9 / 43.7) - 1) < 0.02, `famicom: a real label's proportions (${fcAspect.toFixed(3)})`);
 });

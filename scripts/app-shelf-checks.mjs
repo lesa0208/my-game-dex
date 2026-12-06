@@ -207,14 +207,14 @@ async function regions() {
   await add(jp, release("Starfall Odyssey", "snes", "ntsc-j", "rom-cartridge"));
   await claim(jp, "Twin Harbor", "snes", "ntsc-j");
   await add(jp, release(WORLD, "snes", "ntsc-uc", "snes-game-pak-na"));
-  // And a Famicom-region NES copy: there's no accurate Famicom cartridge to show.
+  // And a Famicom-region NES copy: V3.2b draws it in the Famicom cartridge.
   await claim(jp, "Starfall Odyssey", "nes", "ntsc-j");
   const jpShelf = await jp.browser.get("/collection/systems/snes");
   check("a mostly Japanese collection gets Super Famicom cartridges, the claim counting", heroOf(jpShelf.html).includes('data-featured-shell="NTSC-J"') && shellsOf(jpShelf.html).join() === Array(7).fill("snes-cart:NTSC-J").join(), shellsOf(jpShelf.html).join());
   check("its slots keep their games for future artwork, with no title shown", featuredOf(jpShelf.html).join() === SNES_FEATURED.join() && silent(jpShelf.html));
   check("and its own copies drawn just as before", mediaOf(jpShelf.html).sort().join() === ["snes-cart:NTSC-J", "snes-cart:NTSC-J", "snes-cart:NTSC-U"].join() && plain(heroOf(jpShelf.html)).includes("3 Copies"));
   const famicom = await jp.browser.get("/collection/systems/nes");
-  check("a mostly Famicom NES collection gets the neutral placeholder, never the NES Game Pak", heroOf(famicom.html).includes('data-featured-shell="NTSC-J"') && shellsOf(famicom.html).join() === Array(7).fill("placeholder").join(), shellsOf(famicom.html).join());
+  check("a mostly Famicom NES collection gets the Famicom cartridge, never the NES Game Pak", heroOf(famicom.html).includes('data-featured-shell="NTSC-J"') && shellsOf(famicom.html).join() === Array(7).fill("famicom-cart:NTSC-J").join(), shellsOf(famicom.html).join());
 
   // A tie: one PAL and one North American copy; one of unknown region and a claim not sure of it don't count.
   const tie = await collector("sht");
@@ -261,7 +261,7 @@ async function small() {
   ids.famicom = await claim(user, "Starfall Odyssey", "nes", "ntsc-j");
   ids.nes = await claim(user, "Starfall Odyssey", "nes", "pal");
   ids.pce = await add(user, release("Twin Harbor", "pc-engine", "ntsc-j", "hucard"));
-  // A PC Engine copy whose format isn't recorded: never guessed a HuCard.
+  // A PC Engine copy whose format isn't recorded: V3.2b, a HuCard (the platform's only format).
   ids.pceClaim = await claim(user, "Twin Harbor", "pc-engine", "ntsc-j");
 
   const systems = await user.browser.get("/collection/systems");
@@ -329,9 +329,10 @@ async function small() {
   // V3.2: the North American copy has its own long case now.
   check("a Japanese Saturn copy gets the Saturn case; a North American one, the long case", mediaOf(saturn.html).includes("saturn-case:NTSC-J") && mediaOf(saturn.html).includes("saturn-long-case:NTSC-U") && !mediaOf(saturn.html).includes("placeholder"));
   const nes = await user.browser.get("/collection/systems/nes");
-  check("a Famicom-region NES copy is a placeholder; a PAL one, the NES Game Pak", mediaOf(nes.html).includes("placeholder") && mediaOf(nes.html).includes("nes-cart:NTSC-U"));
+  check("a Famicom-region NES copy gets the Famicom cartridge; a PAL one, the NES Game Pak", mediaOf(nes.html).includes("famicom-cart:NTSC-J") && mediaOf(nes.html).includes("nes-cart:NTSC-U") && !mediaOf(nes.html).includes("placeholder"));
   const pce = await user.browser.get("/collection/systems/pc-engine");
-  check("a HuCard copy is drawn as the HuCard; one without a recorded format, the placeholder", pce.response.status === 200 && shelfIds(pce.html).length === 2 && mediaOf(pce.html).sort().join() === "hucard:NTSC-J,placeholder", mediaOf(pce.html).join());
+  // V3.2b (approved): the HuCard is the PC Engine's only format, so a copy without a recorded one is a HuCard too.
+  check("a HuCard copy and one without a recorded format are both drawn as the HuCard", pce.response.status === 200 && shelfIds(pce.html).length === 2 && mediaOf(pce.html).sort().join() === "hucard:NTSC-J,hucard:NTSC-J", mediaOf(pce.html).join());
   // The HuCard copy's own media: the first data-media after its link on the shelf.
   const pceShelf = pce.html.replace(heroOf(pce.html), "");
   const hucardAt = pceShelf.indexOf(`href="/collection/${ids.pce}"`);

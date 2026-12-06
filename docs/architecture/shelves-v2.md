@@ -553,8 +553,9 @@ Noted during V3.1 (the DVD-style keep cases), accepted by the product owner as V
 
 Noted during V3.2 (regional variants), proposed as V6 items:
 
-- At small sizes, a blank Japanese Mega Drive cartridge (a black shell with a dark label recess) reads close to the neutral placeholder.
-- A platform shelf holding both regions' shells (Genesis and Japanese, or the Saturn's two cases) leaves the frame for the mixed sizing, so its rows differ slightly in height from a one-region shelf.
+- At small sizes, blank black cartridges (the Japanese Mega Drive's, V3.2b the Famicom's) read close to the neutral placeholder.
+- A platform shelf holding both regions' shells (Genesis and Japanese Mega Drive, the Saturn's two cases, V3.2b NES and Famicom, Western and Japanese GameCube) leaves the frame for the mixed sizing, so its rows differ slightly in height from a one-region shelf.
+- The Japanese GameCube package's blank sleeve is a flat dark grey, close to the Western GameCube case's tone, so on a mixed GameCube shelf the two tell apart mostly by size.
 - The Saturn long case (1.19 stages) rises a little higher than a keep case into Recently Added's upper padding.
 
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).

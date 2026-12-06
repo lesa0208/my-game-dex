@@ -11,6 +11,8 @@
 export type MediaKind =
   | "snes-cart"
   | "nes-cart"
+  | "famicom-cart"
+  | "gc-jp-case"
   | "gb-cart"
   | "gba-cart"
   | "n64-cart"

@@ -189,6 +189,26 @@
         "width": 79.13,
         "height": 90.58
       }
+    },
+    "famicom": {
+      "width": 600,
+      "height": 391,
+      "label": {
+        "left": 15.39,
+        "top": 25.86,
+        "width": 68.7,
+        "height": 51.31
+      }
+    },
+    "gamecube-jp": {
+      "width": 422,
+      "height": 600,
+      "label": {
+        "left": 4.33,
+        "top": 5.95,
+        "width": 91.33,
+        "height": 89.87
+      }
     }
   }
 }

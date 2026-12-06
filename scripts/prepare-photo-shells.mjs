@@ -21,7 +21,7 @@
 // GameCube, the Saturn's "SEGA SATURN" band), so a full cover scan covers that band instead of
 // sitting under it. For a cartridge it is the whole label, including its printed header.
 //
-//   node scripts/prepare-photo-shells.mjs <batch> <path to design-references/v3/<batch>>
+//   node scripts/prepare-photo-shells.mjs <batch> <path to design-references/v3/<batch>> [model,model]
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -50,13 +50,21 @@ const BATCHES = {
     { file: "Photorealistic Wii Case Template.png", name: "wii", cover: [41, 61, 1000, 1412] },
     { file: "Blue Wii U-Style Game Case Template.png", name: "wii-u", cover: [41, 61, 1004, 1419] },
   ],
-  // V3.2. Not prepared, after review (physical-media-v3.md): the Famicom, Super Famicom and Japanese GameCube references.
+  // V3.2. Not prepared, after review (physical-media-v3.md): the first Famicom and Japanese GameCube references, and
+  // the Super Famicom one (the PAL shell is the same moulding). V3.2b: their replacements.
   "regional-variants": [
     { file: "Japanese Mega Drive Cartridge Render.png", name: "mega-drive-jp", cover: [163, 419, 957, 904] },
     { file: "Sega Saturn Longbox Case Mockup.png", name: "saturn-na", cover: [120, 47, 977, 1480] },
+    // The moulded recess (162–1398 × 265–775) is wider than a real Famicom label (about 89.9 × 43.7 mm, 2.06:1), so the
+    // artwork area is a real label's proportions at the recess's full height, centred in it.
+    { file: "famicom-front.png", name: "famicom", cover: [256, 265, 1305, 775] },
+    // The whole blank outer sleeve; the clear case shows above and below it.
+    { file: "gamecube-jp-fron.png", name: "gamecube-jp", cover: [78, 130, 984, 1398] },
   ],
 };
-const CASES = BATCHES[batch];
+/** Optional: only these models of the batch (comma-separated), so approved images aren't rewritten. */
+const only = process.argv[4]?.split(",") ?? null;
+const CASES = BATCHES[batch].filter((spec) => !only || only.includes(spec.name));
 
 /** The object's box: rows and columns where at least 30% of the span is solid. */
 function solidBox(data, W, H) {

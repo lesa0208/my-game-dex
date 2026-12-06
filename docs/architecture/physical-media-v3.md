@@ -5,7 +5,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | Batch | Scope | Status |
 | --- | --- | --- |
 | V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | approved (f6323fa), completed |
-| V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the SuperGrafx HuCard | ready for review |
+| V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | ready for final approval |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -73,7 +73,7 @@ Checked against references (Wikipedia's keep case and DVD case articles, collect
 | PlayStation 2 | 190 × 135 mm keep case | all | Black is the standard case. Navy blue cases appear in some later PAL releases and a few others, and Platinum releases differ. Colour can't be told from the region, so blue is drawn only from verified packaging. The early CD-ROM releases came in the same case. |
 | Xbox | 190 × 135 mm keep case, green | all | Green is the standard colour. North American Platinum Hits cases are silver, which isn't drawn. Whether the "XBOX" band is moulded on every real case, or printed on the cover, is **uncertain**. |
 | Xbox 360 | 190 × 135 mm keep case, green | all | The header band is printed on the insert, and a full cover scan includes it. |
-| GameCube | about 190 × 135 × 14 mm (North American and PAL) | North America, PAL | Japanese GameCube games came in their own case (DOL-007, a different design). Its size is **unconfirmed**: sources disagree (V3.2). It isn't drawn, so they get the placeholder, and so does a copy whose region isn't recorded. The North American size comes from a reproduction case listing: **approximately confirmed**. |
+| GameCube | about 190 × 135 × 14 mm (North American and PAL) | North America, PAL | Japanese GameCube games came in their own, smaller package (about 148 × 106 mm), drawn since V3.2b as `gc-jp-case`. A copy whose region isn't recorded gets the placeholder. The North American size comes from a reproduction case listing: **approximately confirmed**. |
 | Wii | 190 × 135 mm keep case, white | all | — |
 | Wii U | treated as a 190 × 135 mm keep case, blue | all | No reliable source gives the Wii U case's height: hobbyist sources disagree between Wii size and Blu-ray size (about 171 mm). The reference has a keep case's proportions, so it is drawn as one. **Uncertain.** |
 
@@ -88,7 +88,7 @@ A collector's box is never inferred: the shelf draws the platform's case for eve
 - its format is the platform's own disc (`dvd-rom`, plus `cd-rom` on the PS2; `gamecube-game-disc`; `wii-optical-disc`; `wii-u-optical-disc`), or no format is recorded;
 - its region is one the case is right for: every region for five platforms, and North America and PAL only for the GameCube.
 
-Anything else is the neutral placeholder: another disc, a Japanese GameCube copy, or a GameCube copy whose region isn't recorded.
+Anything else is the neutral placeholder: another disc, or a GameCube copy whose region isn't recorded (a Japanese GameCube copy has its own package since V3.2b).
 
 A packaging variant (`caseVariant`, only `"blue"` for the PS2) is drawn only when it is passed from verified packaging. The catalog doesn't record a case colour today, so production always draws the standard case.
 
@@ -163,7 +163,7 @@ Every renderer draws through `GameMedia` or `shellFor`: the cabinet, the wishlis
 ### Known limitations
 
 - **The Wii U case's real height is unconfirmed.** It is drawn as a 190 mm keep case.
-- **There is no Japanese GameCube case**, so those copies get the placeholder.
+- **There was no Japanese GameCube case** in V3.1; V3.2b added it.
 - **Packaging variants aren't recorded in the catalog** (case colour, Platinum Hits silver, PAL Platinum, Classics, special editions). The blue PS2 case is supported but never selected in production.
 - **The Xbox "XBOX" band** is moulded in the reference and kept (product decision). A cover scan that has its own printed header would sit under it; this is reevaluated once authentic approved artwork exists.
 - **The PS2's early Japanese CD-ROM packaging** isn't verified case by case.
@@ -171,50 +171,52 @@ Every renderer draws through `GameMedia` or `shellFor`: the cabinet, the wishlis
 
 ## V3.2: regional variants
 
+V3.2 was reviewed in two rounds. The first (96a3509) accepted two references and rejected two. V3.2b added the owner's replacements for the rejected two and the approved HuCard rule.
+
 ### Source assets and historical review
 
-The owner supplied five references in `design-references/v3/regional-variants/`, outside Git. They have descriptive names, so each was mapped by its content. The references are generated renders, not photographs of real items, so they were checked against collector and reference sources before any use.
+The owner supplied the references in `design-references/v3/regional-variants/`, outside Git. They have descriptive names, so each was mapped by its content. The references are generated renders, not photographs of real items, so they were checked against collector and reference sources before any use.
 
 | Reference file | Intended model | Verdict | Why |
 | --- | --- | --- | --- |
 | `Japanese Mega Drive Cartridge Render.png` | Japanese Mega Drive cartridge | **accepted** | Black shell with gripped sides and its own outline and locking tab: Japanese cartridges are a different, thicker shell than the Genesis and PAL one. The "MEGA DRIVE" header and red stripe are printed on the label, so they belong to the artwork area. |
 | `Sega Saturn Longbox Case Mockup.png` | North American Saturn long case | **accepted** | North American Saturn releases came in a long jewel case, around VHS-case height, apart from some bundled copies. The black hinge is the case. The white "SEGA SATURN" band is printed on the insert, on every North American cover. |
-| `Classic Nintendo Famicom Cartridge Render.png` | Famicom cartridge | **rejected** | The proportions are right: 1.59 against the real 108 × 69 mm, which is 1.57. But the shell is drawn in the console's cream-and-red scheme, with "FAMILY COMPUTER" and "Nintendo" moulded on its front and a red band across it. Those are the Famicom console's trim, not a cartridge's. Official cartridges came in many single plastic colours, so this one isn't a valid generic Famicom cartridge. |
-| `Super Famicom Cartridge Close-Up.png` | Super Famicom cartridge | **not integrated** | PAL and Super Famicom cartridges share one moulding; only the North American cartridge differs. The approved PAL shell is therefore already the accurate Super Famicom shell. Everything that tells this reference apart (the "Nintendo", "スーパーファミコン" and "SUPER FAMICOM" logos) is printed on the label, which is artwork. Replacing an approved, accurate asset would gain nothing. |
-| `Nintendo GameCube Japanese Case Template.png` | Japanese GameCube case | **rejected** | The construction and size can't be confirmed. The real case (DOL-007) is a different design from the North American one, and sources disagree on its size. The reference is a North American-style keep case. It also prints a CERO "A" rating, "1〜4人用" (players) and "アクション" (genre), which are one title's cover details. CERO ratings only began in 2002, after the GameCube's Japanese launch. They can't stand for every Japanese release. |
-
-**Replacements needed** (not generated; for the owner to source):
-
-- **Famicom cartridge:** a front view of a real Nintendo-style Famicom cartridge, about 108 × 69 mm. No console trim or moulded "FAMILY COMPUTER" text, in one plain shell colour, with the label recess measured.
-- **Japanese GameCube case:** a front view of the real DOL-007 case with measured dimensions and no title-specific print (rating, players, genre).
-
-Until then, Famicom-region NES copies and Japanese GameCube copies keep the neutral placeholder.
+| `Super Famicom Cartridge Close-Up.png` | Super Famicom cartridge | **not integrated** (approved) | PAL and Super Famicom cartridges share one moulding; only the North American cartridge differs. The approved PAL shell is therefore already the accurate Super Famicom shell. Everything that tells this reference apart (the "Nintendo", "スーパーファミコン" and "SUPER FAMICOM" logos) is printed on the label, which is artwork. |
+| `Classic Nintendo Famicom Cartridge Render.png` | Famicom cartridge | **rejected**, replaced in V3.2b | The proportions were right, but the shell was drawn in the Famicom console's cream-and-red trim, with "FAMILY COMPUTER" and "Nintendo" moulded on it and a red band across. |
+| `Nintendo GameCube Japanese Case Template.png` | Japanese GameCube case | **rejected**, replaced in V3.2b | A North American-style keep case, printed with one title's CERO "A" rating, player count and genre. CERO ratings only began in 2002, after the GameCube's Japanese launch. |
+| `famicom-front.png` (V3.2b) | Famicom cartridge | **accepted**, with one documented deviation | A single-colour black shell with moulded grip ridges, a recessed label area and a narrower connector tab, and no branding, stripe or label. Its proportions are 1.587 against the real cartridge's 108 × 69 mm (1.565), within 1.5%. Black stands for the cartridge, as the representative colour: official cartridges came in many colours, which nothing records. **Deviation:** the moulded recess is about 2.42:1, wider than a real Famicom label (about 89.9 × 43.7 mm, 2.06:1). The artwork area is therefore a real label's proportions at the recess's full height, centred in it, so a real label scan fits without cropping or stretching. |
+| `gamecube-jp-fron.png` (V3.2b; the file name lacks its last "t") | Japanese GameCube package | **accepted**, with one documented deviation | A clear plastic case in a blank paperboard outer sleeve, the clear case showing above and below it. There is no title art, rating, logo or text. Japanese single-disc packages measure about 147.9 × 105.9 × 15.3 mm (a caliper measurement; a protective case sold for them is 147 × 105 × 15 mm). That is much smaller than the 190 × 135 mm Western case, and the reference draws it at that size relative to the others. A 2001 report describes the Japanese package as a slipcase design, which this matches. No text source describes the construction in detail, so it is **consistent with the evidence but not independently confirmed**. **Deviation:** the reference is 0.685 wide for its height against the measured 0.716 (about 4% narrower); this is kept, not stretched. Two-disc packages are thicker (about 19.8 mm) but the same front size. |
 
 ### Preparation
 
-`scripts/prepare-photo-shells.mjs regional-variants <folder>` uses the V3.1 pipeline:
+`scripts/prepare-photo-shells.mjs regional-variants <folder> [model,…]` uses the V3.1 pipeline. V3.2b prepared only the two new models, so the approved images weren't rewritten.
 
-- the alpha was checked (real transparency); the Saturn's clear plastic is effectively opaque over the dark insert;
-- 19,000–25,000 faint fringe pixels were cleared per image, and 2,800–3,300 rim pixels took their nearest solid colour;
-- the shared 3% padding was added, the image fitted into 600 px, and written as WebP at quality 90.
+- The alpha was checked: real transparency. The Saturn's clear plastic and the Japanese GameCube's clear case are effectively opaque in the renders.
+- 19,000–29,000 faint fringe pixels were cleared per image, including the coloured specks under the Japanese GameCube package. Between 2,300 and 5,300 rim pixels took their nearest solid colour.
+- The shared 3% padding was added, the image fitted into 600 px, and written as WebP at quality 90.
 
 | Model | Image | Size | Object (w ÷ h) | Artwork area (left, top, width, height, % of image) | Area w ÷ h | Bottom pad (% of width) | Blank |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `mega-drive-jp` | 600 × 410 | 30 KB | 1.506 | 15.15, 13.59, 69.53, 62.18 (the whole label) | 1.637 | 2.80 | dark recess, as every cartridge label |
 | `saturn-na` | 411 × 600 | 24 KB | 0.666 | 13.76, 4.74, 79.13, 90.58 (the whole insert, the band included) | 0.598 | 4.16 | its own empty insert, the printed band showing |
+| `famicom` | 600 × 391 | 31 KB | 1.587 | 15.39, 25.86, 68.70, 51.31 (a real label's proportions, centred in the recess) | 2.057 | 2.82 | dark recess, as every cartridge label |
+| `gamecube-jp` | 422 × 600 | 16 KB | 0.685 | 4.33, 5.95, 91.33, 89.87 (the whole outer sleeve) | 0.715 | 4.03 | its own blank sleeve, as photographed |
 
 ### Kinds and sizes
 
-- **Each accepted model is a kind of its own:** `md-jp-cart` and `saturn-long-case`. They are not a regional shell of `md-cart` or `saturn-case`. A kind's frame is shared by all its shells, so adding them there would have widened every Mega Drive and Saturn frame, and the Genesis cartridges on approved shelves and on Recently Added would have changed size.
-- **Shelf heights**, by the square-root rule (Saturn case = 1, PlayStation case = 0.91). Real sizes aren't recorded, so both are **approximate**:
-  - Japanese Mega Drive cartridge **0.72**: at the Genesis cartridge's width its reference is about 12% taller, so 0.68 × √1.12.
-  - Saturn long case **1.19**: at a jewel case's 142 mm width its reference is about 213 mm tall, so 0.91 × √(213 / 125).
+- **Each model is a kind of its own:** `md-jp-cart`, `saturn-long-case`, `famicom-cart` and `gc-jp-case`. None is a regional shell of the Western kind. A kind's frame is shared by all its shells, so adding them there would have changed the frames, and the sizes, of approved shelves and of Recently Added.
+- **The Japanese GameCube package's object type is new:** `sleeved-case`, a clear case in a paperboard sleeve. Its artwork is printed on the outside, so a cover on it gets a paper sheen, not the clear-sleeve gloss the keep and jewel cases get.
+- **Shelf heights**, by the square-root rule (Saturn case = 1, PlayStation case = 0.91):
+  - Japanese Mega Drive cartridge **0.72**, approximate: at the Genesis cartridge's width its reference is about 12% taller, so 0.68 × √1.12.
+  - Saturn long case **1.19**, approximate: at a jewel case's 142 mm width its reference is about 213 mm tall, so 0.91 × √(213 / 125).
+  - Famicom cartridge **0.68**, from its real 69 mm height: 0.91 × √(69 / 125).
+  - Japanese GameCube package **0.99**, from its measured 148 mm height: 0.91 × √(148 / 125).
 - **The frame a platform's shelf uses** comes from `frameFor` in `media-shells.ts`:
   - the platform's frame when every drawn copy is of its kind, so those shelves are unchanged;
   - the other kind when every copy is of that kind (a shelf of Japanese cartridges only);
   - no frame when both kinds are on one shelf: each stands at its real size relative to the other, as on a shelf of mixed systems.
 - **Recently Added** frames each item by its own kind.
-- **The Game Details hero** uses the shelves' rule for the game's region where it decides a shell (a Japanese Mega Drive game, a North American Saturn game). Every other hero is unchanged.
+- **The Game Details hero** uses the shelves' rule for the game's region where it decides a shell (a Japanese Mega Drive, Famicom or GameCube game, a North American Saturn game). Every other hero is unchanged.
 
 ### Selection rules
 
@@ -227,34 +229,47 @@ Until then, Famicom-region NES copies and Japanese GameCube copies keep the neut
 | Saturn | CD (or none), North America | `saturn-long-case` (new) |
 | Saturn | no recorded region | placeholder (unchanged) |
 | SNES | NTSC-J | the PAL shell, the same moulding as the Super Famicom (unchanged; no longer called an approximation) |
-| NES | `famicom-cartridge`, or a generic cartridge in Japan | placeholder (unchanged; no accepted Famicom model) |
-| GameCube | Japan | placeholder (unchanged; no accepted Japanese case) |
-| SuperGrafx | `hucard` | the approved HuCard (new; the asset is reused, not generated) |
-| SuperGrafx, PC Engine | no recorded format | placeholder (unchanged policy) |
+| NES | `nes-game-pak`, or a generic cartridge in North America or PAL | `nes-cart` (unchanged) |
+| NES | `famicom-cartridge`, or a generic cartridge (or none) in Japan | `famicom-cart` (new, V3.2b) |
+| NES | no recorded region | placeholder: the two shells differ (unchanged) |
+| GameCube | its disc (or none), North America or PAL | `gc-case` (unchanged) |
+| GameCube | its disc (or none), Japan | `gc-jp-case` (new, V3.2b) |
+| GameCube | no recorded region | placeholder (unchanged) |
+| PC Engine, SuperGrafx | `hucard`, or no recorded format | the approved HuCard (V3.2b, approved rule change) |
+| PC Engine, SuperGrafx | any other recorded format | placeholder: never overridden |
+| PC Engine CD-ROM² | anything | placeholder: a separate platform, never the HuCard |
 
-The featured display follows the same rules. A mostly Japanese Mega Drive collection shows the Japanese cartridge, and a North American Saturn collection shows the long case. The Saturn's default display stays the Japanese and PAL case.
+A recorded format always wins over the region (an `nes-game-pak` copy is the NES Game Pak whatever its region).
 
-### SuperGrafx and the PC Engine without a format
+The featured display follows the same rules:
 
-- **The catalog's constraints:** `pc-engine` and `supergrafx` each allow exactly one media format, `hucard` (`platform_media_formats`). CD releases are the separate `pc-engine-cd` platform, and release formats are checked against the platform.
-- **What that means:** a release on either platform can only be a HuCard, so for releases a missing format would be unambiguous. An unidentified copy (a claim) records no format at all.
-- **Current policy kept:** the HuCard is drawn only when a record says `hucard`, so claims stay the placeholder.
-- **Product decision needed:** drawing every PC Engine and SuperGrafx copy as a HuCard would be safe by these constraints, but it is a fallback policy change. It needs the owner's approval and isn't made here.
+- A mostly Japanese Mega Drive, NES or GameCube collection shows the Japanese shell.
+- A North American Saturn collection shows the long case.
+- The PC Engine and SuperGrafx displays show the HuCard.
+- The Saturn's default display stays the Japanese and PAL case.
+
+### The HuCard rule for the PC Engine and the SuperGrafx
+
+- **The catalog's constraints:** `pc-engine` and `supergrafx` each allow exactly one media format, `hucard` (`platform_media_formats`, M1 reference seed). CD releases are the separate `pc-engine-cd` platform, and release formats are checked against the platform.
+- **The rule (approved in V3.2b):** a copy, claim, release or wish on either platform is drawn as the HuCard when its format is `hucard` or not recorded. An explicitly recorded other format is never overridden: it stays the placeholder.
+- **Where it lives:** in `physicalMedia` (`HUCARD_ONLY`), so every surface follows it.
+- **Untouched:** catalog records are neither changed nor backfilled, and nothing infers that a collector owns the HuCard's packaging.
 
 ### Artwork
 
 - **Eligibility:** the V3.1 rule is unchanged. The exact release's approved artwork, in its own region, fitting its artwork area, on a drawn shell only.
 - **Japanese Mega Drive:** the artwork area is the whole label, header and stripe included, so a real label scan covers the printed "MEGA DRIVE" header instead of duplicating it.
 - **Saturn long case:** the cover area is the whole insert, band included.
-- **Verification:** synthetic "TEST LABEL" fixtures checked placement on the Japanese and Genesis cartridges, both Saturn cases, the Super Famicom and the SuperGrafx HuCard.
-  - A square label was refused.
-  - Fixtures for a Famicom and a Japanese GameCube release were never drawn on their placeholders.
-- **Production:** no authentic artwork; D15 is unchanged.
+- **Famicom:** the artwork area has a real label's proportions.
+- **Japanese GameCube:** the cover area is the whole outer sleeve.
+- **Verification:** synthetic "TEST LABEL" fixtures (scratch only) checked placement on the Japanese and Genesis cartridges, both Saturn cases, the Super Famicom, the SuperGrafx HuCard, the Famicom cartridge and the Japanese GameCube sleeve. A square label was refused.
+- **Production:** no authentic artwork; D15 is unchanged. No IGDB cover is ever used as a label or cover.
 
 ### Known limitations
 
 - The Japanese Mega Drive cartridge's and the Saturn long case's real dimensions aren't measured; their shelf heights are approximate.
-- At small sizes a blank Japanese Mega Drive cartridge (a black shell with a dark recess) reads close to the neutral placeholder (V6).
-- Famicom and Japanese GameCube models need new, accurate references.
-- PC Engine and SuperGrafx copies without a recorded format stay the placeholder until the owner decides otherwise.
+- The Famicom reference's moulded recess is wider than a real label; the artwork area follows the real label, not the recess.
+- The Japanese GameCube reference is about 4% narrower than the measured package. Its construction matches a 2001 report but isn't confirmed by a detailed source.
+- Famicom cartridges came in many colours; black is the representative colour, never a claim about a release.
+- At small sizes, blank black cartridges (Japanese Mega Drive, Famicom) read close to the neutral placeholder (V6).
 - Some North American Saturn copies (console bundles) came in a standard jewel case. The long case is the platform's representative packaging, and it is marked so.
