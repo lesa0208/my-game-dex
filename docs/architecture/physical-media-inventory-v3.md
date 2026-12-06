@@ -30,7 +30,7 @@ Open points carried forward:
 - The Xbox embossed text and how it meets artwork.
 - No authentic artwork exists until D15 is resolved.
 
-**V3.2 (regional variants, with the V3.2b corrections; ready for final approval; [physical-media-v3.md](physical-media-v3.md)):**
+**V3.2 (regional variants, with the V3.2b corrections; approved and completed; [physical-media-v3.md](physical-media-v3.md)):**
 
 | Asset or rule | Kind | Platform | Regions drawn | Status |
 | --- | --- | --- | --- | --- |

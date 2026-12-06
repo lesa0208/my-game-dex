@@ -5,7 +5,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | Batch | Scope | Status |
 | --- | --- | --- |
 | V3.1 | DVD-style keep cases (PlayStation 2, Xbox, Xbox 360, GameCube, Wii, Wii U) and the shared model definitions | approved (f6323fa), completed |
-| V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | ready for final approval |
+| V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | approved (96a3509, V3.2b 2f540bb), completed |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -172,6 +172,8 @@ Every renderer draws through `GameMedia` or `shellFor`: the cabinet, the wishlis
 ## V3.2: regional variants
 
 V3.2 was reviewed in two rounds. The first (96a3509) accepted two references and rejected two. V3.2b added the owner's replacements for the rejected two and the approved HuCard rule.
+
+Product decisions (V3.2b approval): the Famicom cartridge, the Japanese GameCube package and the HuCard rule are accepted, with their documented deviations in proportions and construction; the regional selection rules are kept. No further visual corrections in V3.2: the remaining aesthetic points are in the V6 backlog (`shelves-v2.md`).
 
 ### Source assets and historical review
 
