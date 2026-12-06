@@ -1,17 +1,21 @@
 import type { StaticImageData } from "next/image";
 
 import manifest from "@/assets/collection/manifest.json";
+import famicom from "@/assets/collection/media/famicom.webp";
 import gameBoy from "@/assets/collection/media/game-boy.webp";
 import gamecube from "@/assets/collection/media/gamecube.webp";
+import gamecubeJp from "@/assets/collection/media/gamecube-jp.webp";
 import gba from "@/assets/collection/media/gba.webp";
 import hucard from "@/assets/collection/media/hucard.webp";
 import megaDrive from "@/assets/collection/media/mega-drive.webp";
+import megaDriveJp from "@/assets/collection/media/mega-drive-jp.webp";
 import n64 from "@/assets/collection/media/n64.webp";
 import nes from "@/assets/collection/media/nes.webp";
 import playstation from "@/assets/collection/media/playstation.webp";
 import ps2Black from "@/assets/collection/media/ps2-black.webp";
 import ps2Blue from "@/assets/collection/media/ps2-blue.webp";
 import saturn from "@/assets/collection/media/saturn.webp";
+import saturnNa from "@/assets/collection/media/saturn-na.webp";
 import snesNtscU from "@/assets/collection/media/snes-ntsc-u.webp";
 import snesPal from "@/assets/collection/media/snes-pal.webp";
 import wii from "@/assets/collection/media/wii.webp";
@@ -27,8 +31,9 @@ import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shel
 //
 // The images: cartridges derived from the owner's references and disc cases drawn as exact
 // front-view geometry (scripts/derive-collection-art.mjs), the PC Engine HuCard drawn as exact
-// geometry (scripts/lib/hucard-shell.mjs), and the DVD-style keep cases prepared from the
-// owner's photographic references (scripts/prepare-keep-cases.mjs). The scripts write each
+// geometry (scripts/lib/hucard-shell.mjs), and the DVD-style keep cases (V3.1) and regional
+// variants (V3.2) prepared from the owner's photographic references
+// (scripts/prepare-photo-shells.mjs). The scripts write each
 // image's size and its artwork area (a cartridge's label recess, a case's front cover) to
 // manifest.json as percentages of the image. A release's approved artwork is a separate layer
 // over that area (game-media.tsx).
@@ -40,8 +45,11 @@ import type { CaseVariant, DrawnMedia, MediaKind, Region } from "@/features/shel
 /** One shell image, by its manifest key. */
 type ShellKey = keyof typeof manifest.media;
 
-/** What the physical object is: drawn loose (a cartridge or card), or as its case. */
-export type MediaObject = "cartridge" | "card" | "jewel-case" | "keep-case";
+/**
+ * What the physical object is: drawn loose (a cartridge or card), or as its case. V3.2b: a
+ * "sleeved-case" is a clear plastic case in a paperboard outer sleeve (the Japanese GameCube's).
+ */
+export type MediaObject = "cartridge" | "card" | "jewel-case" | "keep-case" | "sleeved-case";
 
 type ShellSpec = {
   image: StaticImageData;
@@ -73,7 +81,18 @@ const SHELLS: Record<ShellKey, ShellSpec> = {
   "mega-drive": { image: megaDrive, radius: "2%", bottomPad: PAD, blank: "dark" },
   playstation: { image: playstation, radius: "0.5%", bottomPad: PAD, blank: "dark" },
   saturn: { image: saturn, radius: "0.5%", bottomPad: PAD, blank: "dark" },
-  // V3.1 keep cases: 3% of the image's height under the case (prepare-keep-cases.mjs prints it).
+  // V3.2 regional variants (prepare-photo-shells.mjs prints the pads). The Japanese Mega Drive's
+  // artwork area is the whole label, its printed header and stripe included, drawn blank as every
+  // cartridge label; the Saturn long case shows its own empty insert, with the "SEGA SATURN" band
+  // printed on every North American cover.
+  "mega-drive-jp": { image: megaDriveJp, radius: "2.5% / 4%", bottomPad: 2.8, blank: "dark" },
+  "saturn-na": { image: saturnNa, radius: "0.5%", bottomPad: 4.16, blank: "insert" },
+  // V3.2b: the Famicom cartridge's artwork area is a real label's proportions inside its wider moulded
+  // recess, drawn blank as every cartridge label; the Japanese GameCube's is its whole blank outer
+  // sleeve, shown as photographed.
+  famicom: { image: famicom, radius: "1.6% / 3%", bottomPad: 2.82, blank: "dark" },
+  "gamecube-jp": { image: gamecubeJp, radius: "0.4%", bottomPad: 4.03, blank: "insert" },
+  // V3.1 keep cases: 3% of the image's height under the case (prepare-photo-shells.mjs prints it).
   "ps2-black": { image: ps2Black, radius: INSERT_RADIUS, bottomPad: 3.9, blank: "insert" },
   "ps2-blue": { image: ps2Blue, radius: INSERT_RADIUS, bottomPad: 3.83, blank: "insert" },
   xbox: { image: xbox, radius: INSERT_RADIUS, bottomPad: 3.9, blank: "insert" },
@@ -117,12 +136,27 @@ const keepCase = (standard: ShellKey, variants?: KindSpec["shells"]["variants"])
 const KINDS: Record<MediaKind, KindSpec> = {
   "saturn-case": { object: "jewel-case", shells: { standard: "saturn" }, size: null, shelfHeight: 1, representative: false },
   "nes-cart": { object: "cartridge", shells: { standard: "nes" }, size: null, shelfHeight: 0.94, representative: false },
+  // V3.2b: the Famicom cartridge, 108 × 69 mm: 0.91 × √(69 / 125) = 0.68. Black is its representative
+  // colour; real cartridges came in many colours, which nothing records.
+  "famicom-cart": { object: "cartridge", shells: { standard: "famicom" }, size: { width: 108, height: 69 }, shelfHeight: 0.68, representative: true },
+  // V3.2b: the Japanese GameCube package, a clear case in a paperboard sleeve, measured at about
+  // 106 × 148 mm (a single-disc package): 0.91 × √(148 / 125) = 0.99.
+  "gc-jp-case": { object: "sleeved-case", shells: { standard: "gamecube-jp" }, size: { width: 106, height: 148 }, shelfHeight: 0.99, representative: true },
   "ps1-case": { object: "jewel-case", shells: { standard: "playstation" }, size: { width: 142, height: 125 }, shelfHeight: 0.91, representative: false },
-  // The North American cartridge is angular; PAL and Japanese copies share the rounded shell (the Japanese one is approximated by the PAL reference).
+  // The North American cartridge is angular; PAL and Super Famicom cartridges share one rounded shell
+  // (the same moulding: only their printed labels differ), so the PAL reference draws both (V3.2).
   "snes-cart": { object: "cartridge", shells: { standard: "snes-pal", regions: { "NTSC-U": "snes-ntsc-u" } }, size: null, shelfHeight: 0.75, representative: false },
   hucard: { object: "card", shells: { standard: "hucard" }, size: null, shelfHeight: 0.75, representative: false },
   "n64-cart": { object: "cartridge", shells: { standard: "n64" }, size: null, shelfHeight: 0.71, representative: false },
   "md-cart": { object: "cartridge", shells: { standard: "mega-drive" }, size: null, shelfHeight: 0.68, representative: false },
+  // V3.2: the Japanese Mega Drive cartridge, taller and thicker than the Genesis and PAL one. Its
+  // real size isn't recorded; at the Genesis cartridge's width its reference is about 12% taller,
+  // so 0.68 × √1.12 = 0.72 (physical-media-v3.md).
+  "md-jp-cart": { object: "cartridge", shells: { standard: "mega-drive-jp" }, size: null, shelfHeight: 0.72, representative: false },
+  // V3.2: the North American Saturn long case, which every North American release but a few
+  // bundled copies came in. Its exact size isn't confirmed: at a jewel case's 142 mm width its
+  // reference is about 213 mm tall, so 0.91 × √(213 / 125) = 1.19 (physical-media-v3.md).
+  "saturn-long-case": { object: "jewel-case", shells: { standard: "saturn-na" }, size: null, shelfHeight: 1.19, representative: true },
   "gb-cart": { object: "cartridge", shells: { standard: "game-boy" }, size: null, shelfHeight: 0.66, representative: false },
   "gba-cart": { object: "cartridge", shells: { standard: "gba" }, size: null, shelfHeight: 0.48, representative: false },
   // V3.1: DVD-style keep cases. The PlayStation 2's standard case is black; it is drawn blue only when its packaging is known to be.
@@ -145,6 +179,8 @@ export type Shell = {
   isCase: boolean;
   /** How the artwork area looks without approved artwork (see ShellSpec). */
   blank: ShellSpec["blank"];
+  /** The artwork sits under a clear plastic sleeve (a keep case's or a jewel case's insert), not on an outer paperboard sleeve. */
+  sleeve: boolean;
   /** The transparent margin under the object, as a percentage of the image's width. */
   bottomPad: number;
 };
@@ -170,8 +206,9 @@ export function shellFor(kind: MediaKind, region: Region, variant?: CaseVariant)
     image: spec.image,
     label: manifest.media[key].label,
     radius: spec.radius,
-    isCase: object === "jewel-case" || object === "keep-case",
+    isCase: object === "jewel-case" || object === "keep-case" || object === "sleeved-case",
     blank: spec.blank,
+    sleeve: spec.blank === "insert" && object !== "sleeved-case",
     bottomPad: spec.bottomPad,
   };
 }
@@ -213,6 +250,21 @@ const PLACEHOLDER_SHAPE = { height: 0.72, aspect: 1.3 };
 export function shelfShape(kind: MediaKind | null) {
   if (!kind) return PLACEHOLDER_SHAPE;
   return { height: KINDS[kind].shelfHeight, aspect: frameAspect(kind) };
+}
+
+/**
+ * The frame a platform's shelf draws its items in (V3.2). The platform's frame (`frame`, from
+ * shelfFrame) when every drawn item is of its kind, so those shelves are unchanged; the one other
+ * kind when all of them are of that kind (a shelf of Japanese Mega Drive cartridges); and none
+ * when they come in two kinds (Genesis and Japanese cartridges, or the Saturn's two cases), so each
+ * stands at its real size relative to the others, as on a shelf of mixed systems. A shelf with no
+ * frame (the wishlist's) keeps none.
+ */
+export function frameFor(frame: MediaKind | null, items: readonly { media: Pick<DrawnMedia, "kind"> | null }[]): MediaKind | null {
+  if (!frame) return null;
+  const kinds = new Set(items.flatMap((item) => (item.media ? [item.media.kind] : [])));
+  if (kinds.size === 0) return frame;
+  return kinds.size === 1 ? [...kinds][0]! : null;
 }
 
 /**

@@ -42,7 +42,8 @@ export function RecentlyAdded({ recent }: { recent: RecentGame[] | null }) {
               <ShelfBoard className="absolute inset-x-0 top-[calc(1.75rem+var(--stage))]" />
               <ul className="flex min-w-full justify-evenly gap-x-4 px-4 pt-7 pb-3 sm:gap-x-5 sm:px-6" data-recent-shelf="">
                 {recent.map(({ item, platform }) => {
-                  const frame = platform ? shelfFrame(platform.slug) : null;
+                  // The kind it's drawn in (V3.2: a Japanese Mega Drive cartridge isn't framed as a Genesis one), else the platform's frame.
+                  const frame = item.media?.kind ?? (platform ? shelfFrame(platform.slug) : null);
                   const { height, aspect } = shape(frame);
                   const facts = [platform?.shortName ?? null, item.region].filter(Boolean).join(" · ");
                   const width = `calc(var(--stage) * ${(height * aspect).toFixed(3)})`;

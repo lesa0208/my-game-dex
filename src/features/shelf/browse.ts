@@ -5,16 +5,21 @@
 /**
  * How a system's games are physically stored, which decides how they are drawn. A case's id
  * ends in "-case" (V3.1: the DVD-style keep cases of the PlayStation 2, Xbox, Xbox 360,
- * GameCube, Wii and Wii U).
+ * GameCube, Wii and Wii U). V3.2: the Japanese Mega Drive cartridge and the North American
+ * Saturn long case are kinds of their own, since their sizes differ from the other regions'.
  */
 export type MediaKind =
   | "snes-cart"
   | "nes-cart"
+  | "famicom-cart"
+  | "gc-jp-case"
   | "gb-cart"
   | "gba-cart"
   | "n64-cart"
   | "md-cart"
+  | "md-jp-cart"
   | "hucard"
+  | "saturn-long-case"
   | "ps1-case"
   | "saturn-case"
   | "ps2-case"

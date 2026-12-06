@@ -30,7 +30,21 @@ Open points carried forward:
 - The Xbox embossed text and how it meets artwork.
 - No authentic artwork exists until D15 is resolved.
 
-The sections below still describe the tree before V3.1. Their "missing" lists for these six platforms are superseded by the table above.
+**V3.2 (regional variants, with the V3.2b corrections; approved and completed; [physical-media-v3.md](physical-media-v3.md)):**
+
+| Asset or rule | Kind | Platform | Regions drawn | Status |
+| --- | --- | --- | --- | --- |
+| `mega-drive-jp.webp` | `md-jp-cart` | Mega Drive | Japan | integrated (approved); real size approximate |
+| `saturn-na.webp` | `saturn-long-case` | Saturn | North America | integrated (approved); real size approximate |
+| `famicom.webp` | `famicom-cart` | NES | Japan, or recorded as a Famicom cartridge | integrated (V3.2b); 108 × 69 mm; black as the representative colour; artwork area at real label proportions |
+| `gamecube-jp.webp` | `gc-jp-case` | GameCube | Japan | integrated (V3.2b); about 148 × 106 mm measured; reference about 4% narrower |
+| `hucard.webp` (reused) | `hucard` | PC Engine, SuperGrafx | recorded as HuCard, or no format recorded | integrated (approved rule) |
+| `snes-pal.webp` (unchanged) | `snes-cart` | SNES | Japan (Super Famicom) | the same moulding as PAL (approved) |
+| First Famicom and Japanese GameCube references | — | — | — | rejected; replaced by the V3.2b references above |
+
+**Coverage after V3.2:** 16 of 59 platforms have a drawn model: 9 before V3, 6 added in V3.1, and the SuperGrafx. Every regional row of section 4.4 is now resolved for the NES, Mega Drive, Saturn, SNES and GameCube. The ones still open are a region the `Region` type can't express, the PlayStation double-depth case, big-box packaging, and the PC Engine CD-ROM² (a separate platform).
+
+The sections below still describe the tree before V3.1. Their "missing" lists for these six platforms are superseded by the tables above.
 
 ---
 

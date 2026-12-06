@@ -280,9 +280,10 @@ try {
   {
     await releasesTab(desk, GAMES.turbo);
     check("NES Game Paks in North America and Europe: the NES shell", (await media(desk, ids.nesUs)) === "shell:nes-cart:NTSC-U" && (await media(desk, ids.nesEu)) === "shell:nes-cart:NTSC-U");
-    check("the Famicom cartridge: no drawn shell, so a plain neutral shape, never the NES one", (await media(desk, ids.fc)) === "placeholder" && (await facts(desk, ids.fc)).Format === "Famicom Cartridge");
+    check("the Famicom cartridge: its own Famicom shell (V3.2b), never the NES one", (await media(desk, ids.fc)) === "shell:famicom-cart:NTSC-J" && (await facts(desk, ids.fc)).Format === "Famicom Cartridge");
     check("Genesis and PAL Mega Drive: the Mega Drive shell", (await media(desk, ids.gen)) === "shell:md-cart:NTSC-U" && (await media(desk, ids.mdEu)) === "shell:md-cart:NTSC-U");
-    check("the Japanese Mega Drive cartridge: a plain shape, its shell isn't drawn", (await media(desk, ids.mdJp)) === "placeholder");
+    // V3.2: the Japanese cartridge has its own shell now, never the Genesis one.
+    check("the Japanese Mega Drive cartridge: its own Japanese shell", (await media(desk, ids.mdJp)) === "shell:md-jp-cart:NTSC-J");
     check("Mega Drive packaging as recorded: Plastic case", (await facts(desk, ids.gen)).Packaging === "Plastic case" && (await code(desk, ids.gen)) === "MK-ZZ01");
     check("the date at its recorded precision: 1991, June 1990, December 1989", (await facts(desk, ids.gen)).Released === "1991" && (await facts(desk, ids.nesUs)).Released === "June 1990" && (await facts(desk, ids.fc)).Released === "December 1989");
     check("a card with little recorded says only that: the PAL NES card", same(await facts(desk, ids.nesEu), { Format: "NES Game Pak", Packaging: "Cardboard box" }) && (await code(desk, ids.nesEu)) === "NES-ZZ-EEC");
@@ -310,7 +311,7 @@ try {
   {
     await releasesTab(desk, GAMES.loose);
     check("an unknown region says so: Region unknown", (await card(desk, ids.ps2).getByRole("heading").innerText()).includes("Region unknown"));
-    // V3.1: the PlayStation 2's keep case serves every region, so even an unknown one is drawn in it (a format with no drawn shell, the Famicom cartridge, is checked in 3).
+    // V3.1: the PlayStation 2's keep case serves every region, so even an unknown one is drawn in it (V3.2b: the Famicom cartridge, checked in 3, has its own shell too).
     check("a PlayStation 2 DVD of unknown region: the platform's keep case", (await media(desk, ids.ps2)) === "shell:ps2-case:NTSC-U");
     check("only what's recorded: the format, and packaging Unknown as an editor recorded it; no product code", same(await facts(desk, ids.ps2), { Format: "DVD-ROM", Packaging: "Unknown" }) && (await code(desk, ids.ps2)) === null);
     check("nothing else is shown or invented: no More details, no edition or variant", (await card(desk, ids.ps2).locator("[data-release-more]").count()) === 0 && (await card(desk, ids.ps2).locator("[data-release-edition], [data-release-variant]").count()) === 0);

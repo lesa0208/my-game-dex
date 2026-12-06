@@ -12,7 +12,7 @@ import { coverSize, igdbImageUrl, type ProviderImage } from "@/features/catalog/
 import type { ReleasePicker } from "@/features/catalog/types";
 import { type GameImage, imageCaption, LICENSE_LABELS } from "@/features/media/game-images";
 import type { Region } from "@/features/shelf/browse";
-import { consoleFor, type gameOverview, shelfFrame } from "@/features/shelf/copies";
+import { consoleFor, type gameOverview, physicalMedia, shelfFrame } from "@/features/shelf/copies";
 import { cn } from "@/lib/utils";
 
 type Overview = ReturnType<typeof gameOverview>;
@@ -145,10 +145,14 @@ export function GameArtwork({
     );
   }
 
-  const frame = platform ? shelfFrame(platform.slug) : null;
-  const shell = frame ? shellFor(frame, SHELL_REGION[region ?? ""] ?? "NTSC-U") : null;
+  // The shell the shelves would draw for this platform and region where it decides one (V3.2: the
+  // Japanese Mega Drive cartridge, the North American Saturn long case), else the platform's frame.
+  const drawn = platform ? physicalMedia(platform.slug, null, region) : null;
+  const frame = drawn?.kind ?? (platform ? shelfFrame(platform.slug) : null);
+  const shell = frame ? shellFor(frame, drawn?.region ?? SHELL_REGION[region ?? ""] ?? "NTSC-U") : null;
   const noun = frame?.endsWith("case") ? "case" : "cartridge";
-  const tall = frame !== null && mediaObject(frame) === "keep-case";
+  // V3.1: a tall case (a keep case, V3.2 the Saturn long case) is sized by the stage's height.
+  const tall = frame !== null && shell !== null && (mediaObject(frame) === "keep-case" || shell.image.width / shell.image.height < 0.8);
   return (
     <figure className="flex flex-col items-center" data-game-image="none">
       <div className="relative flex aspect-[4/3] w-full items-center justify-center">

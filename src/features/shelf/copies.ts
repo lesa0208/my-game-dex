@@ -88,6 +88,7 @@ const FRAMES: Record<string, MediaKind> = {
   "game-boy-advance": "gba-cart",
   "mega-drive": "md-cart",
   "pc-engine": "hucard",
+  supergrafx: "hucard",
   playstation: "ps1-case",
   "sega-saturn": "saturn-case",
   "playstation-2": "ps2-case",
@@ -121,11 +122,15 @@ const KEEP_CASES: Readonly<Record<string, { kind: MediaKind; formats: readonly s
   "playstation-2": { kind: "ps2-case", formats: ["dvd-rom", "cd-rom"], regions: null, variants: ["blue"] },
   xbox: { kind: "xbox-case", formats: ["dvd-rom"], regions: null },
   "xbox-360": { kind: "x360-case", formats: ["dvd-rom"], regions: null },
-  // North American and PAL copies; Japanese GameCube games came in a much smaller case (about 149 × 107 mm), not drawn yet.
+  // North American and PAL copies. Japanese GameCube games came in their own, smaller package (a clear case in a
+  // paperboard sleeve, about 106 × 148 mm): V3.2b draws it as a kind of its own (JAPANESE_GAMECUBE below).
   gamecube: { kind: "gc-case", formats: ["gamecube-game-disc"], regions: [NORTH_AMERICA, PAL] },
   wii: { kind: "wii-case", formats: ["wii-optical-disc"], regions: null },
   "wii-u": { kind: "wiiu-case", formats: ["wii-u-optical-disc"], regions: null },
 };
+
+/** Platforms whose only physical format is the HuCard (M1 reference seed: platform_media_formats). */
+const HUCARD_ONLY: ReadonlySet<string> = new Set(["pc-engine", "supergrafx"]);
 
 /**
  * The shell a copy is drawn in, from its platform, its release's media format (null for
@@ -136,6 +141,12 @@ const KEEP_CASES: Readonly<Record<string, { kind: MediaKind; formats: readonly s
  */
 export function physicalMedia(platform: string, format: string | null, region: string | null, caseVariant: CaseVariant | null = null): Drawn | null {
   const generic = format === null || format === "rom-cartridge";
+  // V3.2b: a Japanese GameCube copy (its own disc, or no recorded format) in the Japanese package.
+  if (platform === "gamecube" && region === JAPAN && (format === null || format === "gamecube-game-disc")) return { kind: "gc-jp-case", region: "NTSC-J" };
+  // V3.2b (approved): on a platform whose only physical format is the HuCard (the catalog's platform_media_formats
+  // allows `hucard` alone on both), a copy without a recorded format is a HuCard too. Any other recorded format is
+  // never overridden; CD releases are the separate PC Engine CD-ROM² platform.
+  if (HUCARD_ONLY.has(platform)) return format === null || format === "hucard" ? { kind: "hucard", region: "NTSC-J" } : null;
   const keepCase = Object.hasOwn(KEEP_CASES, platform) ? KEEP_CASES[platform]! : null;
   if (keepCase) {
     if (format !== null && !keepCase.formats.includes(format)) return null;
@@ -154,9 +165,13 @@ export function physicalMedia(platform: string, format: string | null, region: s
       if (region === JAPAN) return { kind: "snes-cart", region: "NTSC-J" };
       return null;
     case "nes":
-      // The art is the 72-pin NES Game Pak; a Famicom cartridge (60-pin) looks different.
+      // The 72-pin NES Game Pak; V3.2b: the 60-pin Famicom cartridge, a different shell, for a copy
+      // recorded as one or a Japanese generic cartridge. No recorded region: the placeholder.
       if (format === "nes-game-pak") return { kind: "nes-cart", region: "NTSC-U" };
-      if (generic && (region === NORTH_AMERICA || region === PAL)) return { kind: "nes-cart", region: "NTSC-U" };
+      if (format === "famicom-cartridge") return { kind: "famicom-cart", region: "NTSC-J" };
+      if (!generic) return null;
+      if (region === NORTH_AMERICA || region === PAL) return { kind: "nes-cart", region: "NTSC-U" };
+      if (region === JAPAN) return { kind: "famicom-cart", region: "NTSC-J" };
       return null;
     case "nintendo-64":
       // One cartridge shell in every region.
@@ -167,18 +182,23 @@ export function physicalMedia(platform: string, format: string | null, region: s
       // One cartridge shell in every region.
       return format === null || format === "gba-game-pak" ? { kind: "gba-cart", region: "NTSC-U" } : null;
     case "mega-drive":
-      // The art is the Genesis and PAL shell; Japanese cartridges have a different one.
-      return generic && (region === NORTH_AMERICA || region === PAL) ? { kind: "md-cart", region: "NTSC-U" } : null;
-    case "pc-engine":
-      // Only a copy recorded as a HuCard (TurboChip in North America: the same card) is drawn as
-      // one; without a recorded format it stays the placeholder. CD releases are the separate
-      // PC Engine CD-ROM² platform.
-      return format === "hucard" ? { kind: "hucard", region: "NTSC-J" } : null;
+      // The Genesis and PAL shell; V3.2: the Japanese cartridge, a different and larger shell. A
+      // copy of no recorded region stays the placeholder: the two shells differ.
+      if (!generic) return null;
+      if (region === NORTH_AMERICA || region === PAL) return { kind: "md-cart", region: "NTSC-U" };
+      if (region === JAPAN) return { kind: "md-jp-cart", region: "NTSC-J" };
+      return null;
+    // The PC Engine and the SuperGrafx (HuCards; TurboChips in North America are the same card) are
+    // decided above, by HUCARD_ONLY.
     case "playstation":
       return format === null || format === "cd-rom" ? { kind: "ps1-case", region: "NTSC-U" } : null;
     case "sega-saturn":
-      // The art is the Japanese and PAL jewel case; North American copies came in a taller case.
-      return (format === null || format === "cd-rom") && (region === JAPAN || region === PAL) ? { kind: "saturn-case", region: "NTSC-J" } : null;
+      // The Japanese and PAL jewel case; V3.2: North American copies came in a long case of their
+      // own. A copy of no recorded region stays the placeholder: the cases differ.
+      if (format !== null && format !== "cd-rom") return null;
+      if (region === JAPAN || region === PAL) return { kind: "saturn-case", region: "NTSC-J" };
+      if (region === NORTH_AMERICA) return { kind: "saturn-long-case", region: "NTSC-U" };
+      return null;
     default:
       return null;
   }
