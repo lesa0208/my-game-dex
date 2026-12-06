@@ -8,7 +8,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.2 | Regional variants: the Japanese Mega Drive cartridge, the North American Saturn long case, the Famicom cartridge, the Japanese GameCube package, the HuCard for the PC Engine and SuperGrafx (V3.2b) | approved (96a3509, V3.2b 2f540bb), completed |
 | V3.3 | Blu-ray cases (PlayStation 3, 4 and 5, Xbox One, Xbox Series) | approved (276516d), completed |
 | V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | approved (7de3cec, with the Mega-CD fallback), completed |
-| V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | local, awaiting review |
+| V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | approved (47834e4), completed |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -434,7 +434,9 @@ A standard jewel case is 142 × 125 mm (1.136). Each cover area is the front ins
 
 ## V3.5: handheld physical media
 
-Product decisions (V3.5 brief):
+Product decisions (V3.5 brief; approved as 47834e4, with the visual limitations below accepted and left for V6):
+
+- **Permanent product rule.** The DS, 3DS, PSP, PS Vita, Switch and Switch 2 always show their retail case, whether or not the collector has the original packaging and whatever the copy's completeness. A later change must not switch them to bare cards or UMDs automatically.
 
 - **The six modern handhelds are always drawn in their retail case.** That covers the DS, 3DS, PSP, PS Vita, Switch and Switch 2. The case is drawn whatever the copy records: its completeness (loose, incomplete, complete, sealed), its condition, whether the box is owned, its region, and the medium inside (card, cartridge or UMD). They are never drawn as the bare card or UMD. The supplied card and UMD images are kept for later and aren't integrated.
 - **Showing the case is not an ownership claim.** Each case is marked representative, and the copy's completeness is unchanged.

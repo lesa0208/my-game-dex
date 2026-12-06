@@ -69,7 +69,7 @@ Not prepared: the supplied Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, 
 
 **Coverage after V3.4:** 29 of 59 platforms have a drawn model. Every CD platform in section 4.3 is resolved; authentic Mega-CD regional cases are a V6 item.
 
-**V3.5 (handheld media, awaiting review; [physical-media-v3.md](physical-media-v3.md)):**
+**V3.5 (handheld media, approved and completed; [physical-media-v3.md](physical-media-v3.md)):**
 
 | Asset | Kind | Platform | Regions drawn | Status |
 | --- | --- | --- | --- | --- |
