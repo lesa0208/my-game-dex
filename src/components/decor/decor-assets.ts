@@ -9,28 +9,30 @@ import plantTrailing from "@/assets/decor/decor-plant-trailing.webp";
 import wallFrame from "@/assets/decor/decor-wall-frame.webp";
 
 /**
- * V4.1b: the collector room's objects (scripts/prepare-decor-art.mjs). Each is a transparent
- * image of the object alone: its shadow, reflection and light are CSS layers.
+ * The collector room's objects (V4.1b, scripts/prepare-decor-art.mjs). Each is a transparent
+ * image of the object alone: its shadow, reflection and light are CSS layers. Since V4.1c a header
+ * uses only a few of them; the box stack and the small plant are in no composition now.
  */
 export type DecorAsset = "plant-trailing" | "desk-lamp" | "comics" | "plant-small" | "wall-frame" | "pixel-star" | "box-stack";
 
 export type DecorAssetInfo = {
   src: StaticImageData;
   /**
-   * How it meets the room: it stands on the board, hangs over the board's front edge (its pot
-   * stands on the board, the rest falls in front of the edge), or hangs on the wall above it.
+   * How it meets the room: it stands on the board; it hangs on the wall at the board's end (a
+   * wall planter, its vines falling down the wall and over the board's edge); or it hangs on the
+   * wall above the board (a frame).
    */
-  mount: "stand" | "drape" | "wall";
+  mount: "stand" | "hang" | "wall";
   /** Where its base touches the board, as fractions of its width from the left and the right. */
   foot: [number, number];
-  /** A drape: the share of its height below the pot's bottom. */
-  drape?: number;
+  /** A wall planter: the share of its height that falls below the board's top. */
+  below?: number;
   /** The light it gives: the desk lamp's warm cone, the pixel star's golden glow. */
   light?: "lamp" | "star";
 };
 
 export const DECOR_ASSETS: Record<DecorAsset, DecorAssetInfo> = {
-  "plant-trailing": { src: plantTrailing, mount: "drape", foot: [0.44, 0.13], drape: 0.487 },
+  "plant-trailing": { src: plantTrailing, mount: "hang", foot: [0.44, 0.13], below: 0.13 },
   "desk-lamp": { src: deskLamp, mount: "stand", foot: [0.37, 0.03], light: "lamp" },
   comics: { src: comicsStanding, mount: "stand", foot: [0.05, 0.05] },
   "plant-small": { src: plantSmall, mount: "stand", foot: [0.14, 0.14] },
@@ -39,5 +41,5 @@ export const DECOR_ASSETS: Record<DecorAsset, DecorAssetInfo> = {
   "box-stack": { src: boxStack, mount: "stand", foot: [0.06, 0.03] },
 };
 
-/** The bulb under the desk lamp's shade, as fractions of the image (measured). */
+/** The bulb under the desk lamp's shade, as fractions of the image (measured; the shade faces left). */
 export const LAMP_BULB = { x: 0.355, y: 0.417 };

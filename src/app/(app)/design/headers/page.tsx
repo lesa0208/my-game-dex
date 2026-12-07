@@ -22,12 +22,12 @@ import { cn } from "@/lib/utils";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Collector room headers prototype (V4.1b)",
+  title: "Collector room headers prototype (V4.1c)",
   robots: { index: false, follow: false },
 };
 
 /**
- * V4.1b: the collector room headers. My Systems above the existing system cards, the platform
+ * V4.1c: the collector room headers. My Systems above the existing system cards, the platform
  * collection hero (above the existing cabinet for the SNES), and the My Collection, Explore and
  * Wishlist headers, each standing on the V2 open shelf's top board. Sample data only (the shelf
  * preview's mock systems and games, or fixed sample counts), served only where sample data is
@@ -67,8 +67,8 @@ function platformExamples(): PlatformExample[] {
   };
   return [
     seeded("snes", "snes", "Above the existing game cabinet."),
-    seeded("playstation", "playstation", "A disc console: the same room, its own light colour."),
-    seeded("n64", "nintendo-64", "A wide console under the lamp."),
+    seeded("playstation", "playstation", "A disc console: the same room, its own logo on the neon sign."),
+    seeded("n64", "nintendo-64", "A wide console: it keeps its width beside the title."),
     seeded("game-boy", "game-boy", "A handheld: it stands a little lower than a home console."),
     {
       key: "playstation-5",
@@ -82,7 +82,7 @@ function platformExamples(): PlatformExample[] {
       slug: "colecovision",
       name: "ColecoVision",
       stats: platformStats(9, 9, 33),
-      note: "No console illustration: the lamp lights the comics, and the sign carries the logo.",
+      note: "No console illustration: the lamp turns to light the comics, and the sign carries the logo.",
     },
     {
       key: "odyssey-2",
@@ -143,7 +143,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-highlight/25 bg-highlight/5 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
         <FlaskConical aria-hidden="true" className="mt-px size-4 shrink-0 text-highlight" />
         <span>
-          <strong className="font-medium text-foreground">V4.1b visual prototype.</strong> Headers standing on the existing top board, with the room&apos;s
+          <strong className="font-medium text-foreground">V4.1c visual prototype.</strong> Headers standing on the existing top board, with the room&apos;s
           objects around them. The numbers come from the shelf preview&apos;s sample data or are fixed samples: not your collection and not catalog data. No
           page of the app uses them yet.
         </span>
@@ -200,7 +200,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       )}
 
       {show("collection") ? (
-        <Section id="collection" title="Page header: My Collection" note="The desk lamp lights the boxes and comics at its left." wide>
+        <Section id="collection" title="Page header: My Collection" note="The framed picture, lit by the desk lamp beside it." wide>
           <DecorHeaderShelf>
             <DecorativeHeader scene="collection" as="h3" title="My Collection" subtitle="Every copy in your collection" stats={collectionStats} />
           </DecorHeaderShelf>
@@ -208,7 +208,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       ) : null}
 
       {show("explore") ? (
-        <Section id="explore" title="Page header: Explore" note="The page's own search form stays under the title; the objects stand clear of it.">
+        <Section id="explore" title="Page header: Explore" note="The page's own search form stays under the title; one picture and the planter stand clear of it.">
           <DecorHeaderShelf>
             <DecorativeHeader scene="explore" as="h3" title="Explore" subtitle="Find a game for your collection, or browse a system.">
               <CatalogSearchForm query="" platform={null} platforms={samplePlatforms()} />
@@ -226,7 +226,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       ) : null}
 
       {show("any-platform") ? (
-        <Section id="any-platform" title="Any platform: one component, the platform's own console, logo and light" wide>
+        <Section id="any-platform" title="Any platform: one component, the platform's own console and logo" wide>
           <form action="/design/headers" className="mb-4 flex flex-wrap items-end gap-2">
             {only ? <input type="hidden" name="only" value={only} /> : null}
             <label className="grid gap-1 text-xs text-muted-foreground">
