@@ -1715,3 +1715,393 @@
     transition: none !important;
   }
 }
+
+/*
+ * V4.1 decorative headers (prototype, src/components/decor/decorative-header.tsx). Objects
+ * standing on the V2 open shelf's top board (.open-shelf-heading), each part its own layer:
+ *   light    .decor-wash (warm, from above), .decor-backlight (the platform's glow, else violet)
+ *   title    .decor-title: A freestanding letters (-halo, -depth, -face) or the logo as a cut-out,
+ *            B .decor-sign (dark glass, -tube neon outline, lit letters, -feet, -spill, -pool),
+ *            C the title between .decor-objects
+ *   contact  .decor-contact (shadow on the wood), .decor-reflect (mirror image on the board's top)
+ * Sizes follow the header's own width (container units), so it fits any column. No animation.
+ */
+
+.decor-header {
+  --decor-glow: 167 139 250;
+  --decor-obj-h: clamp(54px, 11cqi, 118px); /* a console's height on the board */
+  --decor-shell-u: clamp(38px, 7cqi, 76px); /* one shelf-height unit of a shell */
+  container-type: inline-size;
+  position: relative;
+  padding-top: clamp(10px, 2vw, 30px);
+}
+
+.decor-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(12px, 3cqi, 40px);
+  padding-inline: clamp(2px, 1.6cqi, 22px);
+}
+
+.decor-header[data-concept="display"] .decor-stage {
+  justify-content: center;
+}
+
+.decor-title-block {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.decor-header[data-concept="display"] .decor-title-block {
+  align-items: center;
+  text-align: center;
+}
+
+/* --- Light ----------------------------------------------------------------------------- */
+
+/* Wider than the header and up to the wall's edge (which clips it), so it has no edge of its own. */
+.decor-wash {
+  position: absolute;
+  inset: -40px calc(-1 * var(--overhang, 0px)) 0;
+  pointer-events: none;
+  background: radial-gradient(42% 100% at 26% 0%, rgb(255 160 70 / 13%), rgb(255 160 70 / 4%) 50%, rgb(255 160 70 / 0%) 76%);
+  mix-blend-mode: screen;
+}
+
+.decor-header[data-concept="display"] .decor-wash {
+  background: radial-gradient(42% 100% at 50% 0%, rgb(255 160 70 / 13%), rgb(255 160 70 / 4%) 50%, rgb(255 160 70 / 0%) 76%);
+}
+
+.decor-backlight {
+  position: absolute;
+  inset: -34% -16% -6%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(50% 58% at 50% 58%, rgb(var(--decor-glow) / 20%), rgb(var(--decor-glow) / 6%) 55%, rgb(var(--decor-glow) / 0%) 78%);
+  mix-blend-mode: screen;
+}
+
+.decor-subtitle {
+  position: relative;
+  margin: 0 0 clamp(4px, 0.8cqi, 9px);
+  font-size: clamp(12px, 1.5cqi, 15px);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: rgb(236 226 214 / 74%);
+}
+
+/* --- A: freestanding letters ------------------------------------------------------------ */
+
+.decor-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.decor-title-letters {
+  display: grid;
+  font-size: clamp(30px, 6.4cqi, 66px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+.decor-header[data-concept="display"] .decor-title-letters {
+  font-size: clamp(28px, 5.4cqi, 58px);
+}
+
+.decor-title-letters > .decor-letters-halo,
+.decor-title-letters > .decor-letters-depth,
+.decor-title-letters > .decor-letters-face {
+  grid-area: 1 / 1;
+}
+
+/* The light behind the letters, on the wall: they stand a little in front of it. */
+.decor-letters-halo {
+  color: rgb(var(--decor-glow));
+  opacity: 0.5;
+  filter: blur(14px);
+  transform: translateY(-0.08em) scale(1.02);
+  mix-blend-mode: screen;
+}
+
+/* The letters' depth, seen from just above: their top faces, lit warm, darker toward the back. */
+.decor-letters-depth {
+  color: #2e211b;
+  text-shadow:
+    0 -0.014em 0 #b08a6a,
+    0 -0.028em 0 #8f6f56,
+    0 -0.042em 0 #775c48,
+    0 -0.056em 0 #634c3c,
+    0 -0.07em 0 #523f32,
+    0 -0.084em 0 #443429,
+    0 -0.098em 0 #382b22,
+    0 -0.112em 0 #2d221b,
+    0 -0.13em 6px rgb(0 0 0 / 35%);
+}
+
+/* The face: satin metal, cool at the top, catching the shelf's warm light at the bottom. */
+.decor-letters-face {
+  position: relative;
+  background: linear-gradient(180deg, #fffaf2 0%, #efe5d8 30%, #cdbcab 47%, #9c8676 52%, #e7d3bb 70%, #ffbf82 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.5px rgb(255 238 214 / 30%);
+}
+
+/* The logo as a cut-out: the approved logo unchanged, given depth and a halo by shadows only. */
+.decor-title-logo {
+  display: block;
+}
+
+.decor-cutout {
+  display: block;
+}
+
+.decor-cutout-face {
+  display: block;
+  width: auto;
+  height: clamp(38px, 8.4cqi, 92px);
+  max-width: min(100%, 440px);
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 -1px 0 #4a382e) drop-shadow(0 -1px 0 #3a2b23) drop-shadow(0 -1px 0 #2b1f19) drop-shadow(0 0 16px rgb(var(--decor-glow) / 42%));
+}
+
+.decor-header[data-concept="display"] .decor-cutout-face {
+  object-position: center bottom;
+  height: clamp(34px, 7.2cqi, 80px);
+}
+
+/* --- Contact and reflection on the wood -------------------------------------------------- */
+
+.decor-contact {
+  position: absolute;
+  inset-inline: 3%;
+  bottom: 0;
+  z-index: -1;
+  height: clamp(6px, 1.1cqi, 11px);
+  translate: 0 50%;
+  pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 72%), rgb(0 0 0 / 0%));
+}
+
+/* The board's top in front of the object (as deep as the object sinks into it), holding its mirror image. */
+.decor-reflect {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: calc(var(--board-top) * var(--sink));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.decor-reflect-image {
+  display: grid;
+  transform: scaleY(-1);
+  transform-origin: top;
+  opacity: 0.24;
+  filter: blur(1px);
+  mask-image: linear-gradient(to top, rgb(0 0 0) 0%, rgb(0 0 0 / 0%) 30%);
+}
+
+.decor-reflect-image > * {
+  grid-area: 1 / 1;
+}
+
+/* --- B: the illuminated sign ------------------------------------------------------------- */
+
+.decor-sign-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding-bottom: clamp(5px, 0.8cqi, 9px); /* its feet */
+}
+
+.decor-sign {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(11px, 1.8cqi, 20px) clamp(16px, 3cqi, 34px) clamp(11px, 1.7cqi, 18px);
+  border-radius: clamp(12px, 1.6cqi, 18px);
+  background: linear-gradient(180deg, #241b2c, #130e18 68%, #0d0a11);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 -1px 0 rgb(0 0 0 / 60%),
+    0 0 0 1px rgb(0 0 0 / 55%),
+    0 14px 26px -10px rgb(0 0 0 / 85%);
+}
+
+/* The neon outline: a lit tube just inside the edge. */
+.decor-sign-tube {
+  position: absolute;
+  inset: clamp(4px, 0.65cqi, 7px);
+  border: 2px solid color-mix(in srgb, rgb(var(--decor-glow)) 62%, white);
+  border-radius: clamp(8px, 1.1cqi, 12px);
+  pointer-events: none;
+  box-shadow:
+    0 0 3px rgb(var(--decor-glow) / 90%),
+    0 0 12px rgb(var(--decor-glow) / 55%),
+    0 0 28px rgb(var(--decor-glow) / 28%),
+    inset 0 0 8px rgb(var(--decor-glow) / 42%);
+}
+
+/* The glass front's reflection. */
+.decor-sign-glass {
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(170deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%) 38%);
+}
+
+.decor-sign-title {
+  position: relative;
+  margin: 0;
+  font-size: clamp(24px, 4.6cqi, 46px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  color: #fff6ec;
+  text-shadow:
+    0 0 1px rgb(255 255 255 / 90%),
+    0 0 8px rgb(255 196 130 / 55%),
+    0 0 22px rgb(255 160 80 / 22%);
+}
+
+.decor-sign-title-logo {
+  line-height: 0;
+}
+
+.decor-sign-logo {
+  display: block;
+  width: auto;
+  height: clamp(32px, 6.2cqi, 64px);
+  max-width: min(64cqi, 380px);
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 0 6px rgb(255 255 255 / 16%));
+}
+
+.decor-sign-subtitle {
+  position: relative;
+  margin: clamp(3px, 0.6cqi, 6px) 0 0;
+  font-size: clamp(11px, 1.4cqi, 14px);
+  line-height: 1.3;
+  color: rgb(228 218 240 / 78%);
+}
+
+/* Two small standoffs it stands on. */
+.decor-sign-feet {
+  position: absolute;
+  inset-inline: 14%;
+  bottom: 0;
+  height: clamp(5px, 0.8cqi, 9px);
+  background:
+    linear-gradient(180deg, #2a1f1a, #120c0a) left / 9% 100% no-repeat,
+    linear-gradient(180deg, #2a1f1a, #120c0a) right / 9% 100% no-repeat;
+}
+
+/* Its light on the wall around it, and on the wood in front of it. */
+.decor-sign-spill {
+  position: absolute;
+  inset: -42% -22% -8%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 56%, rgb(var(--decor-glow) / 24%), rgb(var(--decor-glow) / 0%) 72%);
+  mix-blend-mode: screen;
+}
+
+.decor-sign-pool {
+  position: absolute;
+  inset-inline: -4%;
+  top: 100%;
+  height: calc(var(--board-top) * var(--sink) + var(--board-front) * 0.45);
+  pointer-events: none;
+  background: radial-gradient(50% 90% at 50% 0%, rgb(var(--decor-glow) / 42%), rgb(var(--decor-glow) / 0%) 80%);
+  mix-blend-mode: screen;
+}
+
+/* --- C: objects beside the title --------------------------------------------------------- */
+
+.decor-objects {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: clamp(6px, 1.4cqi, 16px);
+}
+
+.decor-object {
+  position: relative;
+}
+
+.decor-object-console {
+  width: calc(var(--decor-obj-h) * var(--object-aspect));
+}
+
+.decor-object-art {
+  width: 100%;
+  aspect-ratio: var(--object-aspect);
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 55%));
+}
+
+.decor-object-media {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(2px, 0.4cqi, 4px);
+}
+
+.decor-shell {
+  width: calc(var(--decor-shell-u) * var(--shell-w));
+}
+
+/* Narrower headers: the end objects go first, then the shells; a platform's console stays, smaller. */
+@container (width < 640px) {
+  .decor-objects[data-side="end"] {
+    display: none;
+  }
+}
+
+@container (width < 460px) {
+  .decor-stage {
+    --decor-obj-h: clamp(46px, 16cqi, 64px);
+  }
+  .decor-object-media {
+    display: none;
+  }
+}
+
+/* The header on its own top board, above content that isn't an open shelf (the cabinet). */
+.decor-header-shelf {
+  padding-bottom: clamp(14px, 1.8vw, 24px);
+}
+
+@media (forced-colors: active) {
+  .decor-letters-face {
+    background: none;
+    color: CanvasText;
+    -webkit-text-stroke: 0;
+  }
+  .decor-letters-depth,
+  .decor-letters-halo,
+  .decor-reflect,
+  .decor-backlight,
+  .decor-sign-spill,
+  .decor-sign-pool {
+    display: none;
+  }
+  .decor-sign-title {
+    color: CanvasText;
+    text-shadow: none;
+  }
+}
