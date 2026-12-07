@@ -73,7 +73,7 @@ export async function GameCopies({ gameId, title }: { gameId: string; title: str
             <li key={item.key} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-2.5" data-my-copy="">
               <div className="flex items-start gap-3">
                 <div className="w-12 shrink-0">
-                  <GameMedia media={item.media} blank={item.privateGame} seed={item.labelSeed} title={item.title} systemLabel={item.details.split(" · ")[0] ?? ""} sizes="48px" />
+                  <GameMedia media={item.media} blank={item.privateGame} label={item.label} seed={item.labelSeed} title={item.title} systemLabel={item.details.split(" · ")[0] ?? ""} sizes="48px" />
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-medium text-pretty">

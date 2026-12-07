@@ -96,7 +96,8 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   const heroCover = igdbImages.cover;
   // The hero's description preview: the catalog's own summary first, else IGDB's, credited.
   const heroDescription: HeroDescription | null = summary ? { text: summary, source: "catalog", url: null } : provider?.summary ? { text: provider.summary, source: "igdb", url: provider.url } : null;
-  const releaseRegion = picker.releases.find((r) => r.id === picker.selection.releaseId)?.region.code ?? null;
+  const selectedRelease = picker.releases.find((r) => r.id === picker.selection.releaseId) ?? null;
+  const releaseRegion = selectedRelease?.region.code ?? null;
   const regionName = options?.regions.find((r) => r.code === releaseRegion)?.label ?? null;
   const image = approvedImageFor({ game: picker.game.slug, platform: platformSlug, region: releaseRegion, release: picker.selection.releaseId });
   const publishers = new Set(all.releases.map((r) => r.publisherName));
@@ -214,6 +215,7 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
               cover={heroCover && provider ? { image: heroCover, url: provider.url } : null}
               providerKnown={Boolean(provider?.cover)}
               platform={platform}
+              release={selectedRelease}
               region={releaseRegion}
               regionName={regionName}
               title={picker.game.title}

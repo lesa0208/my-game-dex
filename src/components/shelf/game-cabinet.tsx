@@ -8,7 +8,7 @@ import type { MediaKind, ShelfItem } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
 import { GameMedia } from "./game-media";
-import { bottomPadFor, shelfShape } from "./media-shells";
+import { bottomPadFor, PAD, shelfShape } from "./media-shells";
 import { SHELF_TEXTURES, ShelfFixture, ShelfFooting, WoodBoard } from "./open-shelf";
 
 /**
@@ -37,11 +37,6 @@ export function GameCabinet({ children, className }: { children: React.ReactNode
 
 const NOT_RECORDED = "Not recorded";
 
-/**
- * The transparent margin under a placeholder, as a percentage of its width; a shell's own margin
- * is in its model (bottomPadFor, media-shells.ts).
- */
-const DEFAULT_SHELL_PAD = 2.83;
 
 /** What tells a copy apart from other copies of the same game: its region and completeness. */
 function copyDetail(item: ShelfItem) {
@@ -279,7 +274,7 @@ export function CabinetView({
     return (s.height * s.aspect) / widest;
   };
   const widthOf = (item: ShelfItem) => (frame ? undefined : `${share(item) * 100}%`);
-  const ownPad = (item: ShelfItem) => (item.media ? bottomPadFor(item.media) : DEFAULT_SHELL_PAD);
+  const ownPad = (item: ShelfItem) => (item.media ? bottomPadFor(item.media) : PAD);
   /** The shell's transparent bottom margin as a percentage of its bay's width (it is narrower on a mixed shelf). */
   const shellPad = (item: ShelfItem, framed: MediaKind | null) => (framed ? ownPad(item) : ownPad(item) * share(item)).toFixed(3);
   const physical = presentation === "physical";

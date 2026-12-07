@@ -1,6 +1,8 @@
 # Physical media models: inventory for V3
 
-**Status:** read-only planning document, 2026-12-05.
+**Status:** the V3 inventory; V3 is closed (V3.1–V3.7 completed). The final state at the close of V3 is the [final inventory (V3.7)](#final-inventory-v37) below; sections 1–6 are the planning baseline of 2026-12-05, superseded wherever they disagree with it.
+
+**Baseline status:** read-only planning document, 2026-12-05.
 **Source checked:** the repository at `187db43` (merge of PR #54), branch `v2-5-6-shelf-consolidation`. Every statement below was checked in that tree unless it is marked **uncertain**. Published pairings per platform come from a restored copy of the demo catalog (read-only query, 2026-12-05).
 
 **Since then (V3.1, [physical-media-v3.md](physical-media-v3.md)):**
@@ -115,6 +117,85 @@ The sections below still describe the tree before V3.1. Their "missing" lists fo
 
 ---
 
+## Final inventory (V3.7)
+
+The state at the close of V3, derived from the code (`physicalMedia`, `shelfFrame`, `KINDS`/`SHELLS` and the manifest), not from the planning sections below, which are the V3 baseline of 2026-12-05 and are superseded wherever they disagree.
+
+**Coverage:** 52 of 59 platforms have a drawn model (49 kinds, 54 shell images in `src/assets/collection/media/`). The other 7 always get the neutral placeholder. Accepted by the product owner; the missing models are V6 candidates, not V3 blockers.
+
+How to read it:
+
+- **Formats:** the catalog formats the platform allows (`platform_media_formats`). A copy with no recorded format is treated as the platform's own format, except where noted. A recorded format the rule doesn't name gets the fallback.
+- **Default:** what a record of no known region draws, and the platform's frame (its standard shell).
+- **Fallback:** the neutral placeholder on every surface (a plain format-shaped box on release cards).
+- **Artwork area:** where an approved label or cover goes, and how it looks blank: a label recess (dark or light), the case's own empty cover insert, or a dark cover under the case's clear sleeve.
+
+| Platform | Media kind | Asset | Regional variants | Formats | Default (no known region) | Fallback | Artwork area | Known limitations |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Nintendo Entertainment System | `nes-cart`, `famicom-cart` | `nes`, `famicom` | NES Game Pak (North America, PAL); Famicom cartridge (Japan) | `nes-game-pak`, `famicom-cartridge`, `rom-cartridge` (needs a region) | placeholder; frame `nes-cart` | other regions | label, dark | Famicom colours |
+| Super Nintendo Entertainment System | `snes-cart` | `snes-ntsc-u`, `snes-pal` | North American shell; PAL and Japanese shell | `snes-game-pak-na`, `snes-cartridge-jp-pal`, `rom-cartridge` (needs a region) | placeholder; frame `snes-cart` | other regions | label, dark | — |
+| Nintendo 64 | `n64-cart` | `n64` | one shell | `rom-cartridge` | `n64-cart` | other formats | label, dark | — |
+| GameCube | `gc-case`, `gc-jp-case` | `gamecube`, `gamecube-jp` | keep case (North America, PAL); Japanese package | `gamecube-game-disc` | placeholder; frame `gc-case` | other regions | cover insert | Japanese reference about 4% narrow |
+| Wii | `wii-case` | `wii` | one case | `wii-optical-disc` | `wii-case` | other formats | cover insert | — |
+| Wii U | `wiiu-case` | `wii-u` | one case | `wii-u-optical-disc` | `wiiu-case` | other formats | cover insert | height unconfirmed |
+| Nintendo Switch | `switch-case` | `switch` | one case (always) | any | `switch-case` | — | cover insert | North American red banner (V6) |
+| Nintendo Switch 2 | `switch2-case` | `switch-2` | one case (always) | any | `switch2-case` | — | cover insert | no console art |
+| Game Boy | `gb-cart` | `game-boy` | one shell | `game-boy-game-pak` | `gb-cart` | other formats | label, dark | — |
+| Game Boy Color | `gbc-cart` | `gbc-black`, `gbc-clear` | black standard; clear only from verified packaging (never selected yet) | `game-boy-game-pak` | `gbc-cart` (black) | other formats | label, dark | clear variant awaits data |
+| Game Boy Advance | `gba-cart` | `gba` | one shell | `gba-game-pak` | `gba-cart` | other formats | label, dark | — |
+| Nintendo DS | `ds-case` | `nintendo-ds` | one case (always) | any | `ds-case` | — | cover insert | black NA/JP, white, red cases; stretched reference (V6) |
+| Nintendo 3DS | `3ds-case` | `nintendo-3ds` | one case (always) | any | `3ds-case` | — | cover insert | red cases; stretched reference (V6) |
+| Virtual Boy | `vb-cart` | `virtual-boy` | one shell | `rom-cartridge` | `vb-cart` | other formats | label, dark | resampled reference |
+| Famicom Disk System | `fds-disk` | `famicom-disk` | disk card (Japan) | `famicom-disk-card` | `fds-disk` | other formats | label, light | size estimated; blue card (V6) |
+| Nintendo 64DD | — | — | — | `nintendo-64dd-disk` | placeholder | always | — | model deferred |
+| PlayStation | `ps1-case` | `playstation` | one case | `cd-rom` | `ps1-case` | other formats | label, dark | — |
+| PlayStation 2 | `ps2-case` | `ps2-black`, `ps2-blue` | black standard; blue only from verified packaging (never selected yet) | `dvd-rom`, `cd-rom` | `ps2-case` (black) | other formats | cover insert | early Japanese CD-ROM packaging |
+| PlayStation 3 | `ps3-case` | `ps3` | one case | `blu-ray-disc` | `ps3-case` | other formats | cover under sleeve, dark | header era |
+| PlayStation 4 | `ps4-case` | `ps4` | one case | `blu-ray-disc` | `ps4-case` | other formats | cover under sleeve, dark | — |
+| PlayStation 5 | `ps5-case` | `ps5` | one case | `ultra-hd-blu-ray` | `ps5-case` | other formats | cover insert | — |
+| PlayStation Portable | `psp-case` | `psp` | one case (always) | any | `psp-case` | — | cover insert | — |
+| PlayStation Vita | `vita-case` | `ps-vita` | one case (always) | any | `vita-case` | — | cover insert | — |
+| Xbox | `xbox-case` | `xbox` | one case | `dvd-rom` | `xbox-case` | other formats | cover insert | moulded XBOX band |
+| Xbox 360 | `x360-case` | `xbox-360` | one case | `dvd-rom` | `x360-case` | other formats | cover insert | — |
+| Xbox One | `xone-case` | `xbox-one` | one case | `blu-ray-disc` | `xone-case` | other formats | cover insert | — |
+| Xbox Series X\|S | `xseries-case` | `xbox-series` | one case | `ultra-hd-blu-ray` | `xseries-case` | other formats | cover insert | Series X header only |
+| SG-1000 | — | — | — | `rom-cartridge`, `sega-card` | placeholder | always | — | models deferred |
+| Master System | `sms-cart` | `master-system` | export cartridge (North America, PAL) | `rom-cartridge` (`sega-card`: fallback) | `sms-cart` (representative) | Japanese (Mark III) and Korean copies, Sega Cards | label, dark | resampled reference |
+| Mega Drive | `md-cart`, `md-jp-cart` | `mega-drive`, `mega-drive-jp` | Genesis and PAL; Japanese | `rom-cartridge` | placeholder; frame `md-cart` | other regions | label, dark | Japanese size estimated |
+| Mega-CD | `jewel-case` | `jewel-case` | generic jewel case (Japanese case; NA and PAL representative) | `cd-rom` | `jewel-case` | other formats | cover insert | NA and PAL case (V6) |
+| 32X | `32x-cart` | `sega-32x` | one shell | `rom-cartridge` | `32x-cart` | other formats | label, dark | resampled reference |
+| Saturn | `saturn-case`, `saturn-long-case` | `saturn`, `saturn-na` | jewel case (Japan, PAL); long case (North America) | `cd-rom` | placeholder; frame `saturn-case` | other regions | label, dark (long case: cover insert) | long case size estimated |
+| Dreamcast | `dc-case`, `jewel-case` | `dreamcast-na`, `dreamcast-jp`, `dreamcast-pal`, `jewel-case` | regional inserts (North America, Japan, PAL) | `gd-rom` | generic `jewel-case` (representative) | other formats | cover insert | PAL band inset |
+| Game Gear | `gg-cart` | `game-gear` | one shell | `rom-cartridge` | `gg-cart` | other formats | label, dark | size estimated |
+| Atari 2600 | `2600-cart` | `atari-2600` | one shell | `rom-cartridge` | `2600-cart` | other formats | label, dark | publishers' shells; resampled |
+| Atari 5200 | `5200-cart` | `atari-5200` | one shell | `rom-cartridge` | `5200-cart` | other formats | label, dark | resampled reference |
+| Atari 7800 | `7800-cart` | `atari-7800` | one shell | `rom-cartridge` | `7800-cart` | other formats | label, dark | resampled reference |
+| Atari Lynx | `lynx-cart` | `lynx` | one shell | `rom-cartridge` | `lynx-cart` | other formats | label, dark | size estimated |
+| Atari Jaguar | `jaguar-cart` | `atari-jaguar` | one shell | `rom-cartridge` | `jaguar-cart` | other formats | label, dark | resampled reference |
+| Atari Jaguar CD | `jewel-case` | `jewel-case` | generic jewel case | `jaguar-cd` | `jewel-case` | other formats | cover insert | generic case |
+| PC Engine | `hucard` | `hucard` | one card | `hucard` | `hucard` | other formats | label, light | — |
+| PC Engine SuperGrafx | `hucard` | `hucard` | one card | `hucard` | `hucard` | other formats | label, light | — |
+| PC Engine CD-ROM² | `jewel-case` | `jewel-case` | generic jewel case | `cd-rom` | `jewel-case` | other formats | cover insert | generic case |
+| PC-FX | `jewel-case` | `jewel-case` | generic jewel case | `cd-rom` | `jewel-case` | other formats | cover insert | generic case |
+| Neo Geo AES | `aes-cart` | `neo-geo-aes` | one shell | `rom-cartridge` (an MVS cartridge: fallback) | `aes-cart` | other formats | label, dark | label extent; resampled |
+| Neo Geo MVS | `mvs-cart` | `neo-geo-mvs` | one shell | `neo-geo-mvs-cartridge` (`rom-cartridge`: fallback) | `mvs-cart` | other formats | label, light | size estimated |
+| Neo Geo CD | `jewel-case` | `jewel-case` | generic jewel case | `cd-rom` | `jewel-case` | other formats | cover insert | generic case |
+| Neo Geo Pocket | `ngp-cart` | `neo-geo-pocket` | one shell | `rom-cartridge` | `ngp-cart` | other formats | label, dark | size estimated |
+| Neo Geo Pocket Color | `ngpc-cart` | `neo-geo-pocket-color` | one shell | `rom-cartridge` | `ngpc-cart` | other formats | label, dark | — |
+| WonderSwan | `ws-cart` | `wonderswan` | one shell | `rom-cartridge` | `ws-cart` | other formats | label, dark | size estimated; no console art |
+| WonderSwan Color | `wsc-cart` | `wonderswan-color` | one shell (clear) | `rom-cartridge` | `wsc-cart` | other formats | label, dark | colours; no console art |
+| 3DO | `jewel-case` | `jewel-case` | generic jewel case | `cd-rom` | `jewel-case` | other formats | cover insert | generic case |
+| CD-i | `jewel-case` | `jewel-case` | generic jewel case | `cd-i-disc` | `jewel-case` | other formats | cover insert | generic case |
+| Intellivision | — | — | — | `rom-cartridge` | placeholder | always | — | model deferred |
+| ColecoVision | — | — | — | `rom-cartridge` | placeholder | always | — | model deferred |
+| Odyssey² | — | — | — | `rom-cartridge` | placeholder | always | — | model deferred |
+| Vectrex | — | — | — | `rom-cartridge` | placeholder | always | — | model deferred |
+| Channel F | — | — | — | `videocart` | placeholder | always | — | model deferred |
+
+**Deferred models and variants (not V3 blockers):** the SG-1000 cartridge, the Sega Card, the Japanese Mark III and Master System cartridge, the Intellivision, ColecoVision, Odyssey² and Vectrex cartridges, the Channel F Videocart and the 64DD disk. See the consolidated V6 backlog in [physical-media-v3.md](physical-media-v3.md#v6-backlog-consolidated-from-v3).
+
+---
+
 ## 1. How shells work today
 
 ### 1.1 Purpose
@@ -180,6 +261,8 @@ Drawn in CSS by `GameMedia` in `src/components/shelf/game-media.tsx` (lines 92-1
 ---
 
 ## 2. Summary: every catalog platform
+
+> **Superseded baseline (2026-12-05, `187db43`).** "PH always" here predates V3.1–V3.6: 52 of these platforms now have a model. The current state is the [final inventory (V3.7)](#final-inventory-v37).
 
 **Platforms:** 59. Source: `supabase/migrations/20261105100100_m1_reference_seed.sql` (53 base platforms and 6 add-ons) plus `20261108100100_m5_neo_geo_mvs.sql` (1). The count and each platform's format links were confirmed with a read-only query on a freshly migrated local database.
 

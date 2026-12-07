@@ -8,7 +8,7 @@ import { getMyPreservedTitles } from "@/features/exclusion/queries";
 import { approvedLabelFor } from "@/features/media/registry";
 import { recessAspect } from "@/components/shelf/media-shells";
 
-import type { ConsoleKind, MediaKind, ShelfItem } from "./browse";
+import type { ConsoleKind, DrawnMedia, MediaKind, ShelfItem } from "./browse";
 import { consoleFor, copyItem, type CopyLabels, copyPlatform, regionOf, shelfFrame } from "./copies";
 
 // The signed-in collector's own shelves, read with their session through the existing
@@ -187,7 +187,7 @@ async function toItems(entries: CollectionEntry[]): Promise<ShelfItem[]> {
 
   return entries.map((entry) => {
     const item = copyItem(entry, { labels: LABELS, preservedTitle: titles.get(entry.id)?.title ?? null, copyNumber: numbers.get(entry.id) ?? null });
-    return { ...item, label: releaseLabel(entry, item) };
+    return { ...item, label: copyLabel(entry, item.media) };
   });
 }
 
@@ -197,14 +197,15 @@ async function toItems(entries: CollectionEntry[]): Promise<ShelfItem[]> {
  * that names its release and whose region is known can have one; an unidentified or private copy
  * never does, and nothing is inferred from the game. V3.1: every drawn shell is eligible, as on
  * the wishlist (the pilot was limited to the SNES cartridge here before), and the artwork must
- * fit the shell's artwork area (recessAspect) on both.
+ * fit the shell's artwork area (recessAspect) on both. V3.7: the one rule for a copy on every surface that draws it
+ * (its shelf, Recently Added, the game's copies, the collection list and the copy's own page).
  */
-function releaseLabel(entry: CollectionEntry, item: ShelfItem) {
+export function copyLabel(entry: Pick<CollectionEntry, "identity" | "release" | "claim" | "game">, media: DrawnMedia | null) {
   const region = regionOf(entry);
-  if (!item.media || item.privateGame || entry.identity !== "release" || !entry.release || !entry.game?.slug || !region) return null;
+  if (!media || entry.identity !== "release" || !entry.release || !entry.game?.slug || !region) return null;
   return approvedLabelFor(
     { game: entry.game.slug, platform: entry.release.platform.slug, region: region.code, release: entry.release.id },
-    recessAspect(item.media.kind, item.media.region, item.media.variant),
+    recessAspect(media.kind, media.region, media.variant),
   );
 }
 

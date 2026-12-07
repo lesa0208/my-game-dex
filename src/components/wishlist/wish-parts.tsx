@@ -1,6 +1,9 @@
 import { Flag, Info, Library, TriangleAlert } from "lucide-react";
 
 import { GameMedia } from "@/components/shelf/game-media";
+import { recessAspect } from "@/components/shelf/media-shells";
+import { approvedLabelFor } from "@/features/media/registry";
+import type { DrawnMedia } from "@/features/shelf/browse";
 import { physicalMedia } from "@/features/shelf/copies";
 import { levelLabel, levelOf, minimumLabel, ownedLine, priorityLabel, releaseFacts, stateNotice, targetLine } from "@/features/wishlist/format";
 import type { WishlistItem } from "@/features/wishlist/types";
@@ -20,11 +23,23 @@ export function wishMedia(item: Pick<WishlistItem, "kind" | "platform" | "region
   return physicalMedia(item.platform.slug, item.kind === "release" ? (item.release?.format?.code ?? null) : null, region);
 }
 
-/** The entry's media: its original shell (blank recess), or the neutral placeholder. */
+/**
+ * The approved label of an exact-release wish's release, in its shell's artwork area (recessAspect), or null. A
+ * platform or region wish never has one: a preference is never drawn as a release that may not exist. V3.7: the one
+ * rule for the cabinet, the list and the entry's page.
+ */
+export function wishLabel(item: Pick<WishlistItem, "kind" | "platform" | "region" | "release" | "game">, drawn: DrawnMedia | null) {
+  const region = item.region && item.region.code !== "unknown" ? item.region.code : null;
+  if (item.kind !== "release" || !drawn || !item.release || !item.platform || !item.game.slug || !region) return null;
+  return approvedLabelFor({ game: item.game.slug, platform: item.platform.slug, region, release: item.release.id }, recessAspect(drawn.kind, drawn.region, drawn.variant));
+}
+
+/** The entry's media: its original shell (its release's approved label, else a blank recess), or the neutral placeholder. */
 export function WishMedia({ item, sizes = "64px", className }: { item: WishlistItem; sizes?: string; className?: string }) {
+  const media = wishMedia(item);
   return (
     <div className={cn("shrink-0", className)}>
-      <GameMedia media={wishMedia(item)} seed={item.game.id} title={item.release?.local_title ?? item.game.title} systemLabel={item.platform?.short_name ?? ""} sizes={sizes} />
+      <GameMedia media={media} label={wishLabel(item, media)} seed={item.game.id} title={item.release?.local_title ?? item.game.title} systemLabel={item.platform?.short_name ?? ""} sizes={sizes} />
     </div>
   );
 }

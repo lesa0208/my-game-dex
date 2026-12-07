@@ -53,8 +53,9 @@ function labelFixtures(env: NodeJS.ProcessEnv = process.env): LabelFixtures | nu
 
 /**
  * The approved label of exactly this copy's release (labelImageFor), as the client draws it, or
- * null: then the shell keeps its usual label. Refused, never cropped or stretched, unless its
- * proportions fit the shell's recess (`recessAspect`, width over height).
+ * null: then the shell keeps its usual label. Refused unless its proportions fit the shell's recess
+ * (`recessAspect`, width over height, within labelFitsRecess's tolerance): never stretched, and cropped by
+ * at most that sliver.
  */
 export function approvedLabelFor(query: { game: string; platform: string; region: string; release: string }, recessAspect: number) {
   const test = labelFixtures();

@@ -13,6 +13,7 @@ import { MoveCopySection } from "@/components/collection/move-copy-section";
 import { RemoveCopyForm } from "@/components/collection/remove-copy-form";
 import { RemovePieceRecordForm } from "@/components/collection/remove-piece-record-form";
 import { GameMedia } from "@/components/shelf/game-media";
+import { copyLabel } from "@/features/shelf/collection";
 import { copyMedia } from "@/features/shelf/copies";
 import { PageLayout } from "@/components/layout/page-layout";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -147,6 +148,9 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
   const excluded = copy.status === "invalid" && !copy.release && !claim ? await getMyPreservedRelease(copy.id) : null;
   const preservedClaim = copy.status === "invalid" && claim ? await getMyPreservedClaim(copy.id) : null;
   const release = copy.release ?? excluded?.release ?? null;
+  // The copy's shell and its release's approved label, by the same rules as its shelf (V3.7).
+  const media = copyMedia({ release, claim: copy.claim });
+  const label = copyLabel({ ...copy, release }, media);
   const { game } = copy;
 
   // M12b: a copy awaiting approval, or not approved, may be of a game the catalog doesn't
@@ -235,9 +239,9 @@ async function CopyView({ params, searchParams }: { params: PageProps<"/collecti
       ) : null}
 
       <header className="flex gap-4">
-        {/* UX-7: the copy's original shell, its recess blank (no label art). */}
+        {/* UX-7: the copy's original shell, as on its shelf: its release's approved label (V3.7), else a blank recess. */}
         <div className="flex w-20 shrink-0 items-start justify-center pt-1">
-          <GameMedia media={copyMedia({ release, claim: copy.claim })} seed={copy.game?.id ?? copy.id} title={title} systemLabel={(release?.platform ?? copy.claim?.platform)?.short_name ?? ""} sizes="80px" />
+          <GameMedia media={media} label={label} seed={copy.game?.id ?? copy.id} title={title} systemLabel={(release?.platform ?? copy.claim?.platform)?.short_name ?? ""} sizes="80px" />
         </div>
         <div className="min-w-0 flex-1">
           <h1 id="copy-title" className="text-xl font-semibold tracking-tight text-pretty">

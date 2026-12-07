@@ -8,6 +8,7 @@ import { type CollectionParams, copyHref } from "@/features/collection/list-para
 import type { CopyNumber } from "@/features/collection/queries";
 import type { CollectionEntry } from "@/features/collection/types";
 import type { PreservedTitle } from "@/features/exclusion/queries";
+import { copyLabel } from "@/features/shelf/collection";
 import { copyMedia, copyPlatform } from "@/features/shelf/copies";
 
 const cardClassName =
@@ -36,11 +37,12 @@ function CopyRow({ item, number, preserved, params }: { item: CollectionEntry; n
   // A preserved copy's excluded release, as its owner may read it (M7b-2b).
   const release = claim ? null : (item.release ?? preserved ?? null);
   const title = item.game?.title ?? item.private_game?.title ?? preserved?.title ?? "Release no longer available";
+  const media = copyMedia(item);
   return (
     <Link href={copyHref(item.id, params)} className={cardClassName}>
-      {/* UX-7: the copy's original shell (its recess blank: no label art), as on its shelf. */}
+      {/* UX-7: the copy's original shell, as on its shelf: its release's approved label (V3.7), else a blank recess. */}
       <div className="flex w-14 shrink-0 items-start justify-center pt-0.5">
-        <GameMedia media={copyMedia(item)} seed={item.game?.id ?? item.id} title={title} systemLabel={copyPlatform(item)?.short_name ?? ""} sizes="56px" />
+        <GameMedia media={media} label={copyLabel(item, media)} seed={item.game?.id ?? item.id} title={title} systemLabel={copyPlatform(item)?.short_name ?? ""} sizes="56px" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="font-medium text-pretty">{title}</p>

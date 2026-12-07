@@ -1,13 +1,11 @@
 import { WISHLIST_CABINET } from "@/components/shelf/cabinet-presets";
 import { CabinetView } from "@/components/shelf/game-cabinet";
-import { recessAspect } from "@/components/shelf/media-shells";
 import type { ShelfItem } from "@/features/shelf/browse";
-import { approvedLabelFor } from "@/features/media/registry";
 import { minimumLabel, stateNotice, targetLine } from "@/features/wishlist/format";
 import { type WishlistParams, wishHref } from "@/features/wishlist/params";
 import type { WishlistItem } from "@/features/wishlist/types";
 
-import { wishMedia } from "./wish-parts";
+import { wishLabel, wishMedia } from "./wish-parts";
 
 // V2.4: the wishlist on the approved physical game cabinet (V2.3), in the collection's own
 // presentation: each wish's shell on the wood with its title, and the full title alone on hover
@@ -20,12 +18,6 @@ import { wishMedia } from "./wish-parts";
 // Nothing else is drawn: no target, minimum, priority or edition line (the list and each wish's
 // own page have them). A wish the collector already owns a qualifying copy of carries the
 // ownership star.
-
-const REGION_UNKNOWN = "unknown";
-
-function region(item: WishlistItem) {
-  return item.region && item.region.code !== REGION_UNKNOWN ? item.region.code : null;
-}
 
 /**
  * What the wish wants and its minimum, in words, for screen readers ("SNES, PAL, any edition,
@@ -50,11 +42,7 @@ export function ownsWish(item: Pick<WishlistItem, "owned">) {
 
 function shelfItem(item: WishlistItem, params: WishlistParams): ShelfItem {
   const drawn = wishMedia(item);
-  const exact = item.kind === "release";
-  const label =
-    exact && drawn && item.release && item.platform && item.game.slug && region(item)
-      ? approvedLabelFor({ game: item.game.slug, platform: item.platform.slug, region: region(item)!, release: item.release.id }, recessAspect(drawn.kind, drawn.region, drawn.variant))
-      : null;
+  const label = wishLabel(item, drawn);
   // Only what the cabinet draws and says: the shell, its label and the title, with the target in words.
   return {
     key: item.id,
@@ -73,7 +61,7 @@ function shelfItem(item: WishlistItem, params: WishlistParams): ShelfItem {
     note: null,
     format: null,
     label,
-    blank: !exact,
+    blank: item.kind !== "release",
     wanted: true,
     detailLabel: spokenTarget(item),
     systemLabel: item.platform?.short_name ?? "",

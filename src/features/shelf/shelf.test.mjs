@@ -822,3 +822,20 @@ test("V3.2 to V3.6: the regional variants', Blu-ray, jewel and handheld cases', 
     }
   }
 });
+
+test("V3.7: every platform's shelf frame is a shell its rule draws, and the 52 framed platforms are exactly the covered ones", () => {
+  const FRAMED = "3do atari-2600 atari-5200 atari-7800 atari-jaguar atari-jaguar-cd atari-lynx cd-i dreamcast famicom-disk-system game-boy game-boy-advance game-boy-color game-gear gamecube master-system mega-cd mega-drive neo-geo-aes neo-geo-cd neo-geo-mvs neo-geo-pocket neo-geo-pocket-color nes nintendo-3ds nintendo-64 nintendo-ds nintendo-switch nintendo-switch-2 pc-engine pc-engine-cd pc-fx playstation playstation-2 playstation-3 playstation-4 playstation-5 playstation-portable playstation-vita sega-32x sega-saturn snes supergrafx virtual-boy wii wii-u wonderswan wonderswan-color xbox xbox-360 xbox-one xbox-series".split(" ");
+  const UNCOVERED = ["sg-1000", "intellivision", "colecovision", "odyssey-2", "vectrex", "channel-f", "nintendo-64dd"];
+  assert.equal(FRAMED.length + UNCOVERED.length, 59);
+  for (const platform of FRAMED) {
+    const frame = shelfFrame(platform);
+    assert.ok(frame, `${platform} has a frame`);
+    // The frame is the platform's standard shell: one its rule returns for some region (or none).
+    const drawn = ["ntsc-uc", "pal", "ntsc-j", null].map((region) => physicalMedia(platform, null, region)?.kind ?? null);
+    assert.ok(drawn.includes(frame), `${platform}: frame ${frame} is drawn by its rule (${drawn.join()})`);
+  }
+  for (const platform of [...UNCOVERED, "__proto__", "constructor", "toString"]) {
+    assert.equal(shelfFrame(platform), null, `${platform} has no frame`);
+    for (const region of ["ntsc-uc", "pal", "ntsc-j", null]) assert.equal(physicalMedia(platform, null, region), null, `${platform} ${region}`);
+  }
+});

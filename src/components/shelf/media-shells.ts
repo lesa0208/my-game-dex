@@ -106,8 +106,8 @@ type ShellSpec = {
   sleeve?: boolean;
 };
 
-/** The default bottom margin of the derived cartridges and drawn disc cases. */
-const PAD = 2.83;
+/** The default bottom margin of the derived cartridges and drawn disc cases (and of the neutral placeholder). */
+export const PAD = 2.83;
 /** The keep cases' artwork-area rounding: the insert's nearly square corners. */
 const INSERT_RADIUS = "0.6% / 0.4%";
 
@@ -345,8 +345,6 @@ export type Shell = {
   label: { left: number; top: number; width: number; height: number };
   /** The artwork area's corner rounding, in CSS. */
   radius: string;
-  /** A disc case: its artwork sits behind clear plastic, so it gets a stronger sheen. */
-  isCase: boolean;
   /** How the artwork area looks without approved artwork (see ShellSpec). */
   blank: ShellSpec["blank"];
   /** The artwork sits under a clear plastic sleeve (a keep case's or a jewel case's insert), not on an outer paperboard sleeve. */
@@ -376,7 +374,6 @@ export function shellFor(kind: MediaKind, region: Region, variant?: CaseVariant)
     image: spec.image,
     label: manifest.media[key].label,
     radius: spec.radius,
-    isCase: object === "jewel-case" || object === "keep-case" || object === "sleeved-case",
     blank: spec.blank,
     sleeve: spec.sleeve ?? (spec.blank === "insert" && object !== "sleeved-case"),
     bottomPad: spec.bottomPad,
@@ -391,11 +388,6 @@ export function mediaObject(kind: MediaKind): MediaObject {
 /** Whether the shell stands for the platform's standard packaging rather than this release's verified case. */
 export function isRepresentative(kind: MediaKind) {
   return KINDS[kind].representative;
-}
-
-/** The kind's real front size in millimetres, or null where it wasn't recorded. */
-export function physicalSize(kind: MediaKind) {
-  return KINDS[kind].size;
 }
 
 /** The transparent margin under a drawn item's shell, as a percentage of its image's width. */
@@ -413,8 +405,11 @@ export function recessAspect(kind: MediaKind, region: Region, variant?: CaseVari
   return (label.width * width) / (label.height * height);
 }
 
+/** The neutral placeholder's width over height when its shelf has no frame: a little wider than tall. */
+export const PLACEHOLDER_ASPECT = 1.3;
+
 /** A neutral placeholder (the shell isn't decided by the record): a mid-height box. */
-const PLACEHOLDER_SHAPE = { height: 0.72, aspect: 1.3 };
+const PLACEHOLDER_SHAPE = { height: 0.72, aspect: PLACEHOLDER_ASPECT };
 
 /** An item's relative height and its width over height on a shelf of mixed systems. */
 export function shelfShape(kind: MediaKind | null) {

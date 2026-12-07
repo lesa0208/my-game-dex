@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { DrawnMedia, MediaKind, ShelfLabel } from "@/features/shelf/browse";
 import { cn } from "@/lib/utils";
 
-import { frameAspect, isRepresentative, type Shell, shellFor } from "./media-shells";
+import { frameAspect, isRepresentative, PLACEHOLDER_ASPECT, type Shell, shellFor } from "./media-shells";
 
 // A game's physical media in two layers: the system's original shell, from the owner's
 // reference art (see media-shells.ts), and the label recess over it. UX-7 (product owner):
@@ -11,8 +11,8 @@ import { frameAspect, isRepresentative, type Shell, shellFor } from "./media-she
 // it is left blank, on every shell, as the SNES cartridge already was. No label art is ever
 // generated. A copy whose shell the record doesn't decide gets a neutral placeholder.
 
-/** The label recess left blank, as on a release card without approved artwork (release-card.tsx). */
-function BlankLabel({ radius, style, tone = "dark" }: { radius: string; style: React.CSSProperties; tone?: "dark" | "light" }) {
+/** The label recess left blank, in the shell's own tone: every surface that draws a shell (the Game Details hero and release cards too). */
+export function BlankLabel({ radius, style, tone = "dark" }: { radius: string; style: React.CSSProperties; tone?: "dark" | "light" }) {
   return (
     <div
       className={cn(
@@ -53,14 +53,11 @@ function ApprovedLabel({ label, shell, sizes, style }: { label: ShelfLabel; shel
   );
 }
 
-/** The placeholder's shape when its system has no shelf frame: a little wider than tall. */
-const PLACEHOLDER_ASPECT = 1.3;
-
 /**
  * A copy's physical media, sized by its parent's width: the original shell `media` names, with
  * its release's approved label in the recess, else a blank recess. When `media` is null (the
  * shell isn't decided by the record) it is a plain, neutral placeholder of the shelf's shape,
- * never a guessed shell. `seed`, `title` and `systemLabel` name the item for its callers;
+ * never a guessed shell (a representative model is physicalMedia's decision, copies.ts). `seed`, `title` and `systemLabel` name the item for its callers;
  * nothing of them is printed (UX-7). Decorative: callers give the accessible name. `sizes` is the rendered
  * width, for the image's responsive sources. `frame` stands it in a box shared by every
  * item on the shelf, so mixed shells line up. `interactive` gives it a soft glow on its

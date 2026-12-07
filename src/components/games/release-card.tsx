@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { editionText } from "@/components/catalog/release-picker";
 import { ConsoleArt } from "@/components/shelf/console-art";
+import { BlankLabel } from "@/components/shelf/game-media";
 import { shellFor } from "@/components/shelf/media-shells";
 import { regionLabel } from "@/features/catalog/format";
 import { releaseMoreFacts, releaseSummaryFacts } from "@/features/catalog/release-details";
@@ -62,17 +63,14 @@ export function ReleaseMedia({ release, image }: { release: PickerRelease; image
           <Image src={shell.image} alt="" sizes="(min-width: 640px) 13rem, 60vw" draggable={false} className="block h-auto w-full opacity-90 grayscale-[30%]" />
           {/* The label recess, blank: no title, no generated art, no words. A keep case shows its own empty insert. */}
           {shell.blank === "insert" ? null : (
-            <div
-              className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]"
-              style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%`, borderRadius: shell.radius }}
-            />
+            <BlankLabel radius={shell.radius} tone={shell.blank} style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%` }} />
           )}
         </div>
       </div>
     );
   }
-  // No drawn shell for this format (a Famicom cartridge, a DVD case…): a plain shape of the
-  // format's kind, never a guessed shell.
+  // No drawn shell for this release (a Japanese Master System cartridge, a Sega Card, a format the shelves don't
+  // draw): a plain shape of the format's kind, never a guessed shell.
   const disc = release.format?.category === "optical_disc";
   return (
     <div aria-hidden="true" className={stage} data-release-media="placeholder">
