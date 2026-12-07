@@ -10,7 +10,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | approved (7de3cec, with the Mega-CD fallback), completed |
 | V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | approved (47834e4), completed |
 | V3.6 | Retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar cartridges and the Famicom Disk System's disk card | approved (85dba6c, with the Master System's representative default), completed |
-| V3.7 | Final integration: one rule, shell registry, renderer and label rule on every surface; permanent product rules; final inventory; consolidated V6 backlog | local, awaiting review |
+| V3.7 | Final integration: one rule, shell registry, renderer and label rule on every surface; permanent product rules; final inventory; consolidated V6 backlog | approved (a284409), completed |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -710,11 +710,13 @@ The behaviour of `physicalMedia` is unchanged: a snapshot of every platform × f
 1. CD, DVD and Blu-ray platforms show their representative case (jewel case, keep case, Blu-ray case), never a bare disc.
 2. The Nintendo DS, Nintendo 3DS, Nintendo Switch, Nintendo Switch 2, Sony PSP and PS Vita always show the retail case, never the bare game card or UMD.
 3. Retro cartridge platforms show their cartridge; the Famicom Disk System shows its disk card, and the PC Engine and SuperGrafx their HuCard.
-4. The drawn object is independent of a copy's completeness, condition and whether the collector has the original box.
+4. The drawn object is independent of a copy's completeness, condition and whether the collector has the original box. A drawn case or box is the platform's representative object, never a claim that the collector owns the original packaging.
 5. Collectors' data is never changed by how it is drawn.
 6. Regional and format variants are chosen only from recorded data (the release's format and region, or a copy's or wish's claimed region), or from a documented representative default: the platform's standard retail case (V3.5), the generic jewel case for the Dreamcast of no known region and for the Mega-CD outside Japan (V3.4), and the Master System's export cartridge for a copy, release or wish of no known region (V3.6). A representative model is never a claim about a release.
 7. An unsupported format, or a region with no model, gets the neutral placeholder.
 8. Missing artwork never shows an invented label or another release's cover: the artwork area stays blank (D15), a case shows its own empty insert.
+9. Every surface uses the one central model rule (`physicalMedia`), the shared shell registry and renderer, and the same label and artwork rules (see Surfaces); no platform or surface has its own.
+10. Artwork is drawn only when it is approved and belongs to that exact release, and fits the model's artwork area. D15 is unchanged.
 
 ### Surfaces
 
@@ -749,6 +751,14 @@ No artwork import, scraping or new source was started.
 
 - `shelf:test` (31): every rule; the V3.7 frame test over all 59 platforms; every image against its manifest.
 - The full V1–V3.6 regression, plus the V3.7 review suite (local review tooling, not in the repository): the same game and copy on every surface, mixed shelves of every media family, the hero and release cards with light labels, wrong-ratio test labels refused, blank and synthetic labels, desktop, tablet and mobile, hover, focus and axe.
+
+## V3 closed
+
+V3.1 to V3.7 are approved, merged and completed; the V3 milestone is closed. Final state:
+
+- 52 of 59 platforms drawn with a model; 54 physical media images; 49 media kinds.
+- Seven platforms deliberately keep the neutral placeholder (SG-1000, Intellivision, ColecoVision, Odyssey², Vectrex, Channel F, 64DD).
+- Every known visual and regional gap is in the V6 backlog below. No further models or model corrections are planned in V3.
 
 ## V6 backlog (consolidated from V3)
 

@@ -1,6 +1,6 @@
 # Physical media models: inventory for V3
 
-**Status:** the V3 inventory. The final state at the close of V3 is the [final inventory (V3.7)](#final-inventory-v37) below; sections 1–6 are the planning baseline of 2026-12-05, superseded wherever they disagree with it.
+**Status:** the V3 inventory; V3 is closed (V3.1–V3.7 completed). The final state at the close of V3 is the [final inventory (V3.7)](#final-inventory-v37) below; sections 1–6 are the planning baseline of 2026-12-05, superseded wherever they disagree with it.
 
 **Baseline status:** read-only planning document, 2026-12-05.
 **Source checked:** the repository at `187db43` (merge of PR #54), branch `v2-5-6-shelf-consolidation`. Every statement below was checked in that tree unless it is marked **uncertain**. Published pairings per platform come from a restored copy of the demo catalog (read-only query, 2026-12-05).
