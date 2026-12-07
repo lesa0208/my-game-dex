@@ -12,7 +12,10 @@
  * standard insert is printed differently in each region. V3.5: the retail cases of the DS, 3DS,
  * PSP, PS Vita, Switch and Switch 2 (always drawn for those platforms, whatever the medium
  * inside), and the cartridges of the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket
- * Color, and WonderSwan and WonderSwan Color.
+ * Color, and WonderSwan and WonderSwan Color. V3.3: the Blu-ray cases (PS3, PS4, PS5, Xbox One, Xbox
+ * Series). V3.6: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy and Atari 2600, 5200,
+ * 7800 and Jaguar cartridges, and the Famicom Disk System's disk card. Each kind's shells, sizes and
+ * artwork area are in media-shells.ts; which kind a copy gets is physicalMedia (copies.ts).
  */
 export type MediaKind =
   | "snes-cart"
@@ -123,7 +126,8 @@ export type ConsoleKind =
   | "ngpc"
   | "threedo";
 
-/** The regional shells the media art distinguishes (only the SNES cartridge differs). */
+/** The regional forms a kind's shells can differ by (KINDS in media-shells.ts: the SNES cartridge and the Dreamcast's
+ * insert today; the Japanese Mega Drive, Famicom and GameCube shells and the Saturn long case are kinds of their own). */
 export type Region = "NTSC-U" | "PAL" | "NTSC-J";
 
 /**

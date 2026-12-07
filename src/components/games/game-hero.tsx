@@ -4,21 +4,24 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ConsoleArt } from "@/components/shelf/console-art";
+import { BlankLabel } from "@/components/shelf/game-media";
 import { mediaObject, shellFor } from "@/components/shelf/media-shells";
 import { CREDIT_SOURCE_DOT, CREDIT_SOURCE_NAME } from "@/components/games/credit-source";
 import type { Credit, CreditSource } from "@/features/catalog/credits";
 import { gameKindLabel } from "@/features/catalog/format";
 import { coverSize, igdbImageUrl, type ProviderImage } from "@/features/catalog/provider-images";
-import type { ReleasePicker } from "@/features/catalog/types";
+import type { PickerRelease, ReleasePicker } from "@/features/catalog/types";
 import { type GameImage, imageCaption, LICENSE_LABELS } from "@/features/media/game-images";
 import type { Region } from "@/features/shelf/browse";
-import { consoleFor, type gameOverview, physicalMedia, shelfFrame } from "@/features/shelf/copies";
+import { SHELL_REGION_CODE } from "@/features/shelf/featured";
+import { consoleFor, type gameOverview, releaseMedia, shelfFrame } from "@/features/shelf/copies";
 import { cn } from "@/lib/utils";
 
 type Overview = ReturnType<typeof gameOverview>;
 type Platform = { slug: string; name: string; shortName: string };
 
-const SHELL_REGION: Record<string, Region> = { "ntsc-uc": "NTSC-U", pal: "PAL", "ntsc-j": "NTSC-J" };
+/** The regional form for a catalog region code (the inverse of SHELL_REGION_CODE). */
+const SHELL_REGION: Readonly<Record<string, Region>> = Object.fromEntries(Object.entries(SHELL_REGION_CODE).map(([shell, code]) => [code, shell as Region]));
 
 /**
  * Game Details 2.0: the hero's atmosphere. With the game's cover authorized for this platform
@@ -79,6 +82,7 @@ export function GameArtwork({
   image,
   cover,
   platform,
+  release,
   region,
   regionName,
   title,
@@ -87,6 +91,8 @@ export function GameArtwork({
   image: GameImage | null;
   cover: { image: ProviderImage; url: string | null } | null;
   platform: Platform | null;
+  /** The selected release, if any: the hero draws it exactly as its release card does. */
+  release: PickerRelease | null;
   region: string | null;
   regionName: string | null;
   title: string;
@@ -145,15 +151,15 @@ export function GameArtwork({
     );
   }
 
-  // The shell the shelves would draw for this platform and region where it decides one (V3.2: the
-  // Japanese Mega Drive cartridge, the North American Saturn long case). With no known region, the
-  // platform's frame as its representative model; a known region the shelves have no shell for (a
-  // Japanese Master System release, V3.6) keeps the neutral box, as on the shelves.
-  const known = region && region !== "unknown" ? region : null;
-  const drawn = platform ? physicalMedia(platform.slug, null, known) : null;
-  const frame = drawn?.kind ?? (platform && known === null ? shelfFrame(platform.slug) : null);
+  // V3.7: a selected release is drawn by the shared rule exactly as its release card and the shelves draw it (its
+  // format and region: V3.2 the Japanese Mega Drive cartridge, the North American Saturn long case), or the neutral box
+  // where they have no shell for it (a Japanese Master System release, a Sega Card). With no release selected, the
+  // platform's frame stands in as its representative model.
+  const drawn = release ? releaseMedia(release) : null;
+  const frame = drawn?.kind ?? (platform && !release ? shelfFrame(platform.slug) : null);
   const shell = frame ? shellFor(frame, drawn?.region ?? SHELL_REGION[region ?? ""] ?? "NTSC-U") : null;
-  const noun = frame?.endsWith("case") ? "case" : "cartridge";
+  const object = frame ? mediaObject(frame) : null;
+  const noun = object === "card" ? "card" : object?.endsWith("case") ? "case" : "cartridge";
   // V3.1: a tall case (a keep case, V3.2 the Saturn long case) is sized by the stage's height.
   const tall = frame !== null && shell !== null && (mediaObject(frame) === "keep-case" || shell.image.width / shell.image.height < 0.8);
   return (
@@ -171,11 +177,7 @@ export function GameArtwork({
             <Image src={shell.image} alt="" sizes="(min-width: 1280px) 22rem, (min-width: 768px) 17rem, 70vw" priority className="block h-auto w-full opacity-90 grayscale-[30%]" />
             {/* The label recess, blank: no title, no generated art, no words. A keep case shows its own empty insert. */}
             {shell.blank === "insert" ? null : (
-              <div
-                aria-hidden="true"
-                className="absolute bg-[linear-gradient(160deg,#2a2536,#1a1722)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.5)]"
-                style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%`, borderRadius: shell.radius }}
-              />
+              <BlankLabel radius={shell.radius} tone={shell.blank} style={{ left: `${shell.label.left}%`, top: `${shell.label.top}%`, width: `${shell.label.width}%`, height: `${shell.label.height}%` }} />
             )}
           </div>
         ) : (

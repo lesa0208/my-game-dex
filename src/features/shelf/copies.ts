@@ -17,9 +17,12 @@ import type { CaseVariant, ConsoleKind, DrawnMedia, MediaKind, ShelfItem } from 
 // A shell is chosen only when the catalog's own record decides it: the release's media
 // format, or the platform with the recorded region where the catalog's generic
 // `rom-cartridge` format says "the platform identifies the physical shape, which differs
-// by system and region" (M1 reference seed). Anything else (a format with no artwork, a
-// region whose shell differs from the art, or no region at all where it matters) gets
-// the neutral placeholder: never a guessed shell.
+// by system and region" (M1 reference seed). Where the record leaves it open, a documented
+// representative model stands in only where the product owner approved one (the platform's
+// standard retail case, V3.5; the generic jewel case for the Dreamcast and Mega-CD, V3.4; the
+// Master System's export cartridge for a copy of no known region, V3.6): never a claim about the
+// copy. Anything else (a format with no artwork, a region whose shell differs from the art, or no
+// region at all where it matters) gets the neutral placeholder: never a guessed shell.
 
 /** The catalog's platform slugs (M1 reference seed) with console art. */
 const CONSOLES: Record<string, ConsoleKind> = {
@@ -77,69 +80,6 @@ const CONSOLES: Record<string, ConsoleKind> = {
 /** The console drawn for a platform, or null when there is no art for it. */
 export function consoleFor(platform: string): ConsoleKind | null {
   return CONSOLES[platform] ?? null;
-}
-
-/** The shell a platform's shelf is framed for, so its items share a baseline. */
-const FRAMES: Record<string, MediaKind> = {
-  snes: "snes-cart",
-  nes: "nes-cart",
-  "nintendo-64": "n64-cart",
-  "game-boy": "gb-cart",
-  "game-boy-advance": "gba-cart",
-  "mega-drive": "md-cart",
-  "pc-engine": "hucard",
-  supergrafx: "hucard",
-  playstation: "ps1-case",
-  "sega-saturn": "saturn-case",
-  "playstation-2": "ps2-case",
-  xbox: "xbox-case",
-  "xbox-360": "x360-case",
-  gamecube: "gc-case",
-  wii: "wii-case",
-  "wii-u": "wiiu-case",
-  "playstation-3": "ps3-case",
-  "playstation-4": "ps4-case",
-  "playstation-5": "ps5-case",
-  "xbox-one": "xone-case",
-  "xbox-series": "xseries-case",
-  // V3.4: the CD jewel cases.
-  dreamcast: "dc-case",
-  "mega-cd": "jewel-case",
-  "pc-engine-cd": "jewel-case",
-  "pc-fx": "jewel-case",
-  "neo-geo-cd": "jewel-case",
-  "3do": "jewel-case",
-  "cd-i": "jewel-case",
-  "atari-jaguar-cd": "jewel-case",
-  // V3.5: the handheld retail cases and the retro handheld cartridges.
-  "nintendo-ds": "ds-case",
-  "nintendo-3ds": "3ds-case",
-  "playstation-portable": "psp-case",
-  "playstation-vita": "vita-case",
-  "nintendo-switch": "switch-case",
-  "nintendo-switch-2": "switch2-case",
-  "game-boy-color": "gbc-cart",
-  "game-gear": "gg-cart",
-  "atari-lynx": "lynx-cart",
-  "neo-geo-pocket": "ngp-cart",
-  "neo-geo-pocket-color": "ngpc-cart",
-  wonderswan: "ws-cart",
-  "wonderswan-color": "wsc-cart",
-  // V3.6: the retro cartridges and the Famicom Disk System's disk card.
-  "master-system": "sms-cart",
-  "sega-32x": "32x-cart",
-  "virtual-boy": "vb-cart",
-  "famicom-disk-system": "fds-disk",
-  "atari-2600": "2600-cart",
-  "atari-5200": "5200-cart",
-  "atari-7800": "7800-cart",
-  "atari-jaguar": "jaguar-cart",
-  "neo-geo-aes": "aes-cart",
-  "neo-geo-mvs": "mvs-cart",
-};
-
-export function shelfFrame(platform: string): MediaKind | null {
-  return FRAMES[platform] ?? null;
 }
 
 /** Region codes (M1 region_codes) that decide a shell. */
@@ -246,6 +186,40 @@ const RETRO_CARTRIDGES: Readonly<Record<string, { kind: MediaKind; format: strin
 
 /** Platforms whose only physical format is the HuCard (M1 reference seed: platform_media_formats). */
 const HUCARD_ONLY: ReadonlySet<string> = new Set(["pc-engine", "supergrafx"]);
+
+/**
+ * The shell a platform's shelf is framed for, so its items share a baseline: the platform's standard shell. The
+ * platforms whose rule is a table (keep and jewel cases, handheld cases and cartridges, retro cartridges, HuCards) take
+ * it from that table; the ones decided in physicalMedia's switch are listed here.
+ */
+const SWITCH_FRAMES: Readonly<Record<string, MediaKind>> = {
+  snes: "snes-cart",
+  nes: "nes-cart",
+  "nintendo-64": "n64-cart",
+  "master-system": "sms-cart",
+  "game-boy": "gb-cart",
+  "game-boy-color": "gbc-cart",
+  "game-boy-advance": "gba-cart",
+  "mega-drive": "md-cart",
+  playstation: "ps1-case",
+  "sega-saturn": "saturn-case",
+  dreamcast: "dc-case",
+  "famicom-disk-system": "fds-disk",
+};
+
+const FRAMES: Readonly<Record<string, MediaKind>> = {
+  ...SWITCH_FRAMES,
+  ...Object.fromEntries(Object.entries(KEEP_CASES).map(([slug, { kind }]) => [slug, kind])),
+  ...Object.fromEntries(Object.keys(JEWEL_CASES).map((slug) => [slug, "jewel-case" as const])),
+  ...HANDHELD_CASES,
+  ...HANDHELD_CARTRIDGES,
+  ...Object.fromEntries(Object.entries(RETRO_CARTRIDGES).map(([slug, { kind }]) => [slug, kind])),
+  ...Object.fromEntries([...HUCARD_ONLY].map((slug) => [slug, "hucard" as const])),
+};
+
+export function shelfFrame(platform: string): MediaKind | null {
+  return Object.hasOwn(FRAMES, platform) ? FRAMES[platform]! : null;
+}
 
 /**
  * The shell a copy is drawn in, from its platform, its release's media format (null for
@@ -415,7 +389,7 @@ const CONDITION_ORDER = ["mint", "near_mint", "very_good", "good", "fair", "poor
  * The region a copy records: its release's, or what an unidentified or private copy claims.
  * Null when it isn't known.
  */
-export function regionOf(entry: CollectionEntry) {
+export function regionOf(entry: Pick<CollectionEntry, "release" | "claim">) {
   const region = entry.release?.region ?? entry.claim?.region ?? null;
   if (!region || region.code === "unknown") return null;
   return { code: region.code, label: region.label ?? region.code.toUpperCase() };

@@ -68,6 +68,7 @@ export function RecentlyAdded({ recent }: { recent: RecentGame[] | null }) {
                               sizes="(min-width: 1280px) 220px, 170px"
                               interactive
                               blank={item.privateGame}
+                              label={item.label}
                             />
                           </div>
                         </div>

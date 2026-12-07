@@ -10,6 +10,7 @@ V3 adds physical media models to the shelves, one batch at a time. It starts fro
 | V3.4 | CD jewel cases: the Dreamcast's regional inserts and a generic jewel case (Mega-CD, PC Engine CD-ROM², PC-FX, Neo Geo CD, 3DO, CD-i, Atari Jaguar CD) | approved (7de3cec, with the Mega-CD fallback), completed |
 | V3.5 | Handheld media: the DS, 3DS, PSP, PS Vita, Switch and Switch 2 retail cases (always the case), and the Game Boy Color, Game Gear, Lynx, Neo Geo Pocket and Pocket Color, WonderSwan and WonderSwan Color cartridges | approved (47834e4), completed |
 | V3.6 | Retro media: the Master System, 32X, Neo Geo AES and MVS, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar cartridges and the Famicom Disk System's disk card | approved (85dba6c, with the Master System's representative default), completed |
+| V3.7 | Final integration: one rule, shell registry, renderer and label rule on every surface; permanent product rules; final inventory; consolidated V6 backlog | local, awaiting review |
 
 Product decisions (V3.1 approval): Recently Added uses option B (keep cases rise into the upper padding; existing models keep their size); the Xbox case keeps its embossed "XBOX" text, to be reevaluated once authentic approved artwork exists; the current mixed-shelf sizing and title overlays are kept. Visual refinements are in the V6 backlog (`shelves-v2.md`).
 
@@ -243,7 +244,7 @@ The owner supplied the references in `design-references/v3/regional-variants/`, 
 | GameCube | no recorded region | placeholder (unchanged) |
 | PC Engine, SuperGrafx | `hucard`, or no recorded format | the approved HuCard (V3.2b, approved rule change) |
 | PC Engine, SuperGrafx | any other recorded format | placeholder: never overridden |
-| PC Engine CD-ROM² | anything | placeholder: a separate platform, never the HuCard |
+| PC Engine CD-ROM² | anything | placeholder: a separate platform, never the HuCard (superseded in V3.4: the generic jewel case) |
 
 A recorded format always wins over the region (an `nes-game-pak` copy is the NES Game Pak whatever its region).
 
@@ -521,7 +522,7 @@ Three references needed corrections:
 - **The retro cartridges (`HANDHELD_CARTRIDGES`).** One shell in every region, for the catalog's generic `rom-cartridge` (their only format) or no recorded format. Another recorded format gets the placeholder.
 - **The Game Boy Color.** `gbc-cart` is drawn for the Game Boy Game Pak or no recorded format. It is drawn clear only when `caseVariant` is `clear`, which nothing records yet: like the blue PlayStation 2 case, it awaits verified packaging data.
 - **Featured displays:** each handheld's display is its case or cartridge, the same in every region.
-- **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, mixed shelves and the List views.
+- **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, mixed shelves and the List views (V3.7 made the Game Details hero follow it too; see V3.7, Surfaces).
 
 ### Artwork and checks
 
@@ -627,7 +628,7 @@ The sizes are the ConsoleMods wiki's cartridge dimensions table (as quoted in se
 - **The Game Details hero** follows the shelves for a selected release of known region: the platform's frame is its representative model only when no region is known (no release selected, or the release's region unknown). A Japanese Master System release's hero is the neutral box, as on the shelves (previously the hero fell back to the platform's frame for any region the shelves don't draw).
 - **The Famicom Disk System** is drawn as the disk card, for `famicom-disk-card` or no format, never as a Famicom cartridge; an NES copy recorded as a disk card is still the placeholder.
 - **Featured displays:** each platform's display is its cartridge or the disk card. A mostly Japanese Master System collection's display keeps the placeholder.
-- **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, the List views, mixed shelves and the design cabinet (`retro-media`, `retro-mixed`).
+- **Surfaces.** Every surface that draws physical media uses the same rule: My Collection, Wishlist, Recently Added, Featured, Game Details, Copy Details, the List views and mixed shelves (V3.7 made the Game Details hero follow it too; see V3.7, Surfaces). The design cabinet (`retro-media`, `retro-mixed`) shows every model by name.
 
 ### Artwork and checks
 
@@ -667,3 +668,119 @@ The nine other models of the original V3.6 plan are deferred on purpose. They ha
   
   Each model is the platform's standard shell, never a claim about a release.
 - **The Neo Geo AES label** is drawn as the reference's recess under the raised top edge. A real AES label's exact extent would be confirmed with a verified release (V6).
+
+## V3.7: final integration
+
+V3.7 closes V3. It is a consolidation, not a visual iteration: every approved model, shelf and surface design (V1, V2, V3.1–V3.6) is unchanged. It checked the whole physical media system for duplicated logic, per-platform rendering, conflicting mappings and stale rules, fixed what it found, and recorded the permanent product rules, the final inventory ([physical-media-inventory-v3.md](physical-media-inventory-v3.md#final-inventory-v37)) and the consolidated V6 backlog (below).
+
+### One path from a record to a drawn object
+
+1. **The rule.** `physicalMedia(platform, format, region, caseVariant)` in `src/features/shelf/copies.ts` is the only place that decides a media kind. It reads its tables first (`HANDHELD_CASES`, `HANDHELD_CARTRIDGES`, `RETRO_CARTRIDGES`, `HUCARD_ONLY`, `KEEP_CASES`, `JEWEL_CASES`), then a short switch for the platforms whose shell depends on format and region together (SNES, NES, N64, Master System, Game Boy family, Mega Drive, PlayStation, Saturn, Dreamcast; the Famicom Disk System and the Japanese GameCube before the tables). Callers reach it through four thin wrappers that only read the record: `copyItem` and `copyMedia` (a copy), `releaseMedia` (a catalog release) and `wishMedia` (a wish). The featured display receives it as `mediaFor`.
+2. **The frame.** `shelfFrame(platform)`, the platform's standard shell (shelf baselines, the placeholder's shape, the Game Details hero without a selected release), is now derived from the same tables, plus a literal list only for the switch's platforms. A new model is added in one table, not two.
+3. **The shells.** `MediaKind` (`browse.ts`), `KINDS` and `SHELLS` (`src/components/shelf/media-shells.ts`) and `src/assets/collection/manifest.json` match one to one: 49 kinds, 54 shell images, each image's size equal to its manifest entry and each artwork area inside its image (checked by `shelf:test`). Heights, frames, bottom margins, artwork areas and their proportions (`shelfShape`, `frameAspect`, `bottomPadFor`, `recessAspect`) are computed there only.
+4. **The renderer.** `GameMedia` (`src/components/shelf/game-media.tsx`) draws a shell, its highlight, and the approved label or the blank label; with no decided shell, the neutral placeholder. Every surface uses it, except the Game Details hero and the release cards, which keep their approved muted presentation but now use the same rule (`releaseMedia`) and the same `BlankLabel`, in the shell's own tone.
+5. **The label.** `approvedLabelFor` (`src/features/media/registry.ts`) is the only way to an approved label, through two rules: `copyLabel` (a copy, `src/features/shelf/collection.ts`) and `wishLabel` (an exact-release wish, `src/components/wishlist/wish-parts.tsx`).
+6. **The fallback.** When the rule returns null, every surface draws the neutral placeholder: a dark box with a blank recess, shaped by the platform's frame where it has one (`frameAspect`), else 1.3 wide (`PLACEHOLDER_ASPECT`); the release card draws a plain shape of the format's kind. No surface guesses a shell.
+
+No platform has its own component or renderer.
+
+### Corrections made in V3.7
+
+| Found | Fixed |
+| --- | --- |
+| The Game Details hero decided its shell by itself: it ignored the selected release's format, and fell back to the platform's frame for a region the shelves don't draw. A Sega Card release or a Korean Master System release got the export cartridge; a SNES release of an unknown region got the cartridge while its release card showed the placeholder. | The hero draws a selected release with `releaseMedia`, exactly as its release card and the shelves do. The platform's frame stands in only when no release is selected. |
+| The hero and the release cards drew every blank label dark, so the HuCard's, the disk card's and the MVS cartridge's light labels looked different on Game Details than on the shelves. | Both use the shared `BlankLabel` in the shell's tone. |
+| The hero's caption called the HuCard and the disk card "cartridges". | It names the object from `mediaObject`: card, cartridge or case. |
+| An approved label would show on the shelf and the List view but not on Recently Added, the game's copies, the collection list, the copy's page, the wishlist list or the wish's page. Not visible yet (the registry is empty), but each surface had its own idea of the label. | Every surface that draws a copy uses `copyLabel`; every surface that draws a wish uses `wishLabel`. |
+| `FRAMES` repeated every kind of the rule tables (52 entries edited twice per model). `shelfFrame("__proto__")` returned an object. | Derived from the tables; own-key lookup. A test checks that every frame is a shell the rule draws, for all 59 platforms. |
+| Duplicated facts: the featured display's `DISPLAY_FORMAT` (the HuCard rule already accepts no format), the placeholder's proportions in three files, the default bottom margin in two, the region-code map in two. | One copy each (`PLACEHOLDER_ASPECT`, `PAD`, `SHELL_REGION_CODE`). |
+| Unused: `Shell.isCase`, `physicalSize`. | Removed. |
+| Stale comments: "never a guessed shell" without the approved representative models, "only the SNES cartridge differs", the `MediaKind` history stopping at V3.5, the Saturn default's reason, "never cropped". | Reworded to the current rules. |
+
+The behaviour of `physicalMedia` is unchanged: a snapshot of every platform × format × region × variant combination (73,810, from the catalog's own platforms, formats and regions) is identical before and after V3.7, except `shelfFrame("__proto__")`, now null.
+
+### Deliberate exceptions
+
+- **The design cabinet** (`/design/cabinet`, seed builds only), **the Home example shelf** (decorative, signed-out) and **the dev seed** name their kinds directly: they are showcases of every model, not records.
+- **Featured displays and release photos** replace the shell with an approved photo of the whole object; their proportions are the photo's own.
+- **Packaging variants** (`caseVariant`: the blue PS2 case, the clear Game Boy Color cartridge) are supported but never selected in production, since nothing records verified packaging yet.
+
+### Permanent product rules
+
+1. CD, DVD and Blu-ray platforms show their representative case (jewel case, keep case, Blu-ray case), never a bare disc.
+2. The Nintendo DS, Nintendo 3DS, Nintendo Switch, Nintendo Switch 2, Sony PSP and PS Vita always show the retail case, never the bare game card or UMD.
+3. Retro cartridge platforms show their cartridge; the Famicom Disk System shows its disk card, and the PC Engine and SuperGrafx their HuCard.
+4. The drawn object is independent of a copy's completeness, condition and whether the collector has the original box.
+5. Collectors' data is never changed by how it is drawn.
+6. Regional and format variants are chosen only from recorded data (the release's format and region, or a copy's or wish's claimed region), or from a documented representative default: the platform's standard retail case (V3.5), the generic jewel case for the Dreamcast of no known region and for the Mega-CD outside Japan (V3.4), and the Master System's export cartridge for a copy, release or wish of no known region (V3.6). A representative model is never a claim about a release.
+7. An unsupported format, or a region with no model, gets the neutral placeholder.
+8. Missing artwork never shows an invented label or another release's cover: the artwork area stays blank (D15), a case shows its own empty insert.
+
+### Surfaces
+
+| Surface | Media from | Label from | Fallback |
+| --- | --- | --- | --- |
+| My Collection (system shelf, cabinet and List view) | `copyItem` | `copyLabel` | placeholder in the shelf's frame |
+| Collection list (all copies) | `copyMedia` | `copyLabel` | placeholder |
+| Copy Details | `copyMedia` | `copyLabel` | placeholder |
+| Recently Added (Home) | `copyItem` | `copyLabel` | placeholder shaped by the platform's frame |
+| The game's copies (Game Details) | `copyItem` | `copyLabel` | placeholder |
+| Wishlist (cabinet, list, wish page) | `wishMedia` | `wishLabel` | placeholder |
+| Featured display (system shelf) | `featuredLineup` with `physicalMedia` | approved photos only | placeholder |
+| Game Details hero | `releaseMedia` (selected release), else the platform's frame | none (approved image or provider cover replaces it) | neutral box |
+| Release cards (Game Details) | `releaseMedia` | none (approved photo replaces it) | plain shape of the format's kind |
+| Mixed shelves (Recently Added, wishlist, cabinets) | as above | as above | each item at its real relative size (`shelfShape`) |
+| Design cabinet, Home example | named kinds (showcase) | none, or test labels on scratch | — |
+
+The same game, platform and known format get the same model on every surface; only its size follows the surface.
+
+### Artwork readiness
+
+- **Separate layers:** the shell image; the highlight, masked to the shell's outline; then the approved label, or the blank label. A case's artwork area is its front cover; a keep case's clear sleeve and a cartridge's paper sheen are drawn over the artwork, not taken from the photograph.
+- **Clipping:** the artwork is placed at the manifest's artwork area and clipped to it, with the shell's own corner radius.
+- **Proportions:** `labelFitsRecess` refuses artwork more than 6% (`LABEL_FIT_TOLERANCE`) off the artwork area's proportions, region and variant included (`recessAspect`). Refused artwork isn't drawn; the area stays blank. It is never stretched, and cropped by at most that sliver.
+- **Blank:** without approved artwork, the dark or light recess, or the case's own empty insert.
+- **D15 unchanged:** production has no approved label artwork; the registry is empty.
+- **Synthetic artwork, scratch only:** `MGD_LABEL_FIXTURES` is read only when `MGD_STACK` is `scratch`, and only fixtures marked `test-label-` with a "TEST LABEL" SVG. The demo and pilot previews force their own stack, so they cannot load fixtures.
+
+No artwork import, scraping or new source was started.
+
+### Checks
+
+- `shelf:test` (31): every rule; the V3.7 frame test over all 59 platforms; every image against its manifest.
+- The full V1–V3.6 regression, plus the V3.7 review suite (local review tooling, not in the repository): the same game and copy on every surface, mixed shelves of every media family, the hero and release cards with light labels, wrong-ratio test labels refused, blank and synthetic labels, desktop, tablet and mobile, hover, focus and axe.
+
+## V6 backlog (consolidated from V3)
+
+None of these blocks V3. Each was accepted by the product owner during its phase.
+
+**Proportions and references**
+
+- References photographed at the real proportions: the DS and 3DS (stretched plain rows, slightly tall clips), the WonderSwan Color, and the seven resampled retro cartridges (Master System, 32X, Neo Geo AES, Virtual Boy, Atari 2600, 5200, 7800 and Jaguar; at most 14%).
+- Confirmed sizes: the Wii U case; the Japanese Mega Drive cartridge and the Saturn long case; the Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridges; the Neo Geo MVS cartridge and the Famicom Disk System disk card.
+- The Japanese GameCube reference is about 4% narrower than the measured package.
+- The Neo Geo AES label's exact extent, with a verified release.
+
+**Regional and packaging variants (need models, or verified packaging data)**
+
+- The black North American and Japanese DS case; the white DSi-only and red Mario DS and 3DS cases; the North American Switch cover's red banner.
+- The North American and PAL Mega-CD case (the generic jewel case stands in).
+- The Japanese Mark III and Master System cartridge, and the Sega Card.
+- Header eras: the early PS3 header; the Xbox Series X|S and cross-generation headers.
+- Publisher and colour variants: the blue PS2 case and the clear Game Boy Color cartridge (supported, never selected), Platinum and Classics packaging, the blue disk card with a shutter, Famicom and WonderSwan Color colours, publishers' 2600 and Master System cartridges.
+- The PS2's early Japanese CD-ROM packaging.
+
+**Missing models (deferred, not V3)**
+
+- The SG-1000 cartridge, the Intellivision, ColecoVision, Odyssey² and Vectrex cartridges, the Channel F Videocart and the 64DD disk (their seven platforms keep the placeholder), if references are ever supplied.
+
+**Shelves and presentation**
+
+- Recently Added's proportions with tall media (keep cases at 1.12 stages, the Saturn long case at 1.19).
+- The title overlay over tall cases; row heights on shelves mixing keep cases with smaller media.
+- Shelves holding both regions' shells leave the frame for mixed sizing, so their rows differ slightly from one-region shelves.
+- At small sizes, blank black cartridges read close to the neutral placeholder; the Japanese and Western GameCube packages tell apart mostly by size.
+- The PS3 and PS4 blank covers read plainer than the PS5 and Xbox headers; the generic jewel case's clear frame is lighter than the PlayStation's.
+- The PAL Dreamcast insert's inset blue band.
+- The Xbox "XBOX" band over a cover with its own printed header, once authentic artwork exists.
+- No console art for the WonderSwan, WonderSwan Color and Switch 2 (the V1 cards' fallback).

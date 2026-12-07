@@ -584,6 +584,8 @@ Noted during V3.6 (retro media), proposed as V6 items:
 
 Original artwork and missing physical models stay in their own planned milestones (artwork work, V3).
 
+V3.7 gathered every V3 item above, with the phases' known limitations, into one list: the [consolidated V6 backlog](physical-media-v3.md#v6-backlog-consolidated-from-v3).
+
 ## V2.4: the wishlist in the cabinet
 
 The wishlist's Shelf view is the approved cabinet, through the same component and presentation as the collection. Nothing in the cabinet's design changed.

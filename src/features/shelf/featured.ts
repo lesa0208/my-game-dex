@@ -51,17 +51,11 @@ const SHELLS = Object.keys(SHELL_REGION_CODE) as Region[];
 export const FEATURED_COUNT = 7;
 
 /**
- * The region shown when the collector has no dominant one: North American, except where the
- * shelves only have the shell of another region (the Saturn's is the Japanese and PAL case).
+ * The region shown when the collector has no dominant one: North American, except the Saturn's, whose default display
+ * stays the Japanese and PAL jewel case (V3.2, docs/architecture/physical-media-v3.md); a mostly North American
+ * collection shows the long case.
  */
 const DEFAULT_SHELL: Readonly<Record<string, Region>> = { "sega-saturn": "NTSC-J" };
-
-/**
- * The format the display shows where a platform's shelves need one recorded to decide the
- * shell: the PC Engine's own medium is the HuCard (its CD releases are a separate platform), and
- * so is the SuperGrafx's (V3.2).
- */
-const DISPLAY_FORMAT: Readonly<Record<string, string>> = { "pc-engine": "hucard", supergrafx: "hucard" };
 
 /**
  * The games the SNES display will show once their artwork is approved, as each region's
@@ -104,7 +98,7 @@ export function featuredLineup(platform: string, regionCounts: Readonly<Record<s
   const shell = dominantShellRegion(regionCounts) ?? (Object.hasOwn(DEFAULT_SHELL, platform) ? DEFAULT_SHELL[platform]! : "NTSC-U");
   const region = SHELL_REGION_CODE[shell];
   // The shell the shelves give a copy of this platform and region (in the platform's own format, where it must be named).
-  const media = mediaFor(platform, Object.hasOwn(DISPLAY_FORMAT, platform) ? DISPLAY_FORMAT[platform]! : null, region);
+  const media = mediaFor(platform, null, region);
   const games = (Object.hasOwn(GAMES, platform) ? GAMES[platform]![shell] : undefined) ?? [];
   return {
     platform,

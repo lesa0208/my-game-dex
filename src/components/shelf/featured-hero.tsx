@@ -6,7 +6,7 @@ import type { FeaturedLineup } from "@/features/shelf/featured";
 import { cn } from "@/lib/utils";
 
 import { GameMedia } from "./game-media";
-import { frameAspect } from "./media-shells";
+import { frameAspect, PLACEHOLDER_ASPECT } from "./media-shells";
 import { ShelfBoard, Stat } from "./shelf-parts";
 
 // The display, by each item's distance from the middle: the middle item is the largest and in
@@ -40,8 +40,6 @@ const BOARD = "h-[22px]";
 
 const SIZES = "(min-width: 1024px) 290px, (min-width: 640px) 28vw, 40vw";
 
-/** The neutral placeholder's proportions without a shell (GameMedia's own). */
-const PLACEHOLDER_ASPECT = 1.3;
 /** The SNES cartridge, the display's reference proportions. */
 const REFERENCE_ASPECT = frameAspect("snes-cart");
 
