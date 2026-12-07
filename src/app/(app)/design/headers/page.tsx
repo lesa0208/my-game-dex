@@ -5,6 +5,7 @@ import { connection } from "next/server";
 
 import { CatalogSearchForm } from "@/components/catalog/catalog-search-form";
 import { DecorativeHeader, DecorHeaderShelf, type DecorStat } from "@/components/decor/decorative-header";
+import type { NeonVariant } from "@/components/decor/neon-sign";
 import { APPROVED_CABINET } from "@/components/shelf/cabinet-presets";
 import { CabinetView } from "@/components/shelf/game-cabinet";
 import { SYSTEM_LOGOS } from "@/components/shelf/system-logos";
@@ -22,12 +23,12 @@ import { cn } from "@/lib/utils";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Collector room headers prototype (V4.1c)",
+  title: "Collector room headers prototype (V4.1d)",
   robots: { index: false, follow: false },
 };
 
 /**
- * V4.1c: the collector room headers. My Systems above the existing system cards, the platform
+ * V4.1d: the collector room headers. My Systems above the existing system cards, the platform
  * collection hero (above the existing cabinet for the SNES), and the My Collection, Explore and
  * Wishlist headers, each standing on the V2 open shelf's top board. Sample data only (the shelf
  * preview's mock systems and games, or fixed sample counts), served only where sample data is
@@ -66,10 +67,10 @@ function platformExamples(): PlatformExample[] {
     };
   };
   return [
-    seeded("snes", "snes", "Above the existing game cabinet."),
-    seeded("playstation", "playstation", "A disc console: the same room, its own logo on the neon sign."),
+    seeded("snes", "snes", "Above the existing game cabinet, with sign B."),
+    seeded("playstation", "playstation", "A disc console, its controller in front of it."),
     seeded("n64", "nintendo-64", "A wide console: it keeps its width beside the title."),
-    seeded("game-boy", "game-boy", "A handheld: it stands a little lower than a home console."),
+    seeded("game-boy", "game-boy", "A handheld, standing upright on the board."),
     {
       key: "playstation-5",
       slug: "playstation-5",
@@ -82,7 +83,7 @@ function platformExamples(): PlatformExample[] {
       slug: "colecovision",
       name: "ColecoVision",
       stats: platformStats(9, 9, 33),
-      note: "No console illustration: the lamp turns to light the comics, and the sign carries the logo.",
+      note: "No console illustration: the title starts at the board's left; the sign carries the logo.",
     },
     {
       key: "odyssey-2",
@@ -93,6 +94,14 @@ function platformExamples(): PlatformExample[] {
     },
   ];
 }
+
+/** The neon sign's three variants, compared first on three platforms. */
+const VARIANTS: { key: NeonVariant; name: string; note: string }[] = [
+  { key: "a", name: "A", note: "A: the tube on its dark board, the most restrained light, a gentle slant." },
+  { key: "b", name: "B", note: "B: the reference's slant and a stronger violet light on the wall and the board (the default)." },
+  { key: "c", name: "C", note: "C: as B, and the tube's light falls on the logo (a render-time sheen; the logo file is unchanged)." },
+];
+const VARIANT_PLATFORMS = ["snes", "playstation", "game-boy"];
 
 /** Every platform a hero can stand for: the 57 with a logo, and the two without. */
 const PLATFORMS: { slug: string; name: string }[] = [
@@ -143,7 +152,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-highlight/25 bg-highlight/5 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
         <FlaskConical aria-hidden="true" className="mt-px size-4 shrink-0 text-highlight" />
         <span>
-          <strong className="font-medium text-foreground">V4.1c visual prototype.</strong> Headers standing on the existing top board, with the room&apos;s
+          <strong className="font-medium text-foreground">V4.1d visual prototype.</strong> Headers standing on the existing top board, with the room&apos;s
           objects around them. The numbers come from the shelf preview&apos;s sample data or are fixed samples: not your collection and not catalog data. No
           page of the app uses them yet.
         </span>
@@ -189,6 +198,19 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
         </Section>
       ) : null}
 
+      {VARIANT_PLATFORMS.flatMap((key) => {
+        const example = examples.find((e) => e.key === key)!;
+        return VARIANTS.map((variant) =>
+          show(`${key}-${variant.key}`) ? (
+            <Section key={`${key}-${variant.key}`} id={`${key}-${variant.key}`} title={`Neon sign ${variant.name}: ${example.name}`} note={variant.note}>
+              <DecorHeaderShelf>
+                <DecorativeHeader scene="platform" as="h3" platform={example.slug} title={example.name} subtitle="My Collection" stats={example.stats} meta={example.meta} sign={variant.key} />
+              </DecorHeaderShelf>
+            </Section>
+          ) : null,
+        );
+      })}
+
       {examples.slice(1).map((example) =>
         show(example.key) ? (
           <Section key={example.key} id={example.key} title={`Platform collection hero: ${example.name}`} note={example.note}>
@@ -200,7 +222,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       )}
 
       {show("collection") ? (
-        <Section id="collection" title="Page header: My Collection" note="The framed picture, lit by the desk lamp beside it." wide>
+        <Section id="collection" title="Page header: My Collection" note="One framed picture on the wall." wide>
           <DecorHeaderShelf>
             <DecorativeHeader scene="collection" as="h3" title="My Collection" subtitle="Every copy in your collection" stats={collectionStats} />
           </DecorHeaderShelf>
@@ -208,7 +230,7 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       ) : null}
 
       {show("explore") ? (
-        <Section id="explore" title="Page header: Explore" note="The page's own search form stays under the title; one picture and the planter stand clear of it.">
+        <Section id="explore" title="Page header: Explore" note="The page's own search form stays under the title; one picture where there is room for it.">
           <DecorHeaderShelf>
             <DecorativeHeader scene="explore" as="h3" title="Explore" subtitle="Find a game for your collection, or browse a system.">
               <CatalogSearchForm query="" platform={null} platforms={samplePlatforms()} />

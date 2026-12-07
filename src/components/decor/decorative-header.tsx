@@ -1,8 +1,10 @@
 import type { LucideIcon } from "lucide-react";
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
+import { CONSOLE_FOOTING } from "@/components/decor/console-footing";
 import { DECOR_ASSETS, type DecorAsset, LAMP_BULB } from "@/components/decor/decor-assets";
+import { NEON_H, NEON_W, NeonSign, type NeonVariant } from "@/components/decor/neon-sign";
 import { ConsoleArt, consoleAspect } from "@/components/shelf/console-art";
 import { OpenShelfWall, WoodBoard } from "@/components/shelf/open-shelf";
 import { SYSTEM_LOGOS } from "@/components/shelf/system-logos";
@@ -11,21 +13,20 @@ import { consoleFor } from "@/features/shelf/copies";
 import { cn } from "@/lib/utils";
 
 /**
- * V4.1c prototype: the collector room header. The title, its numbers and a few room objects stand
- * on the top board of the V2 open shelf, in front of the wall. Every part is its own layer
- * (globals.css, "V4.1c collector room"), so it can be placed, resized, hidden on narrow screens or
- * replaced alone:
+ * V4.1d prototype: the collector room header, simplified. The title and its numbers stand on the
+ * top board of the V2 open shelf with very few objects: on a platform's hero, its console at the
+ * left and, at the right, the framed picture, the lit pixel star and the platform's neon sign.
+ * Every part is its own layer (globals.css, "V4.1d collector room"):
  *
  *   wall     .decor-wall          the wall's plaster relief, a little stronger behind the header
- *   light    .decor-lamp-*        the desk lamp: its glow on the wall, its bulb, its cone on what
- *                                 stands under the shade, and its warm pool on the board
- *            .decor-star-*        the pixel star's golden glow on the wall and the board
+ *   light    .decor-star-*        the pixel star's warm glow on the wall and the board
  *            .decor-neon-*        the neon sign's violet light on the wall and the board
  *   text     .decor-title-block   a real heading (h1 on a page), its subtitle and its numbers
  *   objects  .decor-piece         a room object (decor-assets.ts), the platform's approved console
- *                                 illustration, or the platform's wall neon sign with its logo
- *   depth    .decor-occlusion     the shade where an object stands close to the wall
- *            .decor-contact       its shadow on the wood
+ *                                 illustration, or the platform's neon sign (neon-sign.tsx)
+ *   depth    .decor-footing       a console's contact shadow, along its measured bottom edge
+ *            .decor-occlusion     the shade where an object stands close to the wall
+ *            .decor-contact       an object's shadow on the wood
  *            .decor-reflect       its faint reflection on the board's top
  *   shelf    WoodBoard            the existing board (open-shelf.tsx), unchanged
  *
@@ -54,60 +55,47 @@ type Piece = {
   lift?: number;
   /** At the board's very end: it hangs into the wall's margin, clear of what is below. */
   edge?: boolean;
-  /** Mirrored: the desk lamp's shade then faces right, a planter's vines fall to the right. */
+  /** Mirrored. */
   flip?: boolean;
 };
 
 type SceneSpec = { start: Piece[]; end: Piece[] };
 
 /**
- * The compositions. Fewer objects than V4.1b, with room left between them: a page uses only the
- * objects that belong to it, and not every empty stretch of the board is filled.
+ * The compositions: only the objects that belong to a page, with room left between them. The
+ * lamp, the planters, the comics and the box stack are kept as assets but used in no header.
  */
 const SCENES: Record<DecorScene, SceneSpec> = {
-  // The cards below already show every console: a planter at the wall's left end, and the framed
-  // picture with the lit star at the right.
+  // The cards below already show every console: the framed picture and the lit star.
   systems: {
-    start: [{ what: "plant-trailing", h: 276, from: 900, z: 5, edge: true }],
+    start: [],
     end: [
-      { what: "wall-frame", h: 150, lift: 30, from: 760, z: 1 },
-      { what: "pixel-star", h: 104, pull: -44, from: 460, z: 3 },
+      { what: "wall-frame", h: 150, lift: 34, from: 760, z: 1 },
+      { what: "pixel-star", h: 100, pull: -40, from: 460, z: 3 },
     ],
   },
-  // The framed picture, lit by the desk lamp beside it.
   collection: {
     start: [],
-    end: [
-      { what: "wall-frame", h: 146, lift: 34, from: 760, z: 1 },
-      { what: "desk-lamp", h: 176, pull: -10, from: 640, z: 2 },
-    ],
+    end: [{ what: "wall-frame", h: 146, lift: 38, from: 640, z: 1 }],
   },
-  // The search form keeps the room; one picture and the planter at the wall's right end.
+  // The search form keeps the room; one picture where there is room for it.
   explore: {
     start: [],
-    end: [
-      { what: "wall-frame", h: 140, lift: 44, from: 1080, z: 1 },
-      { what: "plant-trailing", h: 276, pull: -40, from: 900, z: 5, edge: true, flip: true },
-    ],
+    end: [{ what: "wall-frame", h: 140, lift: 44, from: 1080, z: 1 }],
   },
   // The lit star stands for the games still wished for.
   wishlist: {
-    start: [{ what: "pixel-star", h: 112, from: 460, z: 2 }],
-    end: [{ what: "plant-trailing", h: 276, from: 900, z: 5, edge: true, flip: true }],
+    start: [{ what: "pixel-star", h: 108, from: 460, z: 2 }],
+    end: [],
   },
-  // The original SNES reference: the platform's console under the lamp, the comics beside it, the
-  // planter at the wall's end; the title at the left of the middle; a neon sign on the wall.
-  // The lamp stands behind the comics and the console, its shade (mirrored) over the console.
+  // The platform's console on the board; the framed picture and the platform's neon sign on the
+  // wall, with the lit star on the board between them.
   platform: {
-    start: [
-      { what: "plant-trailing", h: 276, from: 1080, z: 5, edge: true },
-      { what: "comics", h: 84, pull: 40, from: 900, z: 3 },
-      { what: "desk-lamp", h: 204, pull: 72, from: 640, z: 1, flip: true },
-      { what: "console", h: 166, pull: 62, z: 4 },
-    ],
+    start: [{ what: "console", h: 166, z: 4 }],
     end: [
-      { what: "wall-frame", h: 92, lift: 66, from: 1080, z: 1 },
-      { what: "sign", h: 106, lift: 38, pull: -24, from: 560, z: 3 },
+      { what: "wall-frame", h: 96, lift: 66, from: 900, z: 1 },
+      { what: "pixel-star", h: 68, pull: -18, from: 900, z: 3 },
+      { what: "sign", h: 112, lift: 40, pull: -22, from: 560, z: 2 },
     ],
   },
 };
@@ -135,25 +123,27 @@ export type DecorHeaderProps = {
   icon?: LucideIcon;
   /** The platform, for a platform hero: its console and sign. */
   platform?: string;
+  /** The neon sign's variant (the prototype compares A, B and C). */
+  sign?: NeonVariant;
   /** The page's own controls under the title (Explore: the search form). */
   children?: ReactNode;
   id?: string;
 };
 
-export function DecorativeHeader({ scene, as: Tag = "h2", title, subtitle, stats, meta, icon: Icon, platform, children, id }: DecorHeaderProps) {
+type Context = { console: ConsoleKind | null; logo: Sign; signText: string; variant: NeonVariant };
+
+export function DecorativeHeader({ scene, as: Tag = "h2", title, subtitle, stats, meta, icon: Icon, platform, sign = "b", children, id }: DecorHeaderProps) {
   const spec = SCENES[scene];
   const decor = platform ? platformDecor(platform) : null;
-  // A platform without a console illustration keeps the room, its lamp turned back to light the
-  // comics; one without a logo signs its name.
-  const noConsole = Boolean(platform) && !decor?.console;
-  const arrange = (pieces: Piece[]) =>
-    pieces.filter((p) => p.what !== "console" || !noConsole).map((p) => (noConsole && p.what === "desk-lamp" ? { ...p, flip: false } : p));
+  // A platform without a console illustration keeps the rest; one without a logo signs its name.
+  const arrange = (pieces: Piece[]) => pieces.filter((p) => p.what !== "console" || Boolean(decor?.console));
+  const context: Context = { console: decor?.console ?? null, logo: decor?.logo ?? null, signText: title, variant: sign };
 
   return (
     <div className="decor-header" data-scene={scene} data-platform={platform}>
       <div aria-hidden="true" className="decor-wall" />
       <div className="decor-stage">
-        <DecorSide pieces={arrange(spec.start)} side="start" console={decor?.console ?? null} logo={decor?.logo ?? null} signText={title} />
+        <DecorSide pieces={arrange(spec.start)} side="start" context={context} />
         <div className="decor-title-block">
           <div className="decor-title-row">
             {Icon ? (
@@ -188,16 +178,16 @@ export function DecorativeHeader({ scene, as: Tag = "h2", title, subtitle, stats
           ) : null}
           {children ? <div className="decor-controls">{children}</div> : null}
         </div>
-        <DecorSide pieces={arrange(spec.end)} side="end" console={decor?.console ?? null} logo={decor?.logo ?? null} signText={title} />
+        <DecorSide pieces={arrange(spec.end)} side="end" context={context} />
       </div>
     </div>
   );
 }
 
-type Logo = { src: StaticImageData; words: string } | null;
+type Sign = (typeof SYSTEM_LOGOS)[string] | null;
 
 /** One side's objects, decorative only: the title and numbers carry everything they show. */
-function DecorSide({ pieces, side, console, logo, signText }: { pieces: Piece[]; side: "start" | "end"; console: ConsoleKind | null; logo: Logo; signText: string }) {
+function DecorSide({ pieces, side, context }: { pieces: Piece[]; side: "start" | "end"; context: Context }) {
   if (pieces.length === 0) return null;
   // The side is shown from the width its first object is; an overlap applies only from the
   // width the object it overlaps is shown, so a hidden object never pulls its neighbour inward.
@@ -205,7 +195,7 @@ function DecorSide({ pieces, side, console, logo, signText }: { pieces: Piece[];
   return (
     <div aria-hidden="true" className="decor-side" data-side={side} data-from={from}>
       {pieces.map((piece, i) => (
-        <DecorPiece key={`${piece.what}-${i}`} piece={piece} after={pieces[i - 1]} console={console} logo={logo} signText={signText} />
+        <DecorPiece key={`${piece.what}-${i}`} piece={piece} after={pieces[i - 1]} context={context} />
       ))}
     </div>
   );
@@ -214,7 +204,46 @@ function DecorSide({ pieces, side, console, logo, signText }: { pieces: Piece[];
 /** Units, as a CSS length. */
 const u = (n: number) => `calc(${n} * var(--u))`;
 
-function DecorPiece({ piece, after, console, logo, signText }: { piece: Piece; after?: Piece; console: ConsoleKind | null; logo: Logo; signText: string }) {
+/**
+ * A console's contact shadow along its measured bottom edge (console-footing.ts): a dark core
+ * and a soft penumbra under every part that reaches down to the board (the controller's and the
+ * console's front edges), and none under the edges that recede towards the wall.
+ */
+function ConsoleFooting({ kind }: { kind: ConsoleKind }) {
+  const { contour } = CONSOLE_FOOTING[kind];
+  const n = contour.length;
+  // Polygons over the contiguous runs of the bottom edge lower than `reach` (a share of the height).
+  const band = (reach: number, above: number, below: number) =>
+    contour
+      .reduce<{ x: number; y: number }[][]>((runs, up, i) => {
+        if (up === null || up > reach) return [...runs, []];
+        runs[runs.length - 1]!.push({ x: ((i + 0.5) / n) * 100, y: 100 - up * 100 });
+        return runs;
+      }, [[]])
+      .filter((run) => run.length > 0)
+      .map((run) => {
+        const ends = [{ ...run[0]!, x: run[0]!.x - 50 / n }, ...run, { ...run[run.length - 1]!, x: run[run.length - 1]!.x + 50 / n }];
+        const top = ends.map((p) => `${p.x.toFixed(2)},${(p.y - above).toFixed(2)}`);
+        const bottom = [...ends].reverse().map((p) => `${p.x.toFixed(2)},${(p.y + below).toFixed(2)}`);
+        return [...top, ...bottom].join(" ");
+      });
+  return (
+    <>
+      <svg className="decor-footing decor-footing-soft" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {band(0.16, 7, 5).map((points) => (
+          <polygon key={points} points={points} />
+        ))}
+      </svg>
+      <svg className="decor-footing decor-footing-core" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {band(0.1, 2.5, 1.6).map((points) => (
+          <polygon key={points} points={points} />
+        ))}
+      </svg>
+    </>
+  );
+}
+
+function DecorPiece({ piece, after, context }: { piece: Piece; after?: Piece; context: Context }) {
   const base: Record<string, string | number> = {
     "--z": piece.z ?? 2,
     "--h": u(piece.h),
@@ -224,28 +253,31 @@ function DecorPiece({ piece, after, console, logo, signText }: { piece: Piece; a
   const place = { "data-from": piece.from, "data-pull-from": after?.from };
 
   if (piece.what === "sign") {
+    const style = { ...base, "--w": u((piece.h * NEON_W) / NEON_H) };
     return (
-      <div className="decor-piece decor-piece-sign" {...place} style={base as CSSProperties}>
-        <NeonSign logo={logo} text={signText} />
+      <div className="decor-piece decor-piece-sign" data-sign={context.variant} {...place} style={style as CSSProperties}>
+        <NeonSign logo={context.logo} text={context.signText} variant={context.variant} />
       </div>
     );
   }
 
   if (piece.what === "console") {
-    if (!console) return null;
-    const aspect = consoleAspect(console);
+    const kind = context.console;
+    if (!kind) return null;
+    const aspect = consoleAspect(kind);
     // The dominant object: a wide console keeps a width it can share the board with, and a
     // handheld stands a little lower than a home console.
     const h = aspect < 1 ? piece.h * 0.86 : Math.min(piece.h, 300 / aspect);
-    const style = { ...base, "--h": u(h), "--w": u(h * aspect), "--foot-l": 0.06, "--foot-r": 0.06 };
+    // Lowered by its own measured transparent padding, so its lowest edge meets the board.
+    const style = { ...base, "--h": u(h), "--w": u(h * aspect), "--pad": CONSOLE_FOOTING[kind].pad };
     return (
       <div className="decor-piece decor-piece-stand" data-console="" {...place} style={style as CSSProperties}>
         <span className="decor-occlusion" />
-        <span className="decor-contact" />
-        <ConsoleArt kind={console} sizes="330px" className="decor-art" />
+        <ConsoleFooting kind={kind} />
+        <ConsoleArt kind={kind} sizes="330px" className="decor-art" />
         <span className="decor-reflect">
           <span className="decor-reflect-image">
-            <ConsoleArt kind={console} sizes="330px" className="decor-art" />
+            <ConsoleArt kind={kind} sizes="330px" className="decor-art" />
           </span>
         </span>
       </div>
@@ -303,32 +335,6 @@ function DecorPiece({ piece, after, console, logo, signText }: { piece: Piece; a
           <span className="decor-lamp-bulb" />
         </>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * The platform's sign: a neon sign hung on the wall. A dark, nearly opaque backing board carries
- * a thin neon tube along its edge (a bright core in a violet glow) and the approved logo, as it
- * is, in its middle (or the name, for a platform without one). It hangs a little turned, with its
- * thickness and its shadow on the wall; nothing holds it from the board.
- */
-function NeonSign({ logo, text }: { logo: Logo; text: string }) {
-  return (
-    <div className="decor-neon">
-      <span className="decor-neon-ambient" />
-      <span className="decor-neon-pool" />
-      <span className="decor-neon-body">
-        <span className="decor-neon-side" />
-        <span className="decor-neon-face">
-          {logo ? (
-            <Image src={logo.src} alt="" sizes="300px" draggable={false} className="decor-neon-logo" />
-          ) : (
-            <span className="decor-neon-text">{text}</span>
-          )}
-          <span className="decor-neon-tube" />
-        </span>
-      </span>
     </div>
   );
 }

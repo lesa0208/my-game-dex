@@ -1717,18 +1717,19 @@
 }
 
 /*
- * V4.1c collector room header (prototype, src/components/decor/decorative-header.tsx). The title,
- * its numbers and a few room objects stand on the V2 open shelf's top board (.open-shelf-heading),
+ * V4.1d collector room header (prototype, src/components/decor/decorative-header.tsx). The title,
+ * its numbers and very few objects stand on the V2 open shelf's top board (.open-shelf-heading),
  * in front of the wall. Each part is its own layer, and no light or shadow is baked into an image:
  *   wall     .decor-wall: the plaster's grain and relief, a little stronger behind the header
- *   light    .decor-lamp-glow/-bulb/-cone/-pool (the desk lamp, warm), .decor-star-glow/-pool (the
- *            pixel star, golden), .decor-neon-ambient/-pool (the neon sign, violet)
+ *   light    .decor-star-glow/-pool (the pixel star, warm), .decor-neon-ambient/-pool/-wallglow
+ *            (the neon sign, violet); the lamp's layers stay for later compositions
  *   text     .decor-title-block: .decor-title (a real heading), -subtitle with -meta, .decor-stats,
  *            -controls (a page's own form)
- *   objects  .decor-piece: an image (-stand on the board, -hang a wall planter at the board's end,
- *            -wall a frame above it), the approved console illustration, or the .decor-neon sign
- *   depth    .decor-occlusion (shade on the wall behind), .decor-contact (shadow on the wood),
- *            .decor-reflect (mirror image on the board's top)
+ *   objects  .decor-piece: an image (-stand on the board, -wall a frame above it), the approved
+ *            console illustration, or the neon sign (.decor-neon, SVG layers)
+ *   depth    .decor-footing (a console's contact shadow along its measured bottom edge),
+ *            .decor-occlusion (shade on the wall behind), .decor-contact (an object's shadow on
+ *            the wood), .decor-reflect (mirror image on the board's top)
  * Sizes follow the header's own width: --u is 1 px at a 1200 px header. An object is shown from
  * the header width in its data-from. Depth: an object's --z (1 at the back, 5 at the front) orders
  * its layers among its side's objects. No animation.
@@ -2069,12 +2070,35 @@
 }
 
 /* The images carry a little transparent padding under the object: it stands on the board. */
+/* The images carry transparent padding under the object; each is lowered by its own measured
+   padding so its lowest edge meets the board (the room's objects 1.9%, a console its own). */
 .decor-piece-stand > .decor-art {
-  translate: 0 1.6%;
+  translate: 0 1.9%;
 }
 
-.decor-piece-stand[data-console] > .decor-art {
-  translate: 0 2.6%;
+.decor-piece[data-console] .decor-art {
+  translate: 0 calc(var(--pad, 0.03) * 100%);
+}
+
+/* A console's contact shadow, along its measured bottom edge: a dark core and a soft penumbra,
+   under the art, so only the part just below the edge shows. */
+.decor-footing {
+  position: absolute;
+  z-index: calc(var(--z) * 2 - 1);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.decor-footing-core {
+  fill: rgb(0 0 0 / 78%);
+  filter: blur(calc(1.6 * var(--u)));
+}
+
+.decor-footing-soft {
+  fill: rgb(0 0 0 / 40%);
+  filter: blur(calc(6 * var(--u)));
 }
 
 .decor-art-image {
@@ -2264,117 +2288,205 @@
   background: radial-gradient(closest-side at 50% 60%, rgb(255 192 70 / 40%), rgb(255 170 40 / 10%) 55%, rgb(255 170 40 / 0%));
 }
 
-/* --- The wall neon sign ---------------------------------------------------------------------- */
+/* --- The neon sign (neon-sign.tsx) ----------------------------------------------------------- */
 
 .decor-piece-sign {
-  width: auto;
+  width: var(--w);
 }
 
 .decor-neon {
   position: relative;
+  width: 100%;
   height: 100%;
 }
 
-/* Its violet light on the wall around it, and down to the board. */
+/* Every SVG layer shares one drawing box: the sign and the room around it for its light. */
+.decor-neon-layer {
+  position: absolute;
+  inset: calc(-1 * var(--neon-margin-y) * 100%) calc(-1 * var(--neon-margin-x) * 100%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.decor-neon-layer path {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+/* The violet light on the wall around the sign, down to the board. */
 .decor-neon-ambient {
   position: absolute;
   z-index: 1;
-  inset: -60% -32% calc(-1 * var(--lift, 0px) - 10 * var(--u));
-  background:
-    radial-gradient(closest-side, rgb(139 92 246 / 26%), rgb(139 92 246 / 9%) 55%, rgb(139 92 246 / 0%)),
-    radial-gradient(closest-side at 50% 58%, rgb(192 132 252 / 10%), rgb(192 132 252 / 0%) 70%);
+  inset: -72% -24% calc(-1 * var(--lift, 0px) - 8 * var(--u));
+  background: radial-gradient(closest-side at 50% 46%, rgb(139 92 246 / 20%), rgb(139 92 246 / 7%) 56%, rgb(139 92 246 / 0%));
 }
 
-/* Its light on the board below. */
 .decor-neon-pool {
   position: absolute;
   z-index: 1;
-  right: 4%;
+  right: 6%;
   bottom: calc(-1 * var(--lift, 0px) - var(--sink-depth) - 3px);
-  left: 4%;
-  height: calc(var(--sink-depth) + 24 * var(--u));
-  background: radial-gradient(closest-side at 50% 62%, rgb(167 139 250 / 34%), rgb(139 92 246 / 9%) 55%, rgb(139 92 246 / 0%));
+  left: 6%;
+  height: calc(var(--sink-depth) + 22 * var(--u));
+  background: radial-gradient(closest-side at 50% 64%, rgb(167 139 250 / 26%), rgb(139 92 246 / 7%) 55%, rgb(139 92 246 / 0%));
 }
 
-/* Hung a little turned, as seen from the room's middle: its far end a little smaller. */
-.decor-neon-body {
-  position: relative;
-  z-index: calc(var(--z) * 2);
-  display: block;
-  height: 100%;
-  transform: perspective(calc(1100 * var(--u))) rotateY(10deg);
-  transform-origin: 0% 50%;
+/* Its shadow on the wall, below and a little behind it. */
+.decor-neon-shadow {
+  z-index: 2;
+  opacity: 0.6;
+  filter: blur(calc(8 * var(--u)));
+  translate: calc(2 * var(--u)) calc(9 * var(--u));
 }
 
-/* Its thickness, on the near side. */
-.decor-neon-side {
+.decor-neon-shadow path {
+  fill: #000;
+}
+
+/* Its depth: the board's edge, a few millimetres off the wall. */
+.decor-neon-depth {
+  z-index: 3;
+  translate: calc(-2.5 * var(--u)) calc(3.5 * var(--u));
+}
+
+.decor-neon-depth path {
+  fill: #08050d;
+  stroke: rgb(88 50 150 / 55%);
+  stroke-width: 1;
+}
+
+/* The dark violet board inside the tube. */
+.decor-neon-board {
+  z-index: 3;
+}
+
+.decor-neon-board path {
+  fill: rgb(30 13 52 / 92%);
+}
+
+/* The tube's light: a wide soft spread on the wall and the board, then its intense glow. */
+.decor-neon-wallglow {
+  z-index: 4;
+  opacity: 0.4;
+  filter: blur(calc(12 * var(--u)));
+}
+
+.decor-neon-wallglow path {
+  stroke: #8b5cf6;
+  stroke-width: 22;
+}
+
+.decor-neon-glow {
+  z-index: 4;
+  opacity: 0.95;
+  filter: blur(calc(3.2 * var(--u)));
+}
+
+.decor-neon-glow path {
+  stroke: #a855f7;
+  stroke-width: 7;
+}
+
+/* The tube: lilac glass around a nearly white core. */
+.decor-neon-tube {
+  z-index: 5;
+}
+
+.decor-neon-glass {
+  stroke: #d8b4fe;
+  stroke-width: 3.8;
+}
+
+.decor-neon-core {
+  stroke: #fdf9ff;
+  stroke-width: 1.5;
+}
+
+/* The logo on the board, inside the tube; the slant keeps it clear of the slanted sides. */
+.decor-neon-content {
   position: absolute;
-  top: calc(3 * var(--u));
-  bottom: calc(3 * var(--u));
-  left: calc(-7 * var(--u));
-  width: calc(20 * var(--u));
-  border-radius: calc(12 * var(--u)) 0 0 calc(12 * var(--u));
-  background: linear-gradient(90deg, #060409, #15101d);
-  box-shadow:
-    inset 1px 0 0 rgb(192 132 252 / 30%),
-    calc(-4 * var(--u)) calc(10 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 55%);
-}
-
-/* The backing board: dark, nearly opaque, with the tube's light on its face. */
-.decor-neon-face {
-  position: relative;
+  z-index: 6;
+  inset: 16% calc((var(--neon-slant) * 0.5 + 0.08) * 100%);
   display: flex;
-  height: 100%;
   align-items: center;
   justify-content: center;
-  padding: calc(22 * var(--u)) calc(30 * var(--u));
-  border-radius: calc(16 * var(--u));
-  aspect-ratio: 2.45;
-  background:
-    radial-gradient(110% 130% at 50% 50%, rgb(88 46 150 / 0%) 45%, rgb(88 46 150 / 26%) 100%),
-    linear-gradient(180deg, #19131f, #0d0a12 70%, #0a080e);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 7%),
-    0 0 0 1px rgb(0 0 0 / 55%),
-    0 calc(14 * var(--u)) calc(22 * var(--u)) calc(-4 * var(--u)) rgb(0 0 0 / 70%);
 }
 
-/* The neon tube: a bright, nearly white core in its violet glow, inside and out. */
-.decor-neon-tube {
-  position: absolute;
-  inset: calc(8 * var(--u));
-  border: max(1.5px, calc(2.4 * var(--u))) solid rgb(250 244 255);
-  border-radius: calc(10 * var(--u));
-  box-shadow:
-    0 0 0 max(1px, calc(1.2 * var(--u))) rgb(192 132 252 / 85%),
-    inset 0 0 0 max(1px, calc(1.2 * var(--u))) rgb(192 132 252 / 85%),
-    0 0 calc(6 * var(--u)) calc(1 * var(--u)) rgb(168 85 247 / 80%),
-    inset 0 0 calc(6 * var(--u)) calc(1 * var(--u)) rgb(168 85 247 / 70%),
-    0 0 calc(22 * var(--u)) calc(2 * var(--u)) rgb(139 92 246 / 50%),
-    inset 0 0 calc(18 * var(--u)) rgb(139 92 246 / 30%);
-}
-
-/* The approved logo, as it is, in the middle. */
-.decor-neon-logo {
+.decor-neon-logo-wrap {
   position: relative;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 100%;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.decor-neon-logo {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 0 calc(6 * var(--u)) rgb(167 139 250 / 35%));
+  filter: drop-shadow(0 0 calc(4 * var(--u)) rgb(192 132 252 / 30%));
 }
 
 .decor-neon-text {
-  position: relative;
-  color: #fff;
-  font-size: calc(30 * var(--u));
+  color: #f3e8ff;
+  font-size: calc(28 * var(--u));
   font-weight: 800;
   line-height: 1.05;
   text-align: center;
   text-shadow:
-    0 0 2px rgb(255 255 255 / 70%),
-    0 0 12px rgb(168 85 247 / 90%);
+    0 0 1px rgb(255 255 255 / 80%),
+    0 0 calc(8 * var(--u)) rgb(168 85 247 / 90%),
+    0 0 calc(20 * var(--u)) rgb(139 92 246 / 60%);
+}
+
+/* A: the most restrained light. */
+.decor-neon[data-variant="a"] .decor-neon-ambient {
+  opacity: 0.7;
+}
+
+.decor-neon[data-variant="a"] .decor-neon-wallglow {
+  opacity: 0.28;
+}
+
+.decor-neon[data-variant="a"] .decor-neon-board path {
+  fill: rgb(18 9 30 / 95%);
+}
+
+/* B: the reference's stronger violet light on the wall and the board. */
+.decor-neon[data-variant="b"] .decor-neon-ambient {
+  inset: -95% -34% calc(-1 * var(--lift, 0px) - 10 * var(--u));
+  background: radial-gradient(closest-side at 50% 46%, rgb(139 92 246 / 30%), rgb(139 92 246 / 11%) 55%, rgb(139 92 246 / 0%));
+}
+
+.decor-neon[data-variant="b"] .decor-neon-wallglow {
+  opacity: 0.55;
+}
+
+.decor-neon[data-variant="b"] .decor-neon-pool {
+  background: radial-gradient(closest-side at 50% 64%, rgb(167 139 250 / 36%), rgb(139 92 246 / 10%) 55%, rgb(139 92 246 / 0%));
+}
+
+/* C: as B, and the tube's light falls on the logo: a lilac sheen over it (screen, shaped by the
+   logo itself) and a glow around it, so the logo reads as lit by the sign. */
+.decor-neon[data-variant="c"] .decor-neon-ambient {
+  inset: -90% -32% calc(-1 * var(--lift, 0px) - 10 * var(--u));
+  background: radial-gradient(closest-side at 50% 46%, rgb(139 92 246 / 27%), rgb(139 92 246 / 10%) 55%, rgb(139 92 246 / 0%));
+}
+
+.decor-neon[data-variant="c"] .decor-neon-wallglow {
+  opacity: 0.5;
+}
+
+.decor-neon[data-variant="c"] .decor-neon-logo {
+  filter: brightness(1.12) drop-shadow(0 0 1px rgb(255 255 255 / 45%)) drop-shadow(0 0 calc(7 * var(--u)) rgb(192 132 252 / 70%));
+}
+
+.decor-neon-logo-light {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(243 232 255 / 60%), rgb(196 160 255 / 25%) 70%);
+  mask: var(--logo) center / contain no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.28;
 }
 
 /* --- On a shelf without content below (DecorHeaderShelf) -------------------------------------- */
