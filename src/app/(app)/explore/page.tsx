@@ -1,10 +1,11 @@
-import { PlugZap, Search, SearchX, TimerReset } from "lucide-react";
+import { Disc3, PlugZap, Search, SearchX, TimerReset } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CatalogSearchForm, CatalogSearchFormSkeleton } from "@/components/catalog/catalog-search-form";
+import { DecorativeHeader, DecorHeaderShelf } from "@/components/decor/decorative-header";
 import { type CardContext, GameGrid } from "@/components/explore/game-card";
 import { coverFitsPlatform } from "@/features/catalog/provider-images";
 import { getProviderMetadata } from "@/features/catalog/provider-metadata";
@@ -15,7 +16,7 @@ import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getPlatformMakers } from "@/features/catalog/discover";
+import { getPlatformMakers, getPlatformYears } from "@/features/catalog/discover";
 import { searchFallbacks } from "@/features/catalog/fallback";
 import { listCatalogPlatforms, searchCatalog } from "@/features/catalog/queries";
 import type { CatalogPlatform, SearchResult } from "@/features/catalog/types";
@@ -314,6 +315,28 @@ async function ExploreResults({ params, platforms, intent }: { params: ExplorePa
   );
 }
 
+/**
+ * V4.3: a platform's Explore hero. Only the catalog's facts: the platform's full name, its maker
+ * and first year, and its published games. Nothing from the viewer's own collection.
+ */
+async function PlatformHero({ system }: { system: CatalogPlatform }) {
+  const [makers, years] = await Promise.all([getPlatformMakers(), getPlatformYears()]);
+  const meta = [makers[system.slug], years[system.slug]].filter(Boolean).join(" · ");
+  return (
+    <DecorHeaderShelf>
+      <DecorativeHeader
+        scene="platform"
+        as="h1"
+        platform={system.slug}
+        title={system.name}
+        subtitle="In the catalog"
+        meta={meta || undefined}
+        stats={[{ icon: Disc3, value: system.gameCount.toLocaleString("en"), label: system.gameCount === 1 ? "Game" : "Games" }]}
+      />
+    </DecorHeaderShelf>
+  );
+}
+
 function GridSkeleton() {
   return (
     <div aria-hidden="true" className="mt-8 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -339,18 +362,28 @@ async function ExploreView({ searchParams }: { searchParams: PageProps<"/explore
   const platforms = await listCatalogPlatforms();
   if (!platforms.ok) return <Unavailable />;
   const landing = !params.query && !params.platform;
+  // V4.3: a known platform gets the approved V4.1d platform hero (its console, its name and the
+  // catalog's facts, the framed picture, the star and neon sign B), which carries the page's h1.
+  const system = params.platform ? (platforms.data.find((p) => p.slug === params.platform) ?? null) : null;
 
   return (
     <>
+      {system ? <PlatformHero system={system} /> : null}
       {/* Not clipped itself (the suggestions open over the page below); only its lighting is. */}
-      <div className={cn("relative z-20 rounded-2xl border border-white/10 bg-[#141319]", landing ? "p-5 sm:p-7" : "p-4 sm:p-5")}>
+      <div className={cn("relative z-20 rounded-2xl border border-white/10 bg-[#141319]", landing ? "p-5 sm:p-7" : "p-4 sm:p-5", system && "mt-4")}>
         <div
           aria-hidden="true"
           className="absolute inset-0 rounded-[inherit] bg-[radial-gradient(60%_120%_at_0%_0%,rgb(139_92_246/0.22),transparent_60%),radial-gradient(50%_90%_at_100%_0%,rgb(255_176_96/0.12),transparent_70%)]"
         />
         <div className="relative">
-          <h1 className={cn("font-semibold tracking-tight", landing ? "text-2xl sm:text-3xl" : "text-xl")}>Explore</h1>
-          {landing ? <p className="mt-1 mb-5 text-sm text-muted-foreground sm:text-base">Find a game for your collection, or browse a system.</p> : <div className="mb-3" />}
+          {system ? (
+            <h2 className="sr-only">Search the catalog</h2>
+          ) : (
+            <>
+              <h1 className={cn("font-semibold tracking-tight", landing ? "text-2xl sm:text-3xl" : "text-xl")}>Explore</h1>
+              {landing ? <p className="mt-1 mb-5 text-sm text-muted-foreground sm:text-base">Find a game for your collection, or browse a system.</p> : <div className="mb-3" />}
+            </>
+          )}
           <CatalogSearchForm query={params.query} platform={params.platform} platforms={platforms.data} large={landing} />
         </div>
       </div>

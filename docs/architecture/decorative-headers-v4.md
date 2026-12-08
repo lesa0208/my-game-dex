@@ -8,8 +8,8 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.1b | Collector room headers: the room's own objects around the title | reviewed; replaced |
 | V4.1c | Recomposed after the original SNES reference: a dominant console, a lamp, a wall neon sign | reviewed; replaced |
 | V4.1d | Simplified: the console, the framed picture, the pixel star and a realistic neon sign in three variants | approved (9df8850) |
-| V4.2 | The approved My Systems header on `/collection/systems` | local, awaiting review |
-| V4.3 | The approved platform hero on a platform's collection page | not started |
+| V4.2 | The approved My Systems header on `/collection/systems` | approved (446380c) |
+| V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | local, awaiting review |
 
 ## Earlier rounds
 
@@ -247,19 +247,69 @@ The V4.2 review checks (kept with the review material, outside the repository) r
 
 The V2.2 open-shelf checks and the V1–V3 regression run unchanged.
 
-## V4.3 preparation: the platform collection hero
+## V4.3: the platform hero on Explore
 
-V4.3 is not part of V4.2. It will put the approved V4.1d platform hero, with neon sign B, on a platform's collection page (`/collection/systems/[platform]`):
+**Scope correction.** The V4.2 document planned V4.3 for My Collection's platform pages. The product owner corrected the scope: the platform hero belongs on **Explore's platform pages** (`/explore?platform=<slug>`). The My Collection platform pages (`/collection/systems/[platform]`) do not get the decorative header. That earlier plan was only a paragraph in this document; no code for it was ever written, so nothing had to be removed.
 
-- **What it replaces:** the platform's existing title block, not adding a header above it.
-- **What it shows:** the console at the start, then the title block, then the framed picture, the star and the sign B at the end.
-- **What it keeps:**
-  - the featured lineup;
-  - the numbers;
-  - the navigation;
-  - the Shelf/List toggle;
-  - sorting and filters.
-- **How:** through the same component, with `scene="platform"`, the platform's slug and `as="h1"`, standing on the cabinet's board through `DecorHeaderShelf`.
+### Explore: a platform's page
+
+When Explore is filtered to a platform of the catalog, with or without a search term, the approved V4.1d platform hero comes first. It uses the same component, with `scene="platform"`, standing on its own board through `DecorHeaderShelf`:
+
+| Part | On the page |
+| --- | --- |
+| Start | The platform's existing console illustration, standing on the board with its measured footing |
+| Title | The `h1`: the platform's full name from the catalog |
+| Facts | "In the catalog", then the maker and first year from the catalog's platform record (`getPlatformMakers`, `getPlatformYears`, as Game Details uses them) |
+| Number | The platform's published games in the catalog |
+| End | The framed pixel art, the lit pixel star and neon sign B with the platform's approved logo |
+
+There is no "My Collection" and no number from the viewer's own collection. Explore is the catalog, the same for a visitor and a collector.
+
+The rest of the page is as follows:
+
+- **The search** stays as it was, in its own panel directly under the hero: the search field with its suggestions, the platform menu (set to this platform) and the button. It is not inside the hero, because the shelf's wall clips what overflows it, and the suggestions must open over the page. The panel's title moves to the hero's `h1`, and a hidden "Search the catalog" `h2` names it.
+- **Unchanged:**
+  - the system chips;
+  - the A-to-Z results with their heading, cards and paging;
+  - the "missing game" links;
+  - the empty state of a platform with no published games.
+- **The landing** (`/explore`), a search across all systems and an unknown platform slug keep Explore's existing title block.
+
+Every platform of the catalog, all 59, uses the same component:
+
+- A platform without a console illustration keeps the rest.
+- A platform without a logo signs its name in the neon sign.
+- The responsive behaviour is V4.1d's:
+  - the console always stays;
+  - the sign shows from a 560 px header;
+  - the framed picture and the star show from 900 px.
+
+### My Collection: a platform's page, unchanged
+
+The collection platform pages keep everything as approved:
+
+- the featured lineup, with the physical media standing one behind another;
+- the shelves and cabinets, the numbers and the navigation.
+
+The checks compare their screenshots before and after V4.3. The top shelf's visual refresh is a separate phase after V4.3.
+
+### Checks
+
+The V4.3 review checks run on the scratch review preview, signed in as the disposable collector with all 50 systems:
+
+- **The seven review platforms at six widths:** NES, SNES, Mega Drive, PlayStation, Game Boy, Nintendo 64 and PlayStation 5, at 1440, 1280, 1024, 768, 390 and 320 px. Each check covers:
+  - the hero and its single `h1`;
+  - no collection text or numbers;
+  - only the approved objects, each at its width;
+  - no overlap or clipping, and frame and sign apart;
+  - no growth from the decorations;
+  - the search under the hero, the chips and the results;
+  - no scroll and no animation.
+- **All 59 platforms at 1440 and 390 px:** the same structure. The console and logo images load, or the name is signed.
+- **Keyboard:** Tab goes from the hero straight to the search field. The search suggestions open over the page, not cut by the wall.
+- **Accessibility:** axe (WCAG 2.2 AA), reduced motion and forced colours.
+- **Explore without a platform:** the landing, a search and an unknown slug keep their title block.
+- **My Collection's platform pages:** Mega Drive, SNES and NES at 1440, 1024 and 390 px have no decorative header and are pixel-identical to before.
 
 ## V6 backlog from V4
 
