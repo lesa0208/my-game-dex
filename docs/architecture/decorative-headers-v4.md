@@ -11,6 +11,7 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.2 | The approved My Systems header on `/collection/systems` | approved (446380c) |
 | V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | local, awaiting review |
 | V4.3b | The approved Wishlist header on `/collection/wishlist` | local, awaiting review |
+| V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | local, awaiting review |
 
 ## Earlier rounds
 
@@ -351,6 +352,43 @@ The V4.3b review checks run on the scratch review preview, signed in as the disp
 - **The count:** with a filter or a search the header keeps the whole wishlist's count.
 - **Keyboard:** Tab goes from the title to My Collection, Find games, then the Shelf/List switch, each with a visible focus ring.
 - **Accessibility:** axe (WCAG 2.2 AA), reduced motion and forced colours.
+
+## V4.3c: Explore layout cleanup
+
+Explore's controls took too much height, more so under the V4.3 platform hero. The cleanup removes a redundant control and tightens the rest. The hero, the game cards, the catalog, the search logic and the URL parameters are unchanged.
+
+- **The row of system chips is removed** from the results pages (a search, a platform's page). It repeated the platform list in the search panel, which stays as it was: "All systems" first, then every system with games and its count, applied as soon as one is chosen.
+- **Browsing every system stays.** The general Explore keeps Browse by System, with every system's tile. A search with no results keeps its "Or browse a system" links.
+- **A compact search panel** (`CatalogSearchForm` with `compact`; the prototype keeps the old layout):
+  - every control is 44 px tall, a full touch target, with the field's suggestions and the private-game offer as before;
+  - from 768 px the field, the platform list and Search share one row;
+  - narrower, the field has its own row, and the list and Search share the next;
+  - the panel's padding and the space under its title are smaller.
+- **Tighter spacing:** from the hero to the panel 12 px (was 16), from the panel to the results 16 px (was 16 + the chips + 20), and from the panel to Browse by System 24 px (was 32).
+
+The results start much higher. At 1440 px, on a platform's page they start 256 px higher and on a search 256 px higher; at 390 px, 140 px and 140 px higher.
+
+### Checks
+
+The V4.3c checks cover the general Explore, a search and three platform pages, at 1440, 1024, 768, 390 and 320 px, compared with before:
+
+- no chips;
+- the platform list kept, with All systems, every count and the page's platform;
+- the field and Search kept, each 44 px or taller;
+- one row from 768 px, two rows below;
+- a shorter panel and higher results;
+- the same results, and Browse by System's tiles;
+- the same `h1`, and the V4.3 hero pixel-identical;
+- no scroll.
+
+At 1440 and 390 px they also cover:
+
+- the suggestions open over the page;
+- Tab goes from the field to the list, then Search, with a visible focus ring;
+- choosing a system applies it at once and keeps the search, and All systems goes back;
+- axe (WCAG 2.2 AA).
+
+`app:explore-checks` now expects the list, not a chip, to show the current system.
 
 ## V6 backlog from V4
 

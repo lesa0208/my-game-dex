@@ -9,7 +9,6 @@ import { DecorativeHeader, DecorHeaderShelf } from "@/components/decor/decorativ
 import { type CardContext, GameGrid } from "@/components/explore/game-card";
 import { coverFitsPlatform } from "@/features/catalog/provider-images";
 import { getProviderMetadata } from "@/features/catalog/provider-metadata";
-import { SystemChips as SystemChipRow } from "@/components/explore/system-chips";
 import { HomeContainer, SectionHeading } from "@/components/home/home-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
@@ -116,26 +115,6 @@ async function cardContext(items: SearchResult[], params: ExploreParams, intent:
   return { viewer, owned, wished, wishCounts, platform: params.platform, returnPath: exploreHref(params), intent, covers };
 }
 
-/** Systems with games, as quick filters above the results: one tap, no extra Search. */
-function SystemChips({ platforms, params }: { platforms: CatalogPlatform[]; params: ExploreParams }) {
-  const systems = platforms.filter((p) => p.gameCount > 0).sort((a, b) => b.gameCount - a.gameCount || a.name.localeCompare(b.name, "en"));
-  if (systems.length < 2) return null;
-  return (
-    <SystemChipRow
-      chips={[
-        { key: "all", href: exploreHref({ query: params.query, platform: null, cursor: null }), label: "All systems", count: null, current: !params.platform },
-        ...systems.map((p) => ({
-          key: p.slug,
-          href: exploreHref({ query: params.query, platform: p.slug, cursor: null }),
-          label: p.shortName,
-          count: p.gameCount,
-          current: params.platform === p.slug,
-        })),
-      ]}
-    />
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Landing
 // ---------------------------------------------------------------------------
@@ -150,7 +129,7 @@ function BrowseBySystem({ platforms, makers }: { platforms: CatalogPlatform[]; m
   const games = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "game" : "games"}`;
   if (!systems.length) return null;
   return (
-    <section aria-labelledby="explore-systems" className="mt-8">
+    <section aria-labelledby="explore-systems" className="mt-6">
       <SectionHeading id="explore-systems" title="Browse by System" />
       <SystemsShelf data-explore-systems="">
         {systems.map((p) => (
@@ -370,7 +349,8 @@ async function ExploreView({ searchParams }: { searchParams: PageProps<"/explore
     <>
       {system ? <PlatformHero system={system} /> : null}
       {/* Not clipped itself (the suggestions open over the page below); only its lighting is. */}
-      <div className={cn("relative z-20 rounded-2xl border border-white/10 bg-[#141319]", landing ? "p-5 sm:p-7" : "p-4 sm:p-5", system && "mt-4")}>
+      {/* V4.3c: compact; the system chips are gone (the platform list and Browse by System remain). */}
+      <div className={cn("relative z-20 rounded-2xl border border-white/10 bg-[#141319]", landing ? "p-4 sm:p-5" : "p-3 sm:p-4", system && "mt-3")}>
         <div
           aria-hidden="true"
           className="absolute inset-0 rounded-[inherit] bg-[radial-gradient(60%_120%_at_0%_0%,rgb(139_92_246/0.22),transparent_60%),radial-gradient(50%_90%_at_100%_0%,rgb(255_176_96/0.12),transparent_70%)]"
@@ -381,25 +361,20 @@ async function ExploreView({ searchParams }: { searchParams: PageProps<"/explore
           ) : (
             <>
               <h1 className={cn("font-semibold tracking-tight", landing ? "text-2xl sm:text-3xl" : "text-xl")}>Explore</h1>
-              {landing ? <p className="mt-1 mb-5 text-sm text-muted-foreground sm:text-base">Find a game for your collection, or browse a system.</p> : <div className="mb-3" />}
+              {landing ? <p className="mt-0.5 mb-3 text-sm text-muted-foreground sm:text-base">Find a game for your collection, or browse a system.</p> : <div className="mb-2" />}
             </>
           )}
-          <CatalogSearchForm query={params.query} platform={params.platform} platforms={platforms.data} large={landing} />
+          <CatalogSearchForm query={params.query} platform={params.platform} platforms={platforms.data} compact />
         </div>
       </div>
       {landing ? (
         <Landing platforms={platforms.data} />
       ) : (
-        <>
-          <div className="mt-4">
-            <SystemChips platforms={platforms.data} params={params} />
-          </div>
-          <div className="mt-5">
-            <Suspense key={exploreHref(params)} fallback={<GridSkeleton />}>
-              <ExploreResults params={params} platforms={platforms.data} intent={intent} />
-            </Suspense>
-          </div>
-        </>
+        <div className="mt-4">
+          <Suspense key={exploreHref(params)} fallback={<GridSkeleton />}>
+            <ExploreResults params={params} platforms={platforms.data} intent={intent} />
+          </Suspense>
+        </div>
       )}
     </>
   );
@@ -411,9 +386,9 @@ export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
       <Suspense
         fallback={
           <>
-            <div className="rounded-2xl border border-white/10 p-5">
-              <Skeleton className="mb-4 h-7 w-32" />
-              <CatalogSearchFormSkeleton />
+            <div className="rounded-2xl border border-white/10 p-4 sm:p-5">
+              <Skeleton className="mb-3 h-7 w-32" />
+              <CatalogSearchFormSkeleton compact />
             </div>
             <GridSkeleton />
           </>
