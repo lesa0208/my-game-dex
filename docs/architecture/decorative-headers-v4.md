@@ -10,7 +10,7 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.1d | Simplified: the console, the framed picture, the pixel star and a realistic neon sign in three variants | approved (9df8850) |
 | V4.2 | The approved My Systems header on `/collection/systems` | approved (446380c) |
 | V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | local, awaiting review |
-| V4.3b | The approved Wishlist header on `/collection/wishlist` | local, awaiting review |
+| V4.3b | The approved Wishlist header on `/collection/wishlist` | approved (78bdc71) |
 | V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | local, awaiting review |
 
 ## Earlier rounds
@@ -417,3 +417,12 @@ These items were accepted at the V4.1d approval and deferred to V6. None blocks 
 - The reflections on the wood.
 - How the header, the controls and the shelves read together.
 - The proportions on phones.
+
+**Wishlist header (added at the V4.3b approval)**
+
+The product owner approved V4.3b (78bdc71) and kept the "Wishes" label. These are deferred to V6; the Wishlist stays as approved until then.
+
+- Move the decorative star to the right side of the header.
+- Place the "Find games" button better.
+- Make the header more compact, on desktop and on phones.
+- Remove the repeated total: the header's "Wishes" number and the count line under it ("N wishes in all") say the same. Keep the privacy note ("Private: only you can see your wishlist").

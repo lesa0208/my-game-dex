@@ -809,3 +809,12 @@ None of these blocks V4. The product owner accepted them at the V4.1d approval a
   - the reflections on the wood;
   - how the header, the controls and the shelves read together;
   - the proportions on phones.
+
+**Wishlist header (added at the V4.3b approval)**
+
+The product owner approved V4.3b and kept the "Wishes" label. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- Move the decorative star to the right side of the header.
+- Place the "Find games" button better.
+- Make the header more compact, on desktop and on phones.
+- Remove the repeated total: the header's "Wishes" number and the count line under it ("N wishes in all") say the same. Keep the privacy note ("Private: only you can see your wishlist").
