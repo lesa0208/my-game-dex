@@ -10,6 +10,7 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.1d | Simplified: the console, the framed picture, the pixel star and a realistic neon sign in three variants | approved (9df8850) |
 | V4.2 | The approved My Systems header on `/collection/systems` | approved (446380c) |
 | V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | local, awaiting review |
+| V4.3b | The approved Wishlist header on `/collection/wishlist` | local, awaiting review |
 
 ## Earlier rounds
 
@@ -310,6 +311,46 @@ The V4.3 review checks run on the scratch review preview, signed in as the dispo
 - **Accessibility:** axe (WCAG 2.2 AA), reduced motion and forced colours.
 - **Explore without a platform:** the landing, a search and an unknown slug keep their title block.
 - **My Collection's platform pages:** Mega Drive, SNES and NES at 1440, 1024 and 390 px have no decorative header and are pixel-identical to before.
+
+## V4.3b: the Wishlist page
+
+The Wishlist (`/collection/wishlist`) gets the approved V4.1d Wishlist composition through the same component, with `scene="wishlist"`, standing on its own board through `DecorHeaderShelf`. It replaces the old title block, so the title appears once:
+
+| Part | On the page |
+| --- | --- |
+| Start | The lit pixel star, the only object |
+| Title | The `h1` "Wishlist" |
+| Subtitle | "My Collection", still the link to the collection's overview (UX-5) |
+| Number | The real number of wishes: the whole wishlist's, as the results count it ("N wishes in all"), not the current search's or filters' |
+| Controls | The old title block's "Find games" button |
+
+Some details of the build:
+
+- **The number streams in.** It is read with the collector's session through the existing `get_my_wishlist`, under its own `Suspense`, so the title stays part of the page's shell. To allow that, `DecorStat.value` and `subtitle` take any React node, not only text. V4.2 and V4.3 render exactly as before.
+- **The label is "Wishes", not the prototype's sample "Wishlist games".** The number counts wishes, and one game can be wished more than once (any version and one exact release, for example), so "games" would not always be true.
+- **The responsive behaviour is V4.1d's,** as on My Systems: the star shows from a 460 px header; narrower, the title and its number stand alone.
+- **Unchanged under the header:**
+  - the count line and the Shelf/List switch;
+  - the search, filters and sort;
+  - the shelf with its physical media and owned marks, and the list;
+  - paging, the notices and the empty states.
+
+### Checks
+
+The V4.3b review checks run on the scratch review preview, signed in as the disposable V2.4 wishlist collectors (empty, one, partial, rows, large and mixed):
+
+- **At six widths** (1440, 1280, 1024, 768, 390 and 320 px) for mixed, one and empty, and at 1440 and 390 px for the rest. Each check covers:
+  - one `h1` and no second title;
+  - the real count;
+  - the two links;
+  - the star only, and only from 460 px;
+  - no overlap, clipping, growth, scroll or animation;
+  - the kept controls and the shelf.
+- **Pixel comparison:** everything under the header is pixel-identical to before, in the Shelf view, the List view, a filtered view and a search with no match.
+  - The header's height is fractional, so for the comparison only, the gap under it is rounded up to a whole pixel. This keeps the content on the same device pixels as before.
+- **The count:** with a filter or a search the header keeps the whole wishlist's count.
+- **Keyboard:** Tab goes from the title to My Collection, Find games, then the Shelf/List switch, each with a visible focus ring.
+- **Accessibility:** axe (WCAG 2.2 AA), reduced motion and forced colours.
 
 ## V6 backlog from V4
 

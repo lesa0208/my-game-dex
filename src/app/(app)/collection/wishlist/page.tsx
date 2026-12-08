@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DecorativeHeader, DecorHeaderShelf } from "@/components/decor/decorative-header";
 import { HomeContainer } from "@/components/home/home-parts";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -208,33 +209,55 @@ async function WishlistView({ searchParams }: { searchParams: PageProps<"/collec
 }
 
 /**
+ * V4.3b: the real number of wishes, the whole wishlist's (not the search's or the filters'),
+ * as the results count them. It streams in; the title around it is part of the page's shell.
+ */
+async function WishCount() {
+  const page = await getMyWishlist(DEFAULT_WISHLIST_PARAMS);
+  return page.ok ? page.data.total.toLocaleString("en") : "–";
+}
+
+/**
  * UX-6: the wishlist, a shelf of the games the collector wants (the list stays a view away),
- * in the collection's own column. Its header stays simple: where it belongs, its name, and
- * the way to find games.
+ * in the collection's own column. V4.3b: its header is the approved V4.1d Wishlist header (the
+ * lit pixel star, the title and the real count) standing on the open shelf's top board, with
+ * what the old title block held: where it belongs (UX-5: My Collection, the collection's
+ * overview) and the way to find games.
  */
 export default function WishlistPage({ searchParams }: PageProps<"/collection/wishlist">) {
   return (
     <HomeContainer>
       <div>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs text-muted-foreground">
-              {/* UX-5: My Collection is the collection's overview. */}
+        <DecorHeaderShelf className="mb-4">
+          <DecorativeHeader
+            scene="wishlist"
+            as="h1"
+            title="Wishlist"
+            subtitle={
               <Link href="/home" className="hover:text-foreground hover:underline">
                 My Collection
               </Link>
-            </p>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Wishlist</h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
+            }
+            stats={[
+              {
+                icon: Heart,
+                value: (
+                  <Suspense fallback="–">
+                    <WishCount />
+                  </Suspense>
+                ),
+                label: "Wishes",
+              },
+            ]}
+          >
             <Button asChild variant="secondary" size="lg">
               <Link href="/explore">
                 <Plus aria-hidden="true" />
                 Find games
               </Link>
             </Button>
-          </div>
-        </div>
+          </DecorativeHeader>
+        </DecorHeaderShelf>
         <Suspense
           fallback={
             <div aria-hidden="true">

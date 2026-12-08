@@ -37,7 +37,8 @@ import { cn } from "@/lib/utils";
  */
 export type DecorScene = "systems" | "collection" | "explore" | "wishlist" | "platform";
 
-export type DecorStat = { icon: LucideIcon; value: string; label: string };
+/** A number and its label; the value may stream in (the Wishlist: the real count, under Suspense). */
+export type DecorStat = { icon: LucideIcon; value: ReactNode; label: string };
 
 /** Header widths (container px) from which an object is shown: the narrowest show only the title. */
 type From = 460 | 560 | 640 | 760 | 900 | 1080;
@@ -113,8 +114,8 @@ export type DecorHeaderProps = {
   as?: "h1" | "h2" | "h3";
   /** The heading's text: the page's name, or the platform's full name. */
   title: string;
-  /** One short line under the title (the platform hero: "My Collection"). */
-  subtitle?: string;
+  /** One short line under the title (Explore's platform hero: "In the catalog"; the Wishlist: a link to My Collection). */
+  subtitle?: ReactNode;
   /** The page's existing numbers, shown as they are. */
   stats?: readonly DecorStat[];
   /** Other existing facts, quiet, after the subtitle (the platform hero: its maker and first year). */
