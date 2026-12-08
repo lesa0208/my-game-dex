@@ -794,3 +794,18 @@ None of these blocks V3. Each was accepted by the product owner during its phase
 - The PAL Dreamcast insert's inset blue band.
 - The Xbox "XBOX" band over a cover with its own printed header, once authentic artwork exists.
 - No console art for the WonderSwan, WonderSwan Color and Switch 2 (the V1 cards' fallback).
+
+**Decorative headers (added at the V4.1d approval)**
+
+None of these blocks V4. The product owner accepted them at the V4.1d approval and deferred them to V6. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- **Console perspective.** On some illustrations the controller touches the wood, but the console's body seems to float. The illustrations were drawn from a higher angle, for the Systems cards. Keep the measured padding and perspective analysis of all 49 illustrations, and the deeper-top-surface experiment. Then decide between a deeper board, stronger contact shadows, or header renders for the problem platforms only.
+- **Neon logos.** Check the legibility of dark blue and other dark logos on the violet board, Game Boy and Nintendo 64 first. Light them better only with non-destructive effects, keeping each platform's identity.
+- **Overall composition.** Settle the following:
+  - the console proportions;
+  - the spacing between the decorations;
+  - the contact and ambient shadows;
+  - the neon light's intensity;
+  - the reflections on the wood;
+  - how the header, the controls and the shelves read together;
+  - the proportions on phones.

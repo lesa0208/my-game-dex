@@ -2134,6 +2134,9 @@
 .decor-piece-wall,
 .decor-piece-sign {
   margin-bottom: var(--lift, 0px);
+  /* V4.2: hung on the wall, it never makes the header taller: its own height and lift don't
+     count in the side's height (it may reach into the header's top padding, on the wall). */
+  margin-top: calc(-1 * (var(--h) + var(--lift, 0px)));
 }
 
 .decor-piece-wall > .decor-art {

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CollectionViews } from "@/components/collection/collection-views";
+import { type DecorStat, DecorativeHeader } from "@/components/decor/decorative-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ShelfSkeleton, Stat } from "@/components/shelf/shelf-parts";
+import { ShelfSkeleton } from "@/components/shelf/shelf-parts";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { Button } from "@/components/ui/button";
@@ -62,42 +63,16 @@ async function SystemsView() {
   const shelved = systems.reduce((sum, s) => sum + s.copies, 0);
   const unshelved = total - shelved;
 
+  const stats: DecorStat[] = [
+    { icon: Layers, value: systems.length.toLocaleString("en"), label: "Systems" },
+    ...(totalGames === null ? [] : [{ icon: Disc3, value: totalGames.toLocaleString("en"), label: "Games" }]),
+    { icon: Copy, value: total.toLocaleString("en"), label: "Copies" },
+  ];
+
+  // V4.2: the approved V4.1d My Systems header replaces the page's title block. It stands on the
+  // open shelf's top board, in the shelf's own heading slot, so there is one wall and one board.
   return (
     <>
-      <header className="relative mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#141319] p-5 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[radial-gradient(60%_120%_at_0%_0%,rgb(139_92_246/0.22),transparent_60%),radial-gradient(50%_90%_at_100%_0%,rgb(255_176_96/0.12),transparent_70%)]"
-        />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex items-center gap-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-primary/40 bg-primary/15 shadow-[0_0_24px_-4px_rgb(139_92_246/0.6)]">
-              <Gamepad2 aria-hidden="true" className="size-7 text-primary-text" />
-            </span>
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Systems</h1>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                Your game systems collection · {systems.length} {systems.length === 1 ? "system" : "systems"} · {copies(total)}
-              </p>
-            </div>
-          </div>
-          <dl className="grid grid-cols-3 gap-x-6 gap-y-3 lg:flex lg:gap-8">
-            {[
-              { icon: Layers, value: systems.length.toLocaleString("en"), label: "Systems" },
-              ...(totalGames === null ? [] : [{ icon: Disc3, value: totalGames.toLocaleString("en"), label: "Games" }]),
-              { icon: Copy, value: total.toLocaleString("en"), label: "Copies" },
-            ].map((stat) => (
-              <div key={stat.label}>
-                <dt className="sr-only">{stat.label}</dt>
-                <dd>
-                  <Stat icon={stat.icon} value={stat.value} label={stat.label} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </header>
-
       {unshelved > 0 ? (
         <p className="mt-4 flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
           <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -110,11 +85,21 @@ async function SystemsView() {
         </p>
       ) : null}
 
-      <section aria-labelledby="systems-shelf" className="mt-6">
-        <h2 id="systems-shelf" className="sr-only">
-          Your systems
-        </h2>
-        <SystemsShelf>
+      <section aria-labelledby="systems-shelf" className="mt-4">
+        <SystemsShelf
+          heading={
+            <DecorativeHeader
+              scene="systems"
+              as="h1"
+              id="systems-shelf"
+              icon={Gamepad2}
+              title="My Systems"
+              subtitle="Your game systems collection"
+              meta={`${systems.length} ${systems.length === 1 ? "system" : "systems"} · ${copies(total)}`}
+              stats={stats}
+            />
+          }
+        >
           {systems.map((system) => (
             <SystemBay key={system.slug} console={system.console} accent={system.accent}>
               <SystemTile

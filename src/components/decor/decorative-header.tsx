@@ -13,7 +13,7 @@ import { consoleFor } from "@/features/shelf/copies";
 import { cn } from "@/lib/utils";
 
 /**
- * V4.1d prototype: the collector room header, simplified. The title and its numbers stand on the
+ * V4.1d (approved; on My Systems since V4.2): the collector room header, simplified. The title and its numbers stand on the
  * top board of the V2 open shelf with very few objects: on a platform's hero, its console at the
  * left and, at the right, the framed picture, the lit pixel star and the platform's neon sign.
  * Every part is its own layer (globals.css, "V4.1d collector room"):
@@ -123,7 +123,7 @@ export type DecorHeaderProps = {
   icon?: LucideIcon;
   /** The platform, for a platform hero: its console and sign. */
   platform?: string;
-  /** The neon sign's variant (the prototype compares A, B and C). */
+  /** The neon sign's variant: B in production (approved V4.1d); the prototype also shows A and C. */
   sign?: NeonVariant;
   /** The page's own controls under the title (Explore: the search form). */
   children?: ReactNode;

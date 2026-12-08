@@ -152,9 +152,9 @@ export default async function DecorativeHeadersPage({ searchParams }: { searchPa
       <p className="mt-3 flex items-start gap-2.5 rounded-lg border border-highlight/25 bg-highlight/5 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
         <FlaskConical aria-hidden="true" className="mt-px size-4 shrink-0 text-highlight" />
         <span>
-          <strong className="font-medium text-foreground">V4.1d visual prototype.</strong> Headers standing on the existing top board, with the room&apos;s
-          objects around them. The numbers come from the shelf preview&apos;s sample data or are fixed samples: not your collection and not catalog data. No
-          page of the app uses them yet.
+          <strong className="font-medium text-foreground">V4.1d visual prototype (approved).</strong> Headers standing on the existing top board, with the
+          room&apos;s objects around them. The numbers come from the shelf preview&apos;s sample data or are fixed samples: not your collection and not catalog
+          data. Sign B is the production sign; A and C stay here as a record. Since V4.2, My Systems uses its header.
         </span>
       </p>
 

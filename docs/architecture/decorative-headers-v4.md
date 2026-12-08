@@ -7,7 +7,9 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.1 | First prototype: three header concepts (3D lettering, illuminated sign, collector display) | reviewed; replaced |
 | V4.1b | Collector room headers: the room's own objects around the title | reviewed; replaced |
 | V4.1c | Recomposed after the original SNES reference: a dominant console, a lamp, a wall neon sign | reviewed; replaced |
-| V4.1d | Simplified: the console, the framed picture, the pixel star and a realistic neon sign in three variants | local, awaiting review |
+| V4.1d | Simplified: the console, the framed picture, the pixel star and a realistic neon sign in three variants | approved (9df8850) |
+| V4.2 | The approved My Systems header on `/collection/systems` | local, awaiting review |
+| V4.3 | The approved platform hero on a platform's collection page | not started |
 
 ## Earlier rounds
 
@@ -17,7 +19,7 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 
 ## V4.1d: simplified header and realistic neon sign
 
-V4.1d is a prototype at `/design/headers`. Like `/design/shelves` and `/design/cabinet`, it is shown only where sample data is enabled, and no app page uses it yet.
+V4.1d is a prototype at `/design/headers`. Like `/design/shelves` and `/design/cabinet`, it is shown only where sample data is enabled. Since V4.2, the My Systems page uses its My Systems header (below).
 
 The prototype shows:
 
@@ -177,9 +179,112 @@ V4.1d changes only the V4 prototype's own files: the component, the neon sign, t
 
 The references include third-party characters and items: a plumber figure, a turtle figure, question-mark blocks and a framed character portrait. None of these is reproduced. The framed picture shows an original pixel-art astronaut, and the star is a plain pixel star. The only logos are the platforms' own approved logos, on their own hero's sign.
 
-### Open decisions
+### Product decisions (V4.1d approval)
 
-- Which sign variant: A, B or C.
-- How to stand the consoles: a deeper top surface under the header, or header-specific console renders.
-- Whether to make a line version of each logo for a true neon logo.
-- Then extending the approved hero to all platforms. V4.2 waits for this approval.
+The product owner approved V4.1d as 9df8850. There is no further iteration of the prototype and no new asset generation.
+
+- **The neon sign:** variant B is the only production variant, and `B` is the component's default. A and C stay on the prototype page only, as a record of the experiments.
+- **Kept as approved:**
+  - the platforms' approved logos, in their original colours and proportions;
+  - the existing console illustrations;
+  - the simplified composition, with the framed pixel art and the lit pixel star;
+  - the dark wall, the local light and the wooden shelf;
+  - the white type and the existing numbers;
+  - the V4.1d responsive behaviour.
+- **Not coming back:** the planters, lamps, comics, books and boxes stay unused, and there is no acrylic sign. No new logos, neon signs or console illustrations are generated.
+- **Deferred to V6:** the console perspective (the floating bodies), the legibility of dark logos on the sign, and the overall fine-tuning. They are listed in the [V6 backlog](#v6-backlog-from-v4) and block nothing in V4.
+
+## V4.2: the My Systems page
+
+V4.2 puts the approved My Systems header on the real `/collection/systems` page. It replaces the page's old title block: a dark rounded panel with a gradient, the controller icon, the h1 and the numbers. It is not added above that block.
+
+The header goes into the open shelf's own `heading` slot (`SystemsShelf`, from V2.2), the same place the prototype shows it. It therefore stands on the shelf's existing top board, in front of the existing wall. There is one wall, one top board and one heading, and nothing is drawn twice.
+
+| Part | On the page |
+| --- | --- |
+| Heading | A real `h1`, "My Systems", with the small controller icon. The systems section is labelled by it, so the section's old hidden `h2` is gone. |
+| Description | The existing "Your game systems collection", then the existing counts ("4 systems · 12 copies") as the quiet facts |
+| Numbers | Systems, Games and Copies, read from the collector's own data as before (Games only where the statistics read succeeds) |
+| Objects | The framed pixel art on the wall and the lit pixel star on the board, at the end; nothing else |
+| Below it | The existing system cards on their boards, their counters, hover, focus and ownership stars, and the "Browse every system in Explore" link, unchanged |
+
+The rest of the page is as follows:
+
+- **The collection views** (Overview, Systems, All Games) stay above the shelf. The page has no other view, sort or filter controls. None were added, so the header has no controls row.
+- **The notice about copies without a shelf** (releases that left the catalog) is now above the shelf, under the collection views. It is not inside the header, so it never makes the header taller.
+- **The empty and unavailable states** are unchanged. An empty collection gets no shelf, no wall and no board (the V2.2 rule), only the existing empty state with its action.
+
+The component, its stylesheet section and the assets are the V4.1d ones. Nothing is copied per page.
+
+### Responsive
+
+The header follows the V4.1d thresholds for its own width, which on the page is the window less the page's padding:
+
+- **From 1024 px:** the framed picture and the star both show.
+- **At 768 px:** only the star shows, because the header is narrower than the frame's 760 px threshold.
+- **At 390 and 320 px:** only the title, the description and the numbers show.
+
+The decorations never make the header taller. The checks measure this by hiding them.
+
+The first V4.2 checks found that the framed picture, with its lift above the board, was taller than the My Systems title block: 9 px at 1440 px and 4 px at 1280 px. The prototype had the same gap. The shared stylesheet now lets anything hung on the wall (the framed picture and the neon sign) count for nothing in the header's height. Each object keeps its size and its height above the board, and may reach into the header's top padding, on the wall. Nothing else in the composition changed. This applies on every page and in the prototype, without page-specific CSS.
+
+### Checks
+
+The V4.2 review checks (kept with the review material, outside the repository) run on the scratch review preview. They cover the four disposable V2.2 collectors (empty; one system; four systems over two rows; all 50 systems) at 1440, 1280, 1024, 768, 390 and 320 px:
+
+- **Structure:**
+  - The old block is gone, and there is one header, one wall, one top board and one `h1`.
+  - The section's label is the heading, and the description and the numbers come from the collector's data.
+  - Only the framed picture and the star appear, at the expected widths.
+- **Layout:**
+  - Nothing overlaps or is clipped, and there is no horizontal scroll.
+  - The decorations don't change the header's height.
+- **Keyboard and accessibility:**
+  - Nothing in the header is focusable. Tab goes from the collection views straight to the first card, with its focus ring.
+  - axe (WCAG 2.2 AA) runs on the whole page.
+- **Motion and forced colours:** nothing moves with reduced motion. With forced colours, the decorations go and the heading and numbers stay.
+- **Empty collection:** the empty state, with no header, shelf or board.
+
+The V2.2 open-shelf checks and the V1–V3 regression run unchanged.
+
+## V4.3 preparation: the platform collection hero
+
+V4.3 is not part of V4.2. It will put the approved V4.1d platform hero, with neon sign B, on a platform's collection page (`/collection/systems/[platform]`):
+
+- **What it replaces:** the platform's existing title block, not adding a header above it.
+- **What it shows:** the console at the start, then the title block, then the framed picture, the star and the sign B at the end.
+- **What it keeps:**
+  - the featured lineup;
+  - the numbers;
+  - the navigation;
+  - the Shelf/List toggle;
+  - sorting and filters.
+- **How:** through the same component, with `scene="platform"`, the platform's slug and `as="h1"`, standing on the cabinet's board through `DecorHeaderShelf`.
+
+## V6 backlog from V4
+
+These items were accepted at the V4.1d approval and deferred to V6. None blocks V4. They are also in the [consolidated V6 backlog](physical-media-v3.md#v6-backlog-consolidated-from-v3).
+
+**Console perspective**
+
+- On some illustrations the controller touches the wood, but the console's body seems to float.
+- The illustrations were drawn from a higher angle, mainly for the Systems cards.
+- Keep the measured transparent padding and the perspective analysis of all 49 illustrations: `scripts/measure-console-footing.mjs`, `console-footing.ts` and the table above.
+- Keep the deeper-top-surface experiment as a possible solution.
+- In V6, decide between a deeper board, stronger contact shadows, or separate rendered illustrations for the problem platforms only.
+
+**Neon logos**
+
+- Check the legibility of dark blue and other dark logos on the violet board, especially the Game Boy and the Nintendo 64.
+- If needed, light the logos better with non-destructive effects only.
+- Keep each platform's identity.
+
+**Overall composition**
+
+- The final console proportions.
+- The spacing between the decorations.
+- The contact and ambient shadows.
+- The neon light's intensity.
+- The reflections on the wood.
+- How the header, the controls and the shelves read together.
+- The proportions on phones.
