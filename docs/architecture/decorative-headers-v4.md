@@ -9,9 +9,9 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.1c | Recomposed after the original SNES reference: a dominant console, a lamp, a wall neon sign | reviewed; replaced |
 | V4.1d | Simplified: the console, the framed picture, the pixel star and a realistic neon sign in three variants | approved (9df8850) |
 | V4.2 | The approved My Systems header on `/collection/systems` | approved (446380c) |
-| V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | local, awaiting review |
+| V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | approved (cd28a0d) |
 | V4.3b | The approved Wishlist header on `/collection/wishlist` | approved (78bdc71) |
-| V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | local, awaiting review |
+| V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | approved (ba15cd2) |
 
 ## Earlier rounds
 
@@ -390,6 +390,16 @@ At 1440 and 390 px they also cover:
 
 `app:explore-checks` now expects the list, not a chip, to show the current system.
 
+### The suggestions and the chosen system
+
+Checked at the V4.3c approval; the behaviour is unchanged. With a system chosen, the suggestions still list games of every platform. This is inherited, not a recorded product decision:
+
+- The suggestions were built in M17a for the header search, which had no system, and Explore reused the same `SearchAutocomplete`.
+- `GET /api/catalog/suggest` takes only `q`, and `suggestCatalog` calls `search_catalog` with `p_platforms: null`. The component is not given the chosen system.
+- The full results do respect it: Enter without a suggestion submits the form with `platform`, and the results page filters by it. A suggestion opens that game's page directly.
+
+Limiting the suggestions to the chosen system would need the system passed to the endpoint (its cache key would include it). It is a product decision for V6, listed below.
+
 ## V6 backlog from V4
 
 These items were accepted at the V4.1d approval and deferred to V6. None blocks V4. They are also in the [consolidated V6 backlog](physical-media-v3.md#v6-backlog-consolidated-from-v3).
@@ -426,3 +436,11 @@ The product owner approved V4.3b (78bdc71) and kept the "Wishes" label. These ar
 - Place the "Find games" button better.
 - Make the header more compact, on desktop and on phones.
 - Remove the repeated total: the header's "Wishes" number and the count line under it ("N wishes in all") say the same. Keep the privacy note ("Private: only you can see your wishlist").
+
+**Explore (added at the V4.3c approval)**
+
+The product owner approved V4.3 (cd28a0d) and V4.3c (ba15cd2). Deferred to V6:
+
+- At 1024 px, the Wishlist buttons on Explore's game cards are partly cut off.
+- In the suggestions, a game without cover artwork shows an empty thumbnail area.
+- Decide whether the suggestions follow the chosen system (today they list every platform's games; see [The suggestions and the chosen system](#the-suggestions-and-the-chosen-system)).

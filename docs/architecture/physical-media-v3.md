@@ -818,3 +818,11 @@ The product owner approved V4.3b and kept the "Wishes" label. The details are in
 - Place the "Find games" button better.
 - Make the header more compact, on desktop and on phones.
 - Remove the repeated total: the header's "Wishes" number and the count line under it ("N wishes in all") say the same. Keep the privacy note ("Private: only you can see your wishlist").
+
+**Explore (added at the V4.3c approval)**
+
+The product owner approved V4.3 and V4.3c. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- At 1024 px, the Wishlist buttons on Explore's game cards are partly cut off.
+- In the suggestions, a game without cover artwork shows an empty thumbnail area.
+- Decide whether the suggestions follow the chosen system (today they list every platform's games).
