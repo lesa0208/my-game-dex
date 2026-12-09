@@ -12,6 +12,8 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.3 | The approved platform hero on Explore's platform pages (`/explore?platform=`); My Collection's platform pages unchanged | approved (cd28a0d) |
 | V4.3b | The approved Wishlist header on `/collection/wishlist` | approved (78bdc71) |
 | V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | approved (ba15cd2) |
+| V4.4a | Featured shelf audit: the current top of My Collection's system pages, eight systems, three widths | reviewed (material only) |
+| V4.4b | Featured shelf prototypes A, B and C on `/design/featured` (sample-data builds only) | local, awaiting choice |
 
 ## Earlier rounds
 
@@ -400,6 +402,32 @@ Checked at the V4.3c approval; the behaviour is unchanged. With a system chosen,
 
 Limiting the suggestions to the chosen system would need the system passed to the endpoint (its cache key would include it). It is a product decision for V6, listed below.
 
+
+## V4.4: the featured shelf on My Collection's system pages
+
+The block at the top of `/collection/systems/<slug>`: the system's title, the featured shelf (seven of the platform's shells overlapping around a larger middle one) and the collector's numbers. The Explore hero (V4.3) is never used here, and the overlapping display, its selection (`featuredLineup`), D15, the V3 shells and the cabinet below stay as they are.
+
+### V4.4a: audit
+
+Eight systems (NES, SNES, Mega Drive, Game Boy, PlayStation, PlayStation 2, Nintendo DS, Switch) at 1440, 768 and 390 px, with a disposable collector holding 30 physical copies on each (scratch only). The block was 424–484 px tall at 1440, 382–424 at 768 and 343–406 at 390, and the cabinet began 660–730 px down at every width, below a phone's first screen. Its height changed from system to system, the title block repeated the breadcrumb, an empty band of wall sat above the items, and dark cases and black cartridges barely separated from the dark wall.
+
+### V4.4b: three prototypes
+
+`/design/featured?platform=<slug>&concept=<a|b|c|current>` shows the real system page (the signed-in collector's shelf, its controls and cabinet) with only the featured block swapped, for SNES, Mega Drive, PlayStation, Game Boy and Switch. It is served only where sample data is enabled, like the other `/design` pages; no page of the app uses `featured-concepts.tsx` or the `.fp-*` CSS.
+
+- **A, Classic Showcase:** the title and the three numbers in one compact row, the centred display below, on the V2 wall with the V4 plaster and the V2 board.
+- **B, Collector Display:** from 768 px the title and numbers at the left and the display at the right, on one board; five larger items on desktop. On phones it stacks like A.
+- **C, Premium Cabinet:** the title and numbers above a wooden display case in the V2 cabinet's textures, lit by a warm strip under its top beam.
+
+All three drop the glowing rule and the "My Collection" line, size the stage by height (so every system's block is about as tall), keep 7, 5 or 3 items where they fit, and light the items with a backlight, a fine warm rim and a contact shadow so dark shells stay visible. The V3 shells keep their proportions, and the numbers are the page's own.
+
+| Width | Current | A | B | C |
+| --- | --- | --- | --- | --- |
+| 1440 | 424–484 | 290–337 (−29 to −32%) | 282–314 (−28 to −42%) | 293–335 (−30 to −31%) |
+| 768 | 382–424 | 210–258 (−37 to −45%) | 243–297 (−24 to −43%) | 216–261 (−36 to −43%) |
+| 390 | 343–380 | 228–262 (−30 to −34%) | 238–272 (−27 to −31%) | 235–266 (−29 to −31%) |
+
+The items keep 88–98% of their current size: the height comes out of the frame. On a tablet the five items are limited by the width, as today, so the cut is larger there.
 ## V6 backlog from V4
 
 These items were accepted at the V4.1d approval and deferred to V6. None blocks V4. They are also in the [consolidated V6 backlog](physical-media-v3.md#v6-backlog-consolidated-from-v3).
