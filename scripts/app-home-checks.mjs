@@ -204,7 +204,7 @@ const systemTiles = (page) =>
 const perRow = (tiles) => tiles.filter((t) => t.top === tiles[0]?.top).length;
 const overview = (page) =>
   page.evaluate(() =>
-    Object.fromEntries([...document.querySelectorAll('dl[aria-label="Collection overview"] > div')].map((d) => [d.querySelector("dt").innerText.trim(), d.querySelector("dd").innerText.trim()])),
+    Object.fromEntries([...document.querySelectorAll('.decor-header[data-scene="collection"] dl.decor-stats > div')].map((d) => [d.querySelector("dt").innerText.trim(), d.querySelector("dd").innerText.trim()])),
   );
 const RECENT = 'section[aria-labelledby="home-recent"]';
 /** The games on the Recently Added shelf: link, title, where its media stands, and its column's top. */
