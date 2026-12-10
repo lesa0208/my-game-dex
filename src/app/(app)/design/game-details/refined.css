@@ -1,0 +1,854 @@
+/*
+ * V5.2b Collector Showcase refinements (design route only; imported by its page, nowhere else).
+ * Every rule is under .gdr-* (the hero) or .gde-* (the Editions display), or scoped under .gdr-hero:
+ * the V5.2 concepts (prototype.css), the production page, the V2 shelves, the V3 shells and the V4
+ * headers are untouched. The hero reuses the V2 wall (.open-shelf-wall), the V4 plaster
+ * (.decor-wall), the V2 board (.wood-board) and the V3 GameMedia.
+ *
+ *   .gdr-grid     areas: stage (the display), shelf (the board), cap (the caption), head, act, copy
+ *                 A1: the board under the display; A2: one board across the hero
+ *                 phones: M1 (display band, then the title) or M2 (the model beside the title)
+ *   .gdr-stage    the display: the artwork leaning at the back, the model in front of its corner
+ *   .gde-*        Editions: platform sections, region rows, filters
+ */
+
+/* --- Layout ----------------------------------------------------------------------------------- */
+
+.gdr-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  column-gap: 14px;
+  row-gap: 0;
+  align-items: start;
+}
+
+.gdr-area-stage {
+  grid-area: stage;
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  align-self: end;
+  /* The items stand on the board's top surface, a little in from its back edge. */
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+}
+
+.gdr-shelf {
+  grid-area: shelf;
+  position: relative;
+  z-index: 2;
+  height: var(--board);
+  margin-inline-start: calc(-1 * var(--pad-x));
+}
+
+.gdr-caption {
+  grid-area: cap;
+  position: relative;
+  z-index: 2;
+  margin-top: 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.gdr-caption a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 30%);
+  text-underline-offset: 2px;
+}
+.gdr-caption a:hover {
+  color: var(--foreground);
+  text-decoration-color: currentColor;
+}
+
+.gdr-area-head {
+  margin-top: 12px;
+}
+
+.gdr-area-act {
+  padding-top: 12px;
+}
+
+.gdr-area-copy {
+  margin-top: 4px;
+}
+
+/* Phones, M1: the display as a band (artwork and model together), the title under the board. */
+.gdr-grid[data-mobile="m1"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "stage" "shelf" "cap" "head" "act" "copy";
+}
+
+/* Phones, M2: the model (with a smaller print behind it) beside the title, on one board. */
+.gdr-grid[data-mobile="m2"] {
+  /* The display narrows with the hero on the smallest phones, so the title keeps whole words. */
+  grid-template-columns: minmax(0, min(9.25rem, 40cqi)) minmax(0, 1fr);
+  grid-template-areas: "stage head" "shelf shelf" "cap cap" "act act" "copy copy";
+}
+.gdr-grid[data-mobile="m2"][data-shelf="a1"] {
+  grid-template-areas: "stage head" "shelf ." "cap cap" "act act" "copy copy";
+}
+.gdr-grid[data-mobile="m2"] .gdr-area-head {
+  margin-top: 0;
+  padding-bottom: 6px;
+}
+.gdr-grid[data-mobile="m2"] .gdx-title {
+  font-size: clamp(1.1rem, 7cqi, 1.4rem);
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+/* The board runs to the wall's edges on a phone (A1 in M2: under the display only). */
+.gdr-grid[data-mobile="m1"] .gdr-shelf,
+.gdr-grid[data-mobile="m2"][data-shelf="a2"] .gdr-shelf {
+  margin-inline-end: calc(-1 * var(--pad-x));
+}
+
+/* Tablets: the display beside the title and actions; the board under the display (A1) or across
+   (A2); My Copy under the board, its wide two-part layout. */
+@container gdx (min-width: 600px) {
+  .gdr-grid[data-mobile] {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    grid-template-areas: "stage head" "stage act" "shelf ." "cap ." "copy copy";
+    column-gap: 26px;
+  }
+  .gdr-grid[data-mobile][data-shelf="a2"] {
+    grid-template-areas: "stage head" "stage act" "shelf shelf" "cap ." "copy copy";
+  }
+  .gdr-grid[data-mobile][data-art="none"] {
+    grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr);
+  }
+  .gdr-grid[data-mobile] .gdr-area-head {
+    margin-top: 0;
+    padding-bottom: 0;
+  }
+  .gdr-grid[data-mobile] .gdr-shelf {
+    margin-inline-end: 0;
+  }
+  .gdr-grid[data-mobile][data-shelf="a2"] .gdr-shelf {
+    margin-inline-end: calc(-1 * var(--pad-x));
+  }
+  .gdr-grid[data-mobile] .gdx-title {
+    font-size: 2rem;
+  }
+  .gdr-area-copy {
+    margin-top: 16px;
+  }
+}
+
+@container gdx (min-width: 900px) {
+  .gdr-grid[data-mobile] {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    column-gap: 32px;
+  }
+  .gdr-grid[data-mobile][data-art="none"] {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  }
+  .gdr-grid[data-mobile] .gdx-title {
+    font-size: 2.6rem;
+  }
+}
+
+/* Desktop: three columns where the viewer owns a copy (none is reserved otherwise). */
+@container gdx (min-width: 1060px) {
+  .gdr-grid[data-mobile] {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  }
+  .gdr-grid[data-mobile]:has(.gdx-own) {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) 17.5rem;
+    grid-template-areas: "stage head copy" "stage act copy" "shelf . copy" "cap . copy";
+    column-gap: 30px;
+  }
+  .gdr-grid[data-mobile][data-art="none"]:has(.gdx-own) {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) 17.5rem;
+  }
+  .gdr-grid[data-mobile][data-shelf="a2"]:has(.gdx-own) {
+    grid-template-areas: "stage head copy" "stage act copy" "shelf shelf shelf" "cap . .";
+  }
+  .gdr-grid[data-mobile] .gdx-title {
+    font-size: 3rem;
+  }
+  .gdr-area-copy {
+    margin-top: 0;
+    align-self: center;
+  }
+  /* A2: the panel stands on the board, beside the display. */
+  .gdr-grid[data-shelf="a2"] .gdr-area-copy {
+    position: relative;
+    z-index: 3;
+    align-self: end;
+    margin-bottom: calc(-1 * var(--board-top) * 0.62);
+  }
+}
+
+/* --- The board --------------------------------------------------------------------------------- */
+
+/* A1: the board ends past the display, fading into the wall. */
+.gdr-grid[data-shelf="a1"] .gdr-shelf {
+  mask-image: linear-gradient(90deg, #000 80%, transparent);
+}
+
+/* The warm light pooled on the board where the items stand. */
+.gdr-pool {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: var(--pool-x, 50%);
+  width: var(--pool-w, 70%);
+  height: var(--board-top);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 196 130 / 30%), transparent 78%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.gdr-pool[data-pool="copy"] {
+  display: none;
+}
+
+@container gdx (min-width: 600px) {
+  .gdr-grid[data-shelf="a2"] .gdr-pool[data-pool="stage"] {
+    --pool-x: 22%;
+    --pool-w: 36%;
+  }
+}
+@container gdx (min-width: 1060px) {
+  .gdr-grid[data-shelf="a2"] .gdr-pool[data-pool="stage"] {
+    --pool-x: 21%;
+    --pool-w: 34%;
+  }
+  .gdr-grid[data-shelf="a2"]:has(.gdx-own) .gdr-pool[data-pool="copy"] {
+    display: block;
+    --pool-x: 87%;
+    --pool-w: 24%;
+    opacity: 0.7;
+  }
+}
+
+/* --- The display ------------------------------------------------------------------------------- */
+
+.gdr-stage {
+  /* Phone M1 sizes; then M2, tablets, desktop. --model-h is the model's height at its own proportions. */
+  --overlap: 0.14;
+  --art-hmax: 136px;
+  --art-hmin: 64px;
+  --model-h: 78px;
+  --model-wmax: 64cqi;
+  --model-w: min(calc(var(--model-h) * var(--aspect)), var(--model-wmax));
+  /* The print as tall as the column allows beside the model, never past its own maximum. */
+  --art-h: max(var(--art-hmin), min(var(--art-hmax), calc((100cqi - var(--model-w) - 2px) / (var(--art-aspect) * (1 - var(--overlap))))));
+  position: relative;
+  margin: 0;
+  container-type: inline-size;
+}
+
+.gdr-stage[data-model-shape="square"] {
+  --model-h: 92px;
+}
+.gdr-stage[data-model-shape="tall"] {
+  --model-h: 118px;
+}
+/* Without artwork the model alone: a little larger, and the display only as tall as it is. */
+.gdr-stage[data-art="none"] {
+  --model-h: 92px;
+  --model-wmax: 80cqi;
+}
+.gdr-stage[data-art="none"][data-model-shape="square"] {
+  --model-h: 108px;
+}
+.gdr-stage[data-art="none"][data-model-shape="tall"] {
+  --model-h: 136px;
+}
+
+.gdr-display {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* A warm light from above and a faint violet light behind the model. */
+.gdr-light {
+  position: absolute;
+  inset: -12% -16% -6%;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 50% at 70% 80%, rgb(139 92 246 / 22%), transparent 74%),
+    radial-gradient(60% 72% at 46% 96%, rgb(255 200 140 / 12%), transparent 74%);
+}
+.gdr-stage[data-art="none"] .gdr-light {
+  background:
+    radial-gradient(44% 54% at 50% 80%, rgb(139 92 246 / 24%), transparent 74%),
+    radial-gradient(60% 72% at 50% 96%, rgb(255 200 140 / 13%), transparent 74%);
+}
+
+/* The game's artwork: a print of its own, leaning at the back of the board. */
+.gdr-art {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: var(--art-h);
+  width: calc(var(--art-h) * var(--art-aspect));
+  margin-bottom: calc(var(--board-top) * var(--sink) * 0.55);
+}
+
+.gdr-art-image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 9%),
+    0 14px 30px -12px rgb(0 0 0 / 80%),
+    -6px 8px 16px -8px rgb(0 0 0 / 55%);
+  filter: brightness(0.95);
+}
+
+/* Where the print's foot meets the board. */
+.gdr-art-contact {
+  position: absolute;
+  z-index: 0;
+  inset-inline: 3%;
+  bottom: -3px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 72%);
+  filter: blur(4px);
+}
+
+/* The model: in front of the print's lower corner, never over its middle. */
+.gdr-model {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: var(--model-w);
+  margin-left: calc(-1 * var(--art-h) * var(--art-aspect) * var(--overlap));
+}
+.gdr-stage[data-art="none"] .gdr-model {
+  margin-left: 0;
+}
+
+/* A fine warm rim (dark shells separate from the wall), a faint violet light and the cast shadow. */
+.gdr-item {
+  position: relative;
+  filter: drop-shadow(0 0 0.8px rgb(255 232 204 / 58%)) drop-shadow(0 0 14px rgb(139 92 246 / 18%)) drop-shadow(-7px 7px 10px rgb(0 0 0 / 50%));
+}
+
+.gdr-contact {
+  position: absolute;
+  inset-inline: 5%;
+  bottom: 0;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 80%);
+  filter: blur(3.5px);
+  transform: translateY(35%);
+}
+
+/* M2: the print smaller, behind more of the model, which leads. */
+.gdr-grid[data-mobile="m2"] .gdr-stage {
+  --overlap: 0.4;
+  --art-hmax: 100px;
+  --art-hmin: 52px;
+  --model-h: 70px;
+  --model-wmax: 76cqi;
+}
+.gdr-grid[data-mobile="m2"] .gdr-stage[data-model-shape="square"] {
+  --model-h: 84px;
+}
+.gdr-grid[data-mobile="m2"] .gdr-stage[data-model-shape="tall"] {
+  --model-h: 108px;
+}
+.gdr-grid[data-mobile="m2"] .gdr-stage[data-art="none"] {
+  --model-h: 84px;
+  --model-wmax: 96cqi;
+}
+.gdr-grid[data-mobile="m2"] .gdr-stage[data-art="none"][data-model-shape="tall"] {
+  --model-h: 124px;
+}
+.gdr-grid[data-mobile="m2"] .gdr-display {
+  justify-content: flex-start;
+}
+
+@container gdx (min-width: 600px) {
+  .gdr-grid[data-mobile] .gdr-stage {
+    --overlap: 0.14;
+    --art-hmax: 200px;
+    --art-hmin: 104px;
+    --model-h: 100px;
+    --model-wmax: 62cqi;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-model-shape="square"] {
+    --model-h: 120px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-model-shape="tall"] {
+    --model-h: 156px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-art="none"] {
+    --model-h: 112px;
+    --model-wmax: 92cqi;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-art="none"][data-model-shape="square"] {
+    --model-h: 132px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-art="none"][data-model-shape="tall"] {
+    --model-h: 170px;
+  }
+  .gdr-grid[data-mobile] .gdr-display {
+    justify-content: flex-start;
+  }
+  .gdr-grid[data-mobile][data-art="none"] .gdr-display {
+    justify-content: center;
+  }
+  .gdr-caption {
+    font-size: 11.5px;
+  }
+}
+
+@container gdx (min-width: 900px) {
+  .gdr-grid[data-mobile] .gdr-stage {
+    --art-hmax: 290px;
+    --art-hmin: 150px;
+    --model-h: 140px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-model-shape="square"] {
+    --model-h: 166px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-model-shape="tall"] {
+    --model-h: 222px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-art="none"] {
+    --model-h: 150px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-art="none"][data-model-shape="square"] {
+    --model-h: 172px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-art="none"][data-model-shape="tall"] {
+    --model-h: 226px;
+  }
+}
+
+@container gdx (min-width: 1060px) {
+  .gdr-grid[data-mobile] .gdr-stage {
+    --art-hmax: 300px;
+    --model-h: 148px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-model-shape="square"] {
+    --model-h: 174px;
+  }
+  .gdr-grid[data-mobile] .gdr-stage[data-model-shape="tall"] {
+    --model-h: 230px;
+  }
+  .gdr-grid[data-mobile] .gdr-display {
+    padding-left: 2cqi;
+  }
+}
+
+/* --- Facts: a compact list (C's spacing), label beside value, instead of stacked blocks ---------- */
+
+.gdr-hero .gdx-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 22px;
+}
+.gdr-hero .gdx-fact {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+}
+.gdr-hero .gdx-fact-label {
+  flex: none;
+  margin-top: 0;
+  font-size: 12.5px;
+}
+.gdr-hero .gdx-fact-value {
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.gdr-hero .gdx-fact-icon {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.gdr-hero .gdx-facts-wrap {
+  gap: 6px;
+}
+.gdr-hero .gdx-heading {
+  gap: 8px;
+}
+.gdr-hero .gdr-area-act {
+  gap: 12px;
+}
+
+/* --- Platform selector: the selected platform and the menu on a phone --------------------------- */
+
+/* Only where a menu holds the rest: with two platforms both chips stay. */
+@container gdx (max-width: 599px) {
+  .gdr-grid .gdx-platforms:has([data-rank="menu"]) .gdx-platform-chip-item[data-rank="1"] {
+    display: none;
+  }
+}
+
+.gdr-hero .gdx-platform-icon {
+  width: 24px;
+  height: 17px;
+}
+
+/* --- My Copy: the copy's model shown as it stands, without a box behind it ---------------------- */
+
+.gdr-hero .gdx-own {
+  background: linear-gradient(170deg, rgb(36 28 46 / 82%), rgb(16 12 22 / 88%) 62%);
+}
+
+.gdr-hero .gdx-own-media {
+  isolation: isolate;
+  padding: 2px 2px 6px;
+  border-radius: 0;
+  background: none;
+}
+
+/* Its contact shadow and a faint violet light behind it, in place of the dark tile. */
+.gdr-hero .gdx-own-media::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -10% -14% 0;
+  background: radial-gradient(50% 55% at 50% 66%, rgb(139 92 246 / 20%), transparent 74%);
+  pointer-events: none;
+}
+.gdr-hero .gdx-own-media::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 8%;
+  bottom: 3px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 70%);
+  filter: blur(3.5px);
+  pointer-events: none;
+}
+
+.gdr-hero .gdx-own-thumb {
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+}
+
+@container gdx (min-width: 1060px) {
+  .gdr-hero .gdx-own[data-variant="panel"] .gdx-own-media {
+    width: min(7rem, 100%);
+    padding: 2px 4px 7px;
+  }
+  .gdr-hero .gdx-own[data-variant="panel"] .gdx-own-main {
+    margin-top: 6px;
+  }
+  .gdr-hero .gdx-own[data-variant="panel"] .gdx-own-rest {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  .gdr-hero .gdx-own[data-variant="panel"] .gdx-own-other {
+    padding-block: 3px;
+  }
+  .gdr-hero .gdx-own[data-variant="panel"] .gdx-own-main {
+    gap: 10px;
+  }
+  .gdr-hero .gdx-own-rows {
+    gap: 4px 10px;
+  }
+}
+
+/* Phones: a compact summary. Region, platform, edition, completeness and condition as chips; the
+   other copies as a row of small models with the link to all of them. */
+@media (max-width: 639px) {
+  .gdr-hero .gdx-own-main {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+  }
+  .gdr-hero .gdx-own-row[data-row="platform"] {
+    display: contents;
+  }
+  .gdr-hero .gdx-own-actions {
+    grid-template-columns: auto auto;
+    justify-content: start;
+  }
+  .gdr-hero .gdx-own-actions a {
+    min-width: 5.5rem;
+  }
+  .gdr-hero .gdx-own-list {
+    display: none;
+  }
+  .gdr-hero .gdx-own-more[data-phone-thumbs] {
+    display: flex;
+    align-items: center;
+  }
+  .gdr-hero .gdx-own-phone-more {
+    display: inline;
+  }
+  .gdr-hero .gdx-own-rest {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .gdr-hero .gdx-own-all {
+    align-self: center;
+  }
+}
+
+@media (forced-colors: active) {
+  .gdr-light,
+  .gdr-pool,
+  .gdr-hero .gdx-own-media::before {
+    display: none;
+  }
+  .gdr-item {
+    filter: none;
+  }
+}
+
+/* --- Editions: platform, then region, then the editions ---------------------------------------- */
+
+.gde [hidden] {
+  display: none !important;
+}
+
+.gde-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.gde-summary {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.gde-filtered {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gde-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  background: rgb(255 255 255 / 2.5%);
+}
+
+.gde-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gde-filter-label {
+  margin-right: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.gde-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 4%);
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+.gde-chip:hover {
+  background: rgb(255 255 255 / 8%);
+}
+.gde-chip:focus-visible,
+.gde-clear:focus-visible,
+.gde-select select:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.gde-chip[aria-pressed="true"] {
+  border-color: rgb(167 139 250 / 65%);
+  background: rgb(139 92 246 / 28%);
+  color: #fff;
+}
+
+.gde-chip-count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 62%);
+}
+
+.gde-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gde-select select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: #17131e;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+}
+
+.gde-showing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.gde-clear {
+  border-radius: 6px;
+  padding: 2px 4px;
+  font-weight: 500;
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+  cursor: pointer;
+}
+
+.gde-none {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+/* Small platform sections side by side, each as wide as its editions; region rows and the shared group take the full width. */
+.gde-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 22px;
+}
+
+.gde-platform {
+  flex: var(--n, 3) 1 calc(var(--n, 3) * 19rem + (var(--n, 3) - 1) * 10px);
+  min-width: min(100%, 19rem);
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  scroll-margin-top: 6rem;
+}
+
+.gde-platform-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.gde-platform-art {
+  width: 34px;
+  height: 24px;
+  flex: none;
+}
+
+.gde-platform-count {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.gde-region {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: start;
+  padding: 8px 0;
+}
+
+.gde-region + .gde-region {
+  border-top: 1px dashed rgb(255 255 255 / 7%);
+}
+
+.gde-region-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.gde-region-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: rgb(255 255 255 / 62%);
+}
+
+.gde-platform[data-rows],
+.gde-singles {
+  flex-basis: 100%;
+}
+
+.gde-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 10px;
+}
+
+.gdx-edition-region {
+  margin-left: 2px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  letter-spacing: 0.06em;
+  color: rgb(255 255 255 / 80%);
+}
+
+.gde-singles .gde-platform-title {
+  font-size: 14px;
+}
+
+@media (max-width: 639px) {
+  .gde-region {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .gde-region-label {
+    padding-top: 0;
+  }
+  .gde-showing {
+    margin-left: 0;
+  }
+  .gde-chip {
+    height: 36px;
+  }
+  .gde-sections {
+    gap: 12px;
+  }
+  .gde-platform {
+    padding-top: 10px;
+  }
+  .gde-platform-title {
+    margin-bottom: 8px;
+  }
+}

@@ -802,6 +802,12 @@
   width: 1.6rem;
 }
 
+/* V5.2b's phone-only row of the other copies; never shown by the V5.2 concepts. */
+.gdx-own-more[data-phone-thumbs],
+.gdx-own-phone-more {
+  display: none;
+}
+
 .gdx-own-all {
   align-self: start;
   padding: 2px 6px;

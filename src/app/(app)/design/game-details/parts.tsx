@@ -94,7 +94,7 @@ export function PlatformSelector({ game, max, hrefFor }: { game: PrototypeGame; 
 // The showcase: wall, light, board, game artwork and the physical model
 // ---------------------------------------------------------------------------
 
-function modelAspect(model: ShowcaseModel) {
+export function modelAspect(model: ShowcaseModel) {
   return model.media ? frameAspect(model.media.kind) : PLACEHOLDER_ASPECT;
 }
 
@@ -107,6 +107,20 @@ function nounFor(model: ShowcaseModel) {
 function releaseShortName(release: PickerRelease) {
   const edition = editionText(release.edition);
   return [release.platform.shortName, regionLabel(release.region), edition && edition !== "Standard" ? edition : null].filter(Boolean).join(" · ");
+}
+
+/** The model's caption: what is drawn, and on what basis (shared with the V5.2b refinements). */
+export function modelLineFor(game: PrototypeGame, model: ShowcaseModel) {
+  const platform = game.platform;
+  return model.basis === "edition"
+    ? `${releaseShortName(model.release!)} edition · approved label`
+    : model.basis === "edition-blank"
+      ? `${releaseShortName(model.release!)} edition · no approved label yet`
+      : model.basis === "representative" && platform
+        ? `Representative ${platform.shortName} ${nounFor(model)} · blank label`
+        : model.release
+          ? `${releaseShortName(model.release)} edition · no shell drawn yet`
+          : `No ${platform?.shortName ?? ""} shell drawn yet`;
 }
 
 /**
@@ -122,16 +136,7 @@ export function Showcase({ game, model, concept }: { game: PrototypeGame; model:
   const cover = game.cover;
   const title = game.picker.game.title;
   const sizes = concept === "c" ? "(min-width: 768px) 200px, 120px" : "(min-width: 768px) 320px, 160px";
-  const modelLine =
-    model.basis === "edition"
-      ? `${releaseShortName(model.release!)} edition · approved label`
-      : model.basis === "edition-blank"
-        ? `${releaseShortName(model.release!)} edition · no approved label yet`
-        : model.basis === "representative" && platform
-          ? `Representative ${platform.shortName} ${nounFor(model)} · blank label`
-          : model.release
-            ? `${releaseShortName(model.release)} edition · no shell drawn yet`
-            : `No ${platform?.shortName ?? ""} shell drawn yet`;
+  const modelLine = modelLineFor(game, model);
   return (
     <figure className="gdx-stage" data-concept={concept} data-showcase-basis={model.basis} data-art={cover ? "igdb" : "none"} data-model-shape={shape} style={{ "--aspect": aspect } as CSSProperties}>
       <div className="gdx-display">
@@ -354,7 +359,22 @@ export async function OwnershipPanel({ game, variant }: { game: PrototypeGame; v
               ))}
             </p>
           )}
+          {restShown ? (
+            // V5.2b phones: the other copies as a row of small models (hidden elsewhere and in V5.2).
+            <p className="gdx-own-more" data-phone-thumbs="" aria-hidden="true">
+              {rest.slice(0, 5).map((item) => (
+                <span key={item.key} className="gdx-own-thumb">
+                  <GameMedia media={item.media} blank={item.privateGame} label={item.label} seed={item.labelSeed} title={item.title} systemLabel="" sizes="28px" />
+                </span>
+              ))}
+            </p>
+          ) : null}
           <a href="#my-copies" className="gdx-own-all">
+            {restShown ? (
+              <span className="gdx-own-phone-more" data-phone-more="">
+                {rest.length} more ·{" "}
+              </span>
+            ) : null}
             {rest.length > restShown ? `${restShown ? `+${rest.length - restShown} more · ` : `${rest.length} more · `}` : ""}Manage all copies
           </a>
         </div>
@@ -498,7 +518,6 @@ export function EditionsPrototype({
   });
   // The selected platform's editions first in each region, then the catalog's platform order.
   const rank = (slug: string) => (slug === game.platformSlug ? -1 : order.indexOf(slug));
-  const slug = game.picker.game.slug;
   return (
     <div className="gdx-editions" data-editions={releases.length}>
       <div className="gdx-editions-head">
@@ -523,54 +542,87 @@ export function EditionsPrototype({
               {regionLabel(region)}
             </h3>
             <ul className="gdx-edition-grid">
-              {list.map((release) => {
-                const media = releaseMedia(release);
-                const label = releaseLabel(slug, release, media);
-                const edition = editionText(release.edition) ?? "Standard edition";
-                const facts = [releaseFormatText(release), release.releaseDate ? formatCatalogDate(release.releaseDate) : null, release.publisherName].filter(Boolean);
-                const name = [release.platform.shortName, regionLabel(release.region), edition, release.variantName].filter(Boolean).join(", ");
-                const kind = consoleFor(release.platform.slug);
-                const add = `${fastAddHref(slug, { platform: release.platform.slug, region: release.region.code, edition: editionKey(release.edition), release: release.id })}`;
-                return (
-                  <li key={release.id}>
-                    <article aria-labelledby={`gdx-ed-${release.id}`} className="gdx-edition" data-release-card={release.id} data-current-platform={release.platform.slug === game.platformSlug ? "" : undefined} data-label={label ? "approved" : "blank"}>
-                      <div className="gdx-edition-media">
-                        <GameMedia media={media} label={label} seed={release.id} title="" systemLabel="" sizes="96px" />
-                      </div>
-                      <div className="gdx-edition-body">
-                        <p className="gdx-edition-platform">
-                          {kind ? <ConsoleArt kind={kind} sizes="24px" className="h-3.5 w-5 shrink-0" /> : null}
-                          {release.platform.shortName}
-                        </p>
-                        <h4 id={`gdx-ed-${release.id}`} className="gdx-edition-name">
-                          {edition}
-                          {release.variantName ? <span className="gdx-edition-variant"> · {release.variantName}</span> : null}
-                          <span className="sr-only">, {regionLabel(release.region)}</span>
-                        </h4>
-                        {release.identifiers.productCode ? <p className="gdx-edition-code">{release.identifiers.productCode}</p> : null}
-                        {facts.length ? <p className="gdx-edition-facts">{facts.join(" · ")}</p> : null}
-                        {label ? <p className="gdx-edition-art">Approved label of this edition</p> : null}
-                        <div className="gdx-edition-owned empty:hidden">{renderOwned(release)}</div>
-                      </div>
-                      <div className="gdx-edition-actions">
-                        <div className="gdx-edition-want empty:hidden">{renderAction(release)}</div>
-                        <Link href={add} className="gdx-edition-add" data-exact={release.exactCopy ? "" : undefined}>
-                          <Plus aria-hidden="true" className="size-4" />
-                          {release.exactCopy ? "Add" : "Add your copy"}
-                          <span className="sr-only">, {release.exactCopy ? "a copy of this release" : "without this release as its exact release"}: {name}</span>
-                        </Link>
-                      </div>
-                      {!release.exactCopy ? <p className="gdx-edition-unconfirmed">Not yet confirmed for exact-copy tracking</p> : null}
-                    </article>
-                  </li>
-                );
-              })}
+              {list.map((release) => (
+                <li key={release.id}>
+                  <EditionCard game={game} release={release} renderOwned={renderOwned} renderAction={renderAction} heading="h4" />
+                </li>
+              ))}
             </ul>
           </section>
         );
       })}
       <p className="gdx-source">Every edition is drawn in its own shell. A label is shown only where this exact edition has approved artwork; game artwork is never used here.</p>
     </div>
+  );
+}
+
+/**
+ * One edition: its own shell with its approved label (else blank), its facts, ownership and
+ * actions. `platform` prints the platform line (V5.2 always; V5.2b only where no group heading
+ * names it), `region` a region chip (V5.2b, where no region row names it).
+ */
+export function EditionCard({
+  game,
+  release,
+  renderOwned,
+  renderAction,
+  heading,
+  platform = true,
+  region = false,
+}: {
+  game: PrototypeGame;
+  release: PickerRelease;
+  renderOwned: (release: PickerRelease) => ReactNode;
+  renderAction: (release: PickerRelease) => ReactNode;
+  heading: "h4" | "h5";
+  platform?: boolean;
+  region?: boolean;
+}) {
+  const slug = game.picker.game.slug;
+  const media = releaseMedia(release);
+  const label = releaseLabel(slug, release, media);
+  const edition = editionText(release.edition) ?? "Standard edition";
+  const facts = [releaseFormatText(release), release.releaseDate ? formatCatalogDate(release.releaseDate) : null, release.publisherName].filter(Boolean);
+  const name = [release.platform.shortName, regionLabel(release.region), edition, release.variantName].filter(Boolean).join(", ");
+  const kind = consoleFor(release.platform.slug);
+  const add = `${fastAddHref(slug, { platform: release.platform.slug, region: release.region.code, edition: editionKey(release.edition), release: release.id })}`;
+  const Heading = heading;
+  return (
+    <article aria-labelledby={`gdx-ed-${release.id}`} className="gdx-edition" data-release-card={release.id} data-current-platform={release.platform.slug === game.platformSlug ? "" : undefined} data-label={label ? "approved" : "blank"}>
+      <div className="gdx-edition-media">
+        <GameMedia media={media} label={label} seed={release.id} title="" systemLabel="" sizes="96px" />
+      </div>
+      <div className="gdx-edition-body">
+        {platform || region ? (
+          <p className="gdx-edition-platform">
+            {platform && kind ? <ConsoleArt kind={kind} sizes="24px" className="h-3.5 w-5 shrink-0" /> : null}
+            {platform ? release.platform.shortName : null}
+            {region ? <span className="gdx-edition-region">{regionLabel(release.region)}</span> : null}
+          </p>
+        ) : null}
+        <Heading id={`gdx-ed-${release.id}`} className="gdx-edition-name">
+          {edition}
+          {release.variantName ? <span className="gdx-edition-variant"> · {release.variantName}</span> : null}
+          <span className="sr-only">
+            , {platform ? null : `${release.platform.shortName}, `}
+            {regionLabel(release.region)}
+          </span>
+        </Heading>
+        {release.identifiers.productCode ? <p className="gdx-edition-code">{release.identifiers.productCode}</p> : null}
+        {facts.length ? <p className="gdx-edition-facts">{facts.join(" · ")}</p> : null}
+        {label ? <p className="gdx-edition-art">Approved label of this edition</p> : null}
+        <div className="gdx-edition-owned empty:hidden">{renderOwned(release)}</div>
+      </div>
+      <div className="gdx-edition-actions">
+        <div className="gdx-edition-want empty:hidden">{renderAction(release)}</div>
+        <Link href={add} className="gdx-edition-add" data-exact={release.exactCopy ? "" : undefined}>
+          <Plus aria-hidden="true" className="size-4" />
+          {release.exactCopy ? "Add" : "Add your copy"}
+          <span className="sr-only">, {release.exactCopy ? "a copy of this release" : "without this release as its exact release"}: {name}</span>
+        </Link>
+      </div>
+      {!release.exactCopy ? <p className="gdx-edition-unconfirmed">Not yet confirmed for exact-copy tracking</p> : null}
+    </article>
   );
 }
 
