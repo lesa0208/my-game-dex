@@ -13,7 +13,8 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.3b | The approved Wishlist header on `/collection/wishlist` | approved (78bdc71) |
 | V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | approved (ba15cd2) |
 | V4.4a | Featured shelf audit: the current top of My Collection's system pages, eight systems, three widths | reviewed (material only) |
-| V4.4b | Featured shelf prototypes A, B and C on `/design/featured` (sample-data builds only) | local, awaiting choice |
+| V4.4b | Featured shelf prototypes A, B and C on `/design/featured` (sample-data builds only) | reviewed; A chosen (0f86eb3) |
+| V4.4c | Concept A on every system page of My Collection, with a faint violet light behind the centre item; the prototypes removed | local, awaiting visual approval |
 
 ## Earlier rounds
 
@@ -428,6 +429,57 @@ All three drop the glowing rule and the "My Collection" line, size the stage by 
 | 390 | 343–380 | 228–262 (−30 to −34%) | 238–272 (−27 to −31%) | 235–266 (−29 to −31%) |
 
 The items keep 88–98% of their current size: the height comes out of the frame. On a tablet the five items are limited by the width, as today, so the cut is larger there.
+
+### V4.4c: concept A in production
+
+The product owner chose A, Classic Showcase; B and C were not taken. `FeaturedShelfHero` (`featured-hero.tsx`) now draws A on every system page, with its CSS in `globals.css` under "V4.4c featured shelf" (`.featured-*`). The prototype page, `featured-concepts.tsx` and the `.fp-*` CSS are gone, so B and C exist nowhere in the app. There is one component for all 59 platforms: the items are the V3 shells through `GameMedia`, with the existing artwork rules (an approved photo of exactly that game, region and kind, or the blank shell; D15).
+
+**What it shows.** The platform's full name as the `h1`, with its maker and year above it; Copies, Games and Complete or sealed from the page's own data; then the display. The "My Collection" line and the glowing rule are gone.
+
+**The display.**
+
+- 7, 5 or 3 items, the outermost leaving first, and always the centre item the largest. The stage is sized by height, so every platform's block is about as tall: the centre item is at most `--hmax` tall, less where the row would not fit.
+- Each item keeps its V3 shell's proportions. The neighbours tuck behind the centre item, symmetric by depth.
+- A warm rim light and a contact shadow keep dark cartridges and cases legible. The V2 board and the V4 plaster wall are reused.
+- Behind the centre item there is a faint violet light (`.featured-row::before`): a small radial glow, much weaker than the old header's, with no gradient across the block and no glowing line. The warm wash is unchanged.
+- In forced-colors mode the lights, the glow and the pool are dropped.
+
+| Stage width (container) | Items, most shells | Items, wide shells (wider than 1.25:1, such as the SNES and Mega Drive cartridges) |
+| --- | --- | --- |
+| Under 430 px | 3 | 3 |
+| 430–639 px | 5 | 3 (5 from 520) |
+| From 640 px | 7 | 5 (7 from 900) |
+
+| Viewport | `--hmax` (centre item's height) |
+| --- | --- |
+| Under 360 px | 96 px (95 before V4.4c, so a 320 px phone's items are not larger) |
+| 360–639 | 112 |
+| 640–1023 | 146 |
+| 1024–1279 | 160 |
+| From 1280 | 184 |
+
+At 1024 px the stage is about 685 px wide beside the navigation, so most platforms keep 7 items. SNES and Mega Drive show 5 there, where they showed 7 before, because their wide shells would otherwise shrink below the other platforms'. A tablet at 820 px keeps 5 for them, as before.
+
+**Heights.** These are the block's height in px, measured on all 59 platforms with a disposable collector.
+
+| Width | Before | After | Change |
+| --- | --- | --- | --- |
+| 1440 | 424–484 | 290–337 | −29 to −32% |
+| 1280 | 403–455 | 266–333 | −26 to −34% |
+| 1024 | 370–408 | 240–310 | −24 to −39% |
+| 768 | 382–424 | 210–286 | −32 to −45% |
+| 390 | 343–406 | 228–262 | −30 to −36% |
+| 320 | 327–383 | 225–283 | −26 to −31% |
+
+At 1440 the cabinet now starts 438–485 px down, where it started 572–632.
+
+**Two implementation notes.**
+
+- *The row is a client component* (`featured-row.tsx`). Drawn as server components, the seven items' markup made the page's RSC row exceed React's 3200-byte limit, so React deferred most of the items. They then streamed in after the whole cabinet. As a client component its payload is just the lineup, and the server renders all seven in place. `app:shelf-checks` checks that the lineup arrives whole. `GameMedia` was already in the client bundle.
+- *The image sizes are unchanged* (`SIZES`). The cabinet draws the same plain shells, and the browser reuses a shell it already holds. When the display asked for smaller sizes, the cabinet's shells were redrawn from a different file, so they were not pixel-identical.
+
+**The cabinet is unchanged.** The cabinet was compared before and after, with the featured block hidden from the first paint so that it starts at the same offset. It was identical on 332 of 354 pages. The other 22 differ only by Chrome's own raster noise, which two runs of the same build also show.
+
 ## V6 backlog from V4
 
 These items were accepted at the V4.1d approval and deferred to V6. None blocks V4. They are also in the [consolidated V6 backlog](physical-media-v3.md#v6-backlog-consolidated-from-v3).

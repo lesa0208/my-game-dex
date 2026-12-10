@@ -180,7 +180,7 @@ async function empty() {
   check("a system's shelf is an empty shelf, not an error", shelf.response.status === 200 && plain(shelf.html).includes("This shelf is waiting for its first game"));
   check("with the SNES featured lineup above it all the same", featuredOf(shelf.html).join() === SNES_FEATURED.join());
   check("in the platform's default, North American cartridges: there's no region to go by", heroOf(shelf.html).includes('data-featured-shell="NTSC-U"') && shellsOf(shelf.html).join() === Array(7).fill("snes-cart:NTSC-U").join());
-  check("and the collector's own numbers under it: nothing yet", /0\s*<\/p>[\s\S]{0,120}Copies/.test(heroOf(shelf.html)));
+  check("and the collector's own numbers under it: nothing yet", /<span class="featured-stat-value">0<\/span><span class="featured-stat-label">Copies</.test(heroOf(shelf.html)));
   emptyLineup = lineupOf(shelf.html);
   const unknown = await user.browser.get("/collection/systems/not-a-platform");
   // Not-found pages stream inside Suspense, as the collection's copy page does: judged by what they say.
@@ -296,8 +296,12 @@ async function small() {
   // American, one Japanese and one of unknown region: a PAL collection.
   check("most of the SNES copies are PAL, so the lineup is in PAL cartridges", hero.includes('data-featured-shell="PAL"') && shellsOf(snes.html).join() === Array(7).fill("snes-cart:PAL").join(), shellsOf(snes.html).join());
   check("its seven featured games, as their PAL releases, in their fixed order", featuredOf(snes.html).join() === SNES_FEATURED_PAL.join(), featuredOf(snes.html).join());
-  check("Super Metroid's slot in the middle, the largest, in front", /data-featured-slot="3" data-featured-game="super-metroid" data-featured-depth="0" class="[^"]*lg:w-\[22%\][^"]*z-40/.test(hero));
-  check("its neighbours tuck behind it, the outer games further back", ["-mr-[4.5%]", "-ml-[4.5%]", "-mr-[4%]", "-ml-[4%]", "-mr-[3.5%]", "-ml-[3.5%]"].every((c) => hero.includes(`lg:${c}`)));
+  // V4.4c: the slot's depth (0 in the middle) sizes it, stacks it and tucks it behind its inner
+  // neighbour (globals.css, .featured-slot); the browser checks measure it.
+  check("the lineup arrives with the page's top, not streamed in after the cabinet", slotsOf(snes.html) === 7 && !/<template id="P:/.test(hero));
+  check("Super Metroid's slot in the middle, the largest, in front", /data-featured-slot="3" data-featured-game="super-metroid" data-featured-depth="0" data-side="middle" class="featured-slot"/.test(hero));
+  check("its neighbours tuck behind it, the outer games further back",
+    [...hero.matchAll(/data-featured-depth="(\d)" data-side="(\w+)"/g)].map((m) => `${m[1]}${m[2][0]}`).join() === "3l,2l,1l,0m,1r,2r,3r");
   check("with its label left blank: no approved photo exists, so nothing is drawn on it", (hero.match(/data-label="blank"/g) ?? []).length === 7 && !hero.includes("data-featured-photo") && !/game-images\/|igdb|images\.igdb/i.test(hero));
   check("it shows no titles and says nothing: decorative, and hidden from assistive technology", silent(snes.html) && !["Secret of Mana", "Super Metroid", "Starwing", "Featured"].some((t) => plain(hero).includes(t)));
   check("the numbers under it are the collector's", plain(hero).includes("8 Copies") && plain(hero).includes(`${count(`select count(distinct coalesce(r.game_id, c.claimed_game_id)) from public.collection_items c left join public.releases r on r.id = c.release_id left join public.platforms p on p.id = coalesce(r.platform_id, c.claimed_platform_id) where c.owner_id = '${user.id}' and p.slug = 'snes'`)} Games`), plain(hero).slice(-160));
