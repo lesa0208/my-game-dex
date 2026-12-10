@@ -348,20 +348,27 @@ async function ExploreView({ searchParams }: { searchParams: PageProps<"/explore
   return (
     <>
       {system ? <PlatformHero system={system} /> : null}
+      {/* V4.5: the landing gets the approved V4.1d Explore header (the framed picture at the right), which
+          carries the page's h1; an active search keeps its compact panel with its own h1. */}
+      {landing ? (
+        <DecorHeaderShelf>
+          <DecorativeHeader scene="explore" as="h1" title="Explore" subtitle="Find a game for your collection, or browse a system." />
+        </DecorHeaderShelf>
+      ) : null}
       {/* Not clipped itself (the suggestions open over the page below); only its lighting is. */}
       {/* V4.3c: compact; the system chips are gone (the platform list and Browse by System remain). */}
-      <div className={cn("relative z-20 rounded-2xl border border-white/10 bg-[#141319]", landing ? "p-4 sm:p-5" : "p-3 sm:p-4", system && "mt-3")}>
+      <div className={cn("relative z-20 rounded-2xl border border-white/10 bg-[#141319] p-3 sm:p-4", (system || landing) && "mt-3")}>
         <div
           aria-hidden="true"
           className="absolute inset-0 rounded-[inherit] bg-[radial-gradient(60%_120%_at_0%_0%,rgb(139_92_246/0.22),transparent_60%),radial-gradient(50%_90%_at_100%_0%,rgb(255_176_96/0.12),transparent_70%)]"
         />
         <div className="relative">
-          {system ? (
+          {system || landing ? (
             <h2 className="sr-only">Search the catalog</h2>
           ) : (
             <>
-              <h1 className={cn("font-semibold tracking-tight", landing ? "text-2xl sm:text-3xl" : "text-xl")}>Explore</h1>
-              {landing ? <p className="mt-0.5 mb-3 text-sm text-muted-foreground sm:text-base">Find a game for your collection, or browse a system.</p> : <div className="mb-2" />}
+              <h1 className="font-semibold tracking-tight text-xl">Explore</h1>
+              <div className="mb-2" />
             </>
           )}
           <CatalogSearchForm query={params.query} platform={params.platform} platforms={platforms.data} compact />

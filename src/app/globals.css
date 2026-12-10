@@ -1930,6 +1930,23 @@
   margin-top: clamp(10px, 1.5cqi, 18px);
 }
 
+/* V4.5, My Collection's overview: on a wide header its search and "Add a Game" stand beside the
+   numbers, level with them, so the header stays compact; narrower, they go under the numbers. */
+@container (width >= 900px) {
+  .decor-header[data-scene="collection"] .decor-title-block {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    column-gap: clamp(24px, 3cqi, 44px);
+  }
+  .decor-header[data-scene="collection"] .decor-title-row {
+    grid-column: 1 / -1;
+  }
+  .decor-header[data-scene="collection"] .decor-controls {
+    margin-top: 0;
+  }
+}
+
 /* Narrow: the title and its numbers first, compact, beside the objects that stay. */
 @container (width < 640px) {
   /* Each number and its label on one line, wrapped onto rows without the rules between them. */

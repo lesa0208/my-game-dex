@@ -14,7 +14,8 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.3c | Explore layout cleanup: the system chips removed, a compact search panel, tighter spacing | approved (ba15cd2) |
 | V4.4a | Featured shelf audit: the current top of My Collection's system pages, eight systems, three widths | reviewed (material only) |
 | V4.4b | Featured shelf prototypes A, B and C on `/design/featured` (sample-data builds only) | reviewed; A chosen (0f86eb3) |
-| V4.4c | Concept A on every system page of My Collection, with a faint violet light behind the centre item; the prototypes removed | local, awaiting visual approval |
+| V4.4c | Concept A on every system page of My Collection, with a faint violet light behind the centre item; the prototypes removed | approved (5803d21) |
+| V4.5 | The V4.1d general headers on My Collection's overview (`/home`) and Explore's landing (`/explore`) | local, awaiting visual approval |
 
 ## Earlier rounds
 
@@ -278,7 +279,7 @@ The rest of the page is as follows:
   - the A-to-Z results with their heading, cards and paging;
   - the "missing game" links;
   - the empty state of a platform with no published games.
-- **The landing** (`/explore`), a search across all systems and an unknown platform slug keep Explore's existing title block.
+- **The landing** (`/explore`), a search across all systems and an unknown platform slug keep Explore's existing title block. (Since V4.5 the landing has the V4.1d Explore header; see below.)
 
 Every platform of the catalog, all 59, uses the same component:
 
@@ -432,6 +433,8 @@ The items keep 88–98% of their current size: the height comes out of the frame
 
 ### V4.4c: concept A in production
 
+The product owner approved V4.4c (5803d21) visually on 2026-12-10.
+
 The product owner chose A, Classic Showcase; B and C were not taken. `FeaturedShelfHero` (`featured-hero.tsx`) now draws A on every system page, with its CSS in `globals.css` under "V4.4c featured shelf" (`.featured-*`). The prototype page, `featured-concepts.tsx` and the `.fp-*` CSS are gone, so B and C exist nowhere in the app. There is one component for all 59 platforms: the items are the V3 shells through `GameMedia`, with the existing artwork rules (an approved photo of exactly that game, region and kind, or the blank shell; D15).
 
 **What it shows.** The platform's full name as the `h1`, with its maker and year above it; Copies, Games and Complete or sealed from the page's own data; then the display. The "My Collection" line and the glowing rule are gone.
@@ -480,6 +483,37 @@ At 1440 the cabinet now starts 438–485 px down, where it started 572–632.
 
 **The cabinet is unchanged.** The cabinet was compared before and after, with the featured block hidden from the first paint so that it starts at the same offset. It was identical on 332 of 354 pages. The other 22 differ only by Chrome's own raster noise, which two runs of the same build also show.
 
+## V4.5: My Collection's overview and Explore's landing
+
+The approved V4.1d general headers, through the shared `DecorativeHeader` on its board (`DecorHeaderShelf`), on two pages:
+
+- **My Collection's overview** (`/home`, a collection with at least one copy). The `collection` scene replaces the violet title panel. It keeps the page's own title ("Your Collection", the only `h1`), its subtitle, and Systems, Games and Copies from the collector's data. A game count that can't be read is still said to a screen reader. The collection search and "Add a Game" are the header's controls. From a 900 px header they stand beside the numbers (`.decor-header[data-scene="collection"]` in `globals.css`); narrower, they go under the numbers. The framed picture is at the right, from a 640 px header. Overview, Systems and All Games stay above the header, and everything below it is unchanged.
+- **Explore's landing** (`/explore` with no search and no platform). The `explore` scene carries the page's `h1`, "Explore", and its subtitle. The search panel stays below the header, as on a platform page, so its suggestions open over the page and are never clipped. The panel is compact, with its own hidden heading, "Search the catalog". In V4.1d the search form was inside the header. Now the header holds only the title, so the scene's picture is smaller (104 units, 24 above the board) and is shown from a 640 px header, as on My Collection's.
+
+Unchanged:
+
+- An active search keeps its compact panel with its own `h1` and no hero.
+- A platform page keeps its V4.3 hero.
+- An unknown platform slug keeps the compact panel.
+- An empty collection keeps Home's first-collection invitation (its own `h1`, "Your collection starts here"). It is not the overview: it has no numbers, no views and no dashboard.
+
+The header gets no console, neon sign, star or featured games, and no new asset.
+
+**Heights.** These are measured in px with disposable collectors (empty, 3 copies, 120 copies on 10 systems). For Home, the header (before: the violet panel) and where My Systems starts. For Explore, from the header's top to the end of the search panel, and where Browse by System starts.
+
+| Width | Home header | Home content at | Explore header and panel | Explore content at |
+| --- | --- | --- | --- | --- |
+| 1440 | 173 → 250 | 347 → 424 | 160 → 279 | 272 → 391 |
+| 1280 | 173 → 223 | 347 → 397 | 160 → 259 | 272 → 371 |
+| 1024 | 173 → 237 | 347 → 411 | 160 → 228 | 272 → 340 |
+| 768 | 229 → 199 | 403 → 373 | 160 → 213 | 272 → 325 |
+| 390 | 261 → 241 | 419 → 399 | 216 → 251 | 312 → 347 |
+| 320 | 281 → 266 | 439 → 424 | 216 → 270 | 312 → 366 |
+
+On phones Home's header is shorter than before, because the numbers take one compact line. On Explore the header adds the wall and the board above the separate search panel.
+
+**Checks** (material outside the repository): there is one `h1` per page, with the same numbers as before. The decorative objects are only the frame, shown only on a header of 640 px or wider. The controls, views and Browse by System are kept, with no system chips. There is no sideways scrolling and axe reports no violations. The suggestions are open, on top of the page and not clipped. The search field is reached with Tab and shows a focus ring. Nothing decorative takes focus, nothing moves with reduced motion, and forced colours drop the decoration. Search results, the platform page and the empty Home keep the same layout. Search results are pixel-identical. The platform hero's console and frame, and the empty Home's example consoles, vary from run to run in their image resolution, in this build as before.
+
 ## V6 backlog from V4
 
 These items were accepted at the V4.1d approval and deferred to V6. None blocks V4. They are also in the [consolidated V6 backlog](physical-media-v3.md#v6-backlog-consolidated-from-v3).
@@ -524,3 +558,16 @@ The product owner approved V4.3 (cd28a0d) and V4.3c (ba15cd2). Deferred to V6:
 - At 1024 px, the Wishlist buttons on Explore's game cards are partly cut off.
 - In the suggestions, a game without cover artwork shows an empty thumbnail area.
 - Decide whether the suggestions follow the chosen system (today they list every platform's games; see [The suggestions and the chosen system](#the-suggestions-and-the-chosen-system)).
+
+**Featured shelf (added at the V4.4c approval)**
+
+- Check the Featured shelf's decorative fallback for collectors with no games, or with fewer games than the display's 7, 5 or 3 items. Today the display always shows the platform's featured lineup, whatever the collection holds. If that is intended, it stays unchanged until then.
+
+## V4.6 follow-up from the V4.4c regression
+
+These are resolved in V4.6. The final V4.6 regression must be fully green, with no unexplained exceptions. Assertions are not weakened or skipped.
+
+- The V4.3c Explore regression (`v43c-explore`) fails 34 checks in the full regression. Its `before/` facts were taken in another data state (53 platform options, against 51). Make the fixture state the same every time.
+- The V4.3b Wishlist visual regression (`v43b-wishlist`, "mixed list 390") compares an "Added <date>" line that changes with the day the collectors are created. Make it deterministic.
+- The V4.5 regression showed the same date item at 1440 as well ("mixed list 1440").
+- V4.5 adds the decorative header to the Explore landing on purpose. Two older assertions describe the landing without it: V4.3's "/explore: no platform hero, the Explore h1 as before" and V4.3c's "landing: the results start higher" at 1440, 1024 and 768. Update them to assert V4.5's landing: one "Explore" h1 in the header, and the search panel and Browse by System below it. Do not drop them.

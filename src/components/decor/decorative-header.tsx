@@ -79,10 +79,11 @@ const SCENES: Record<DecorScene, SceneSpec> = {
     start: [],
     end: [{ what: "wall-frame", h: 146, lift: 38, from: 640, z: 1 }],
   },
-  // The search form keeps the room; one picture where there is room for it.
+  // V4.5: the search panel is below the header (its suggestions must not be clipped), so the header
+  // holds only the title: a smaller picture, shown from the same width as My Collection's.
   explore: {
     start: [],
-    end: [{ what: "wall-frame", h: 140, lift: 44, from: 1080, z: 1 }],
+    end: [{ what: "wall-frame", h: 104, lift: 24, from: 640, z: 1 }],
   },
   // The lit star stands for the games still wished for.
   wishlist: {
