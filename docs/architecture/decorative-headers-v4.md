@@ -16,7 +16,9 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.4b | Featured shelf prototypes A, B and C on `/design/featured` (sample-data builds only) | reviewed; A chosen (0f86eb3) |
 | V4.4c | Concept A on every system page of My Collection, with a faint violet light behind the centre item; the prototypes removed | approved (5803d21) |
 | V4.5 | The V4.1d general headers on My Collection's overview (`/home`) and Explore's landing (`/explore`) | approved (45c15d7) |
-| V4.6 | Final validation and integration: the regression made deterministic, the unused decor assets removed; no visual change | local, awaiting release authorization |
+| V4.6 | Final validation and integration: the regression made deterministic, the unused decor assets removed; no visual change | approved (d069cfe) |
+
+**V4 is released and complete** (2026-12-10). It was merged in PR #63 (merge commit 067a9e8) and deployed to the local demo from that commit. See [V4 release](#v4-release).
 
 ## Earlier rounds
 
@@ -607,7 +609,7 @@ All V4 milestones are approved: V4.1d, V4.2, V4.3, V4.3b, V4.3c, V4.4c and V4.5.
   - no new data access, server action or environment variable;
   - one client component (`FeaturedRow`, V4.4c, for streaming);
 - Fixed: the design prototypes (`/design/headers` from V4.1, and `/design/shelves` and `/design/cabinet` from V2) answered 200 without sample data. Their `notFound()` runs after the app layout has started streaming, so the server could only send the not-found page with status 200, and the page's title ("Collector room headers prototype") was in its payload. Nothing else of the prototype was sent. The proxy now answers a plain 404 for `/design` and `/design/...` before anything renders (no-store, noindex). The pages keep their own check, and the regression checks all three addresses.
-- Found, not changed (outside V4): the proxy's M16 rewrite of a closed `/sign-up` to `/_not-found` answers 500 on a server bound to an address other than localhost, as the scratch preview (127.0.0.7) is. This Next version fetches that rewrite over HTTP from localhost. The real demo has self-registration open, so it never takes this path. Check it before hosting.
+- Found, not changed (outside V4): the proxy's M16 rewrite of a closed `/sign-up` to `/_not-found` answers 500 on a server bound to an address other than localhost, as the scratch preview (127.0.0.7) is. This Next version fetches that rewrite over HTTP from localhost. The real demo has self-registration open, so it never takes this path. It is a [mandatory pre-hosting check](#mandatory-pre-hosting-readiness-check).
 
 **Final regression** (a freshly restored scratch copy, one uninterrupted run with no suite rerun by hand): every step passed.
 
@@ -618,3 +620,44 @@ All V4 milestones are approved: V4.1d, V4.2, V4.3, V4.3b, V4.3c, V4.4c and V4.5.
 - All V3 media suites, and the fixture-only suites on an empty copy.
 
 Final screenshots were taken at 1440, 1024, 768, 390 and 320 px, with exactly one `h1` and no horizontal overflow on every page and width. The demo, the pilot and the dev database are unchanged: same baselines and footprints, and the demo fingerprint is identical.
+
+## V4 release
+
+V4 was released on 2026-12-10, after the product owner's release authorization.
+
+- **Pull request:** #63 "V4: decorative headers (V4.1–V4.6)". It was merged with a regular merge commit, so the 14 milestone commits are kept.
+- **Merge commit:** `067a9e83ac3c2200219506e13aa1c2db77c307e1`. Its parents are main 5e20f34 (V3.7) and V4.6 d069cfe, and its tree is identical to the approved V4.6.
+- **Deployed build:** the local demo preview, built from that merge commit (`.next-demo`; the bundle secret scan found nothing).
+- **CI on the pull request:** typecheck, lint, build and secret scans passed, and so did the database job (fresh migrations, pgTAP and the database suites).
+
+**Backups before the deployment.** These are the data rollback point. The release changes no data, so neither was needed.
+- A logical dump, `integration-20261210T134927Z` (107 migrations). All eight checksums verified, and its fingerprint matches the demo's.
+- A cold snapshot of the stopped demo volume, `mgd_demo_db_snapshot_v4_20261210T134956Z`. PostgreSQL shut down cleanly, and the digest matches the volume (4,968 entries: contents, owners, modes and times).
+
+**Rollback.** The app-only rollback is to check out 5e20f34, rebuild the demo preview and check the fingerprint. If data had changed, the cold snapshot would be restored. On GitHub, the merge would be reverted with a PR (`git revert -m 1 067a9e8`).
+
+**Smoke tests on the deployed demo** (throwaway accounts, all removed afterwards):
+- `app:demo-catalog-checks` 47/0, `app:sign-up-journey-checks` 41/0 and `app:explore-checks` 65/0.
+- `app:home-checks` 85/3. The three failures were the overview's numbers. The suite still looked for the pre-V4.5 statistics list (`dl[aria-label="Collection overview"]`), which V4.5 moved into the approved header. With only that selector updated, the suite passed 88/0 on the deployed demo, with the header's numbers matching the database (7 systems, 8 games, 9 copies). The suite is updated in this change. It runs only on the demo, so the scratch regression couldn't catch it.
+- A V4 smoke test, 87/0. It covers ten pages at 1440, 1024, 768, 390 and 320 px:
+  - My Collection's overview and the empty onboarding, My Systems, the SNES and PlayStation system pages, All Games, Explore's landing, the SNES page and a search, and the Wishlist;
+  - each page and width compared with the approved V4.6 final screenshots (the `h1`, the decorative header's scene and platform, the Featured shelf), with one `h1` and no sideways overflow;
+  - the Home header's numbers checked against the database;
+  - Shelf/List on the system pages and the Wishlist;
+  - the compact search with no system chips, and the suggestions open over the page;
+  - sign-in through the app;
+  - `/design`, `/design/headers`, `/design/shelves` and `/design/cabinet`: 404.
+
+**Data integrity.**
+- No migrations. The demo is still at 107 migrations, the pilot at 86 and dev at 83.
+- The demo's fingerprint after the deployment and the smoke tests is identical to the one taken before. The tests' auth log rows (63) and flow states (8) were removed after the run, and so were their test mails.
+- The baselines and footprints of the demo, the pilot and the dev database are unchanged.
+- The catalog is unchanged, and the pilot and dev were not touched.
+
+### Mandatory pre-hosting readiness check
+
+Before the app is hosted anywhere, check that a closed `/sign-up` answers a real 404, and never a 500, on the hosting setup.
+
+Self-registration is closed outside the demo. The proxy rewrites that page to `/_not-found` (M16). This Next version fetches a rewrite over HTTP from localhost, so on a server bound to another address the rewrite fails with 500. The scratch preview at 127.0.0.7 shows this.
+
+The local demo has self-registration open and never takes this path. V4 did not change it, and fixing it is outside the V4 release.
