@@ -3,13 +3,13 @@ import Link from "next/link";
 
 import { CollectionSearch } from "@/components/collection/collection-search";
 import { CollectionViews } from "@/components/collection/collection-views";
+import { type DecorStat, DecorativeHeader, DecorHeaderShelf } from "@/components/decor/decorative-header";
 import { SystemBay, SystemsShelf } from "@/components/shelf/systems-shelf";
 import { SystemTile } from "@/components/shelf/system-tile";
 import { Button } from "@/components/ui/button";
 import { HOME_SYSTEMS, HOME_SYSTEMS_PHONE, type HomeCollection, ownedCount } from "@/features/home/queries";
-import { cn } from "@/lib/utils";
 
-import { GlowPanel, SectionHeading } from "./home-parts";
+import { SectionHeading } from "./home-parts";
 import { RecentlyAdded } from "./recently-added";
 
 /**
@@ -25,22 +25,31 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
   const allGames = data.games === null ? "View All Games" : `View All ${data.games.toLocaleString("en")} ${data.games === 1 ? "Game" : "Games"}`;
   const shelved = data.systems.reduce((sum, s) => sum + s.copies, 0);
   const unshelved = data.copies - shelved;
-  const stats = [
+  const stats: DecorStat[] = [
     { label: "Systems", value: data.systems.length.toLocaleString("en"), icon: Layers },
-    { label: "Games", value: data.games === null ? "—" : data.games.toLocaleString("en"), icon: Disc3, note: data.games === null ? "Couldn't be counted right now" : null },
+    {
+      label: "Games",
+      value:
+        data.games === null ? (
+          <>
+            —<span className="sr-only">: Couldn&apos;t be counted right now</span>
+          </>
+        ) : (
+          data.games.toLocaleString("en")
+        ),
+      icon: Disc3,
+    },
     { label: "Copies", value: data.copies.toLocaleString("en"), icon: Copy },
   ];
 
   return (
     <>
       <CollectionViews current="overview" className="mb-4" />
-      <GlowPanel>
-        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="shrink-0">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your Collection</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">Your games. Your systems. Your shelves.</p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row lg:w-full lg:max-w-xl">
+      {/* V4.5: the approved V4.1d My Collection header (the framed picture at the right) on its board, with
+          the page's own title, numbers and controls. */}
+      <DecorHeaderShelf>
+        <DecorativeHeader scene="collection" as="h1" title="Your Collection" subtitle="Your games. Your systems. Your shelves." stats={stats}>
+          <div className="flex max-w-xl flex-col gap-2 sm:flex-row">
             <CollectionSearch className="min-w-0 flex-1" />
             <Button asChild size="control" className="w-full sm:w-auto">
               <Link href="/explore">
@@ -49,26 +58,8 @@ export function CollectionHome({ data }: { data: HomeCollection }) {
               </Link>
             </Button>
           </div>
-        </div>
-        <dl aria-label="Collection overview" className="grid grid-cols-3 border-t border-white/[0.07]">
-          {stats.map((stat, i) => (
-            // The label is read first; the number is shown above it, the icon beside both.
-            <div
-              key={stat.label}
-              className={cn("relative flex flex-col-reverse justify-center px-4 py-3 leading-tight sm:min-h-[4.25rem] sm:pl-[4.25rem]", i > 0 && "border-l border-white/[0.07]")}
-            >
-              <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-              <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
-                <span aria-hidden="true" className="absolute top-1/2 left-5 hidden size-9 -translate-y-1/2 items-center justify-center rounded-lg bg-primary/12 sm:flex">
-                  <stat.icon className="size-[18px] text-primary-text" />
-                </span>
-                {stat.value}
-                {stat.note ? <span className="sr-only">: {stat.note}</span> : null}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </GlowPanel>
+        </DecorativeHeader>
+      </DecorHeaderShelf>
 
       <section aria-labelledby="home-systems" className="mt-6">
         <SectionHeading

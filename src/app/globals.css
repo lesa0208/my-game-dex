@@ -1715,3 +1715,1088 @@
     transition: none !important;
   }
 }
+
+/*
+ * V4.1d collector room header (prototype, src/components/decor/decorative-header.tsx). The title,
+ * its numbers and very few objects stand on the V2 open shelf's top board (.open-shelf-heading),
+ * in front of the wall. Each part is its own layer, and no light or shadow is baked into an image:
+ *   wall     .decor-wall: the plaster's grain and relief, a little stronger behind the header
+ *   light    .decor-star-glow/-pool (the pixel star, warm), .decor-neon-ambient/-pool/-wallglow
+ *            (the neon sign, violet); the lamp's layers stay for later compositions
+ *   text     .decor-title-block: .decor-title (a real heading), -subtitle with -meta, .decor-stats,
+ *            -controls (a page's own form)
+ *   objects  .decor-piece: an image (-stand on the board, -wall a frame above it), the approved
+ *            console illustration, or the neon sign (.decor-neon, SVG layers)
+ *   depth    .decor-footing (a console's contact shadow along its measured bottom edge),
+ *            .decor-occlusion (shade on the wall behind), .decor-contact (an object's shadow on
+ *            the wood), .decor-reflect (mirror image on the board's top)
+ * Sizes follow the header's own width: --u is 1 px at a 1200 px header. An object is shown from
+ * the header width in its data-from. Depth: an object's --z (1 at the back, 5 at the front) orders
+ * its layers among its side's objects. No animation.
+ */
+
+.decor-header {
+  position: relative;
+  container-type: inline-size;
+  padding-top: clamp(8px, 1.6vw, 24px);
+}
+
+/* The wall behind the header: the plaster's fine grain and a broad, uneven relief, up to the
+   wall's top and out to its ends. The light comes from the objects, not from this layer. */
+.decor-wall {
+  position: absolute;
+  inset: calc(-1 * clamp(14px, 1.6vw, 22px)) calc(-1 * var(--overhang, 0px)) 0;
+  pointer-events: none;
+  background:
+    /* The ceiling's shade at the top of the wall. */
+    linear-gradient(180deg, rgb(6 4 10 / 38%), rgb(6 4 10 / 0%) 34%),
+    /* Fine grain: darker and lighter specks. */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 0 0 0 .78'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)' opacity='.2'/%3E%3C/svg%3E") 0 0 / 220px 220px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .98 1.6 0 0 0 -.92'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23h)' opacity='.1'/%3E%3C/svg%3E") 0 0 / 260px 260px,
+    /* The plaster's broad relief: soft patches a little darker or lighter than the wall. */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .012' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 0 0 0 1.28'/%3E%3C/filter%3E%3Crect width='900' height='420' filter='url(%23r)' opacity='.24'/%3E%3C/svg%3E") 0 0 / 900px 420px;
+}
+
+.decor-stage {
+  /* 1 px at a 1200 px header; never below half, so objects stay legible on a phone. */
+  --u: clamp(0.5px, calc(100cqi / 1200), 1.1px);
+  --sink-depth: calc(var(--board-top, 16px) * var(--sink, 0.58));
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+
+.decor-side {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+}
+
+.decor-side[data-side="start"] {
+  margin-inline-end: calc(40 * var(--u));
+}
+
+.decor-side[data-side="end"] {
+  margin-inline-start: calc(24 * var(--u));
+}
+
+/* --- Text ---------------------------------------------------------------------------- */
+
+.decor-title-block {
+  position: relative;
+  z-index: 6;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: calc(var(--sink-depth) + clamp(10px, 1.8cqi, 24px));
+}
+
+.decor-title-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.3cqi, 16px);
+}
+
+.decor-title {
+  color: #fff;
+  font-size: clamp(25px, 3.4cqi, 44px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 1px rgb(0 0 0 / 55%),
+    0 0 22px rgb(0 0 0 / 45%);
+}
+
+.decor-header[data-scene="platform"] .decor-title {
+  font-size: clamp(22px, 2.85cqi, 36px);
+}
+
+.decor-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-top: 0.35em;
+  color: rgb(255 255 255 / 72%);
+  font-size: clamp(13px, 1.35cqi, 16px);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+
+/* The maker and first year: quiet, after the subtitle, past a thin rule. */
+.decor-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: rgb(255 255 255 / 50%);
+  font-size: 0.86em;
+}
+
+.decor-meta:not(:first-child)::before {
+  width: 1px;
+  height: 0.95em;
+  background: rgb(255 255 255 / 24%);
+  content: "";
+}
+
+.decor-title-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: clamp(36px, 4.2cqi, 52px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(196 181 253 / 26%);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(139 92 246 / 20%), rgb(139 92 246 / 6%));
+  box-shadow:
+    0 0 22px -6px rgb(139 92 246 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 10%);
+  color: rgb(221 214 254);
+}
+
+.decor-title-icon svg {
+  width: 54%;
+  height: 54%;
+}
+
+/* The page's numbers: an icon, the number, its label below, and a quiet rule between them. They
+   fit one row beside the objects (checked); longer numbers would wrap rather than meet an object. */
+.decor-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 10px;
+  margin-top: clamp(10px, 1.6cqi, 20px);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+
+.decor-stat {
+  --icon: clamp(20px, 2cqi, 24px);
+  --gap: clamp(14px, 1.9cqi, 22px);
+  --before: var(--gap);
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  padding-inline: calc(var(--before) + var(--icon) + 10px) var(--gap);
+}
+
+.decor-stat:first-child {
+  --before: 0px;
+}
+
+.decor-stat:last-child {
+  padding-inline-end: 0;
+}
+
+.decor-stat + .decor-stat::before {
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: 0;
+  width: 1px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0%), rgb(255 255 255 / 22%) 25% 75%, rgb(255 255 255 / 0%));
+  content: "";
+}
+
+.decor-stat-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--before);
+  width: var(--icon);
+  height: var(--icon);
+  color: rgb(196 181 253);
+  translate: 0 -50%;
+  filter: drop-shadow(0 0 8px rgb(139 92 246 / 45%));
+}
+
+.decor-stat-value {
+  color: #fff;
+  font-size: clamp(20px, 2.3cqi, 28px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.decor-stat-label {
+  color: rgb(255 255 255 / 62%);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.decor-controls {
+  margin-top: clamp(10px, 1.5cqi, 18px);
+}
+
+/* V4.5, My Collection's overview: on a wide header its search and "Add a Game" stand beside the
+   numbers, level with them, so the header stays compact; narrower, they go under the numbers. */
+@container (width >= 900px) {
+  .decor-header[data-scene="collection"] .decor-title-block {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    column-gap: clamp(24px, 3cqi, 44px);
+  }
+  .decor-header[data-scene="collection"] .decor-title-row {
+    grid-column: 1 / -1;
+  }
+  .decor-header[data-scene="collection"] .decor-controls {
+    margin-top: 0;
+  }
+}
+
+/* Narrow: the title and its numbers first, compact, beside the objects that stay. */
+@container (width < 640px) {
+  /* Each number and its label on one line, wrapped onto rows without the rules between them. */
+  .decor-stats {
+    gap: 6px 16px;
+    margin-top: 8px;
+  }
+  .decor-stat {
+    --icon: 16px;
+    --gap: 0px;
+    --before: 0px;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 5px;
+    padding-inline-start: calc(var(--icon) + 6px);
+  }
+  .decor-stat + .decor-stat::before {
+    display: none;
+  }
+  .decor-stat-value {
+    font-size: 16px;
+  }
+  .decor-header[data-scene="platform"] .decor-title {
+    font-size: 20px;
+  }
+  .decor-meta {
+    display: none;
+  }
+  .decor-side[data-side="start"] {
+    margin-inline-end: 14px;
+  }
+}
+
+/* --- Objects --------------------------------------------------------------------------- */
+
+.decor-piece {
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  margin-inline-start: calc(-1 * var(--pull, 0px));
+  pointer-events: none;
+}
+
+/* Shown from the header width in data-from; an overlap only from its neighbour's width. */
+.decor-side[data-from],
+.decor-piece[data-from] {
+  display: none;
+}
+
+.decor-piece[data-pull-from] {
+  margin-inline-start: 0;
+}
+
+@container (width >= 460px) {
+  .decor-side[data-from="460"] {
+    display: flex;
+  }
+  .decor-piece[data-from="460"] {
+    display: block;
+  }
+  .decor-piece[data-pull-from="460"] {
+    margin-inline-start: calc(-1 * var(--pull, 0px));
+  }
+}
+
+@container (width >= 560px) {
+  .decor-side[data-from="560"] {
+    display: flex;
+  }
+  .decor-piece[data-from="560"] {
+    display: block;
+  }
+  .decor-piece[data-pull-from="560"] {
+    margin-inline-start: calc(-1 * var(--pull, 0px));
+  }
+}
+
+@container (width >= 640px) {
+  .decor-side[data-from="640"] {
+    display: flex;
+  }
+  .decor-piece[data-from="640"] {
+    display: block;
+  }
+  .decor-piece[data-pull-from="640"] {
+    margin-inline-start: calc(-1 * var(--pull, 0px));
+  }
+}
+
+@container (width >= 760px) {
+  .decor-side[data-from="760"] {
+    display: flex;
+  }
+  .decor-piece[data-from="760"] {
+    display: block;
+  }
+  .decor-piece[data-pull-from="760"] {
+    margin-inline-start: calc(-1 * var(--pull, 0px));
+  }
+}
+
+@container (width >= 900px) {
+  .decor-side[data-from="900"] {
+    display: flex;
+  }
+  .decor-piece[data-from="900"] {
+    display: block;
+  }
+  .decor-piece[data-pull-from="900"] {
+    margin-inline-start: calc(-1 * var(--pull, 0px));
+  }
+}
+
+@container (width >= 1080px) {
+  .decor-side[data-from="1080"] {
+    display: flex;
+  }
+  .decor-piece[data-from="1080"] {
+    display: block;
+  }
+  .decor-piece[data-pull-from="1080"] {
+    margin-inline-start: calc(-1 * var(--pull, 0px));
+  }
+}
+
+.decor-piece > .decor-art {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z) * 2);
+  display: block;
+}
+
+/* Mirrored: the desk lamp's shade facing right, a planter's vines falling to the right. */
+.decor-art-flip {
+  scale: -1 1;
+}
+
+/* The images carry a little transparent padding under the object: it stands on the board. */
+/* The images carry transparent padding under the object; each is lowered by its own measured
+   padding so its lowest edge meets the board (the room's objects 1.9%, a console its own). */
+.decor-piece-stand > .decor-art {
+  translate: 0 1.9%;
+}
+
+.decor-piece[data-console] .decor-art {
+  translate: 0 calc(var(--pad, 0.03) * 100%);
+}
+
+/* A console's contact shadow, along its measured bottom edge: a dark core and a soft penumbra,
+   under the art, so only the part just below the edge shows. */
+.decor-footing {
+  position: absolute;
+  z-index: calc(var(--z) * 2 - 1);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.decor-footing-core {
+  fill: rgb(0 0 0 / 78%);
+  filter: blur(calc(1.6 * var(--u)));
+}
+
+.decor-footing-soft {
+  fill: rgb(0 0 0 / 40%);
+  filter: blur(calc(6 * var(--u)));
+}
+
+.decor-art-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+/* At the board's very end: into the wall's margin and a little past the wall's end, clear of
+   the cards below. */
+.decor-side[data-side="start"] > .decor-piece-edge:first-child {
+  margin-inline-start: calc(-1 * var(--overhang, 0px) - 18 * var(--u));
+}
+
+.decor-side[data-side="end"] > .decor-piece-edge:last-child {
+  margin-inline-end: calc(-1 * var(--overhang, 0px) - 18 * var(--u));
+}
+
+/* On the wall: above the board, with its shadow on the wall. */
+.decor-piece-wall,
+.decor-piece-sign {
+  margin-bottom: var(--lift, 0px);
+  /* V4.2: hung on the wall, it never makes the header taller: its own height and lift don't
+     count in the side's height (it may reach into the header's top padding, on the wall). */
+  margin-top: calc(-1 * (var(--h) + var(--lift, 0px)));
+}
+
+.decor-piece-wall > .decor-art {
+  filter: drop-shadow(0 calc(10 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 55%)) drop-shadow(0 2px 2px rgb(0 0 0 / 45%));
+}
+
+/* --- Depth: shade, contact shadow, reflection ------------------------------------------------ */
+
+.decor-occlusion {
+  position: absolute;
+  z-index: calc(var(--z) * 2 - 1);
+  right: -6%;
+  bottom: 0;
+  left: -6%;
+  height: 60%;
+  background: radial-gradient(50% 100% at 50% 100%, rgb(0 0 0 / 36%), rgb(0 0 0 / 0%));
+  filter: blur(calc(8 * var(--u)));
+}
+
+.decor-contact {
+  position: absolute;
+  z-index: calc(var(--z) * 2 - 1);
+  right: calc(var(--foot-r, 0.08) * 100%);
+  bottom: calc(-5 * var(--u));
+  left: calc(var(--foot-l, 0.08) * 100%);
+  height: calc(12 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 82%), rgb(0 0 0 / 46%) 52%, rgb(0 0 0 / 0%));
+  filter: blur(calc(2.5 * var(--u)));
+}
+
+/* Its soft penumbra, wider than the object's foot. */
+.decor-contact::after {
+  position: absolute;
+  inset: -70% -16%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 34%), rgb(0 0 0 / 0%));
+  content: "";
+  filter: blur(calc(6 * var(--u)));
+}
+
+.decor-reflect {
+  position: absolute;
+  z-index: calc(var(--z) * 2 - 1);
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--sink-depth);
+  overflow: hidden;
+}
+
+.decor-reflect-image {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--h);
+  opacity: 0.2;
+  filter: blur(1px) saturate(0.85);
+  transform: scaleY(-1);
+  mask-image: linear-gradient(to top, #000, rgb(0 0 0 / 0%) 24%);
+}
+
+.decor-reflect-image > .decor-art {
+  position: absolute;
+  inset: 0;
+}
+
+/* --- Light: the pixel star ----------------------------------------------------------------- */
+
+.decor-star-glow {
+  position: absolute;
+  z-index: calc(var(--z) * 2 - 1);
+  inset: -62% -70% -8%;
+  background: radial-gradient(closest-side, rgb(255 196 72 / 28%), rgb(255 170 40 / 9%) 55%, rgb(255 170 40 / 0%));
+  mix-blend-mode: screen;
+}
+
+.decor-star-pool {
+  position: absolute;
+  z-index: 1;
+  right: -50%;
+  bottom: calc(-1 * var(--sink-depth) - 3px);
+  left: -50%;
+  height: calc(var(--sink-depth) + 18 * var(--u));
+  background: radial-gradient(closest-side at 50% 60%, rgb(255 192 70 / 40%), rgb(255 170 40 / 10%) 55%, rgb(255 170 40 / 0%));
+}
+
+/* --- The neon sign (neon-sign.tsx) ----------------------------------------------------------- */
+
+.decor-piece-sign {
+  width: var(--w);
+}
+
+.decor-neon {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Every SVG layer shares one drawing box: the sign and the room around it for its light. */
+.decor-neon-layer {
+  position: absolute;
+  inset: calc(-1 * var(--neon-margin-y) * 100%) calc(-1 * var(--neon-margin-x) * 100%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.decor-neon-layer path {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+/* The violet light on the wall around the sign, down to the board. */
+.decor-neon-ambient {
+  position: absolute;
+  z-index: 1;
+  inset: -72% -24% calc(-1 * var(--lift, 0px) - 8 * var(--u));
+  background: radial-gradient(closest-side at 50% 46%, rgb(139 92 246 / 20%), rgb(139 92 246 / 7%) 56%, rgb(139 92 246 / 0%));
+}
+
+.decor-neon-pool {
+  position: absolute;
+  z-index: 1;
+  right: 6%;
+  bottom: calc(-1 * var(--lift, 0px) - var(--sink-depth) - 3px);
+  left: 6%;
+  height: calc(var(--sink-depth) + 22 * var(--u));
+  background: radial-gradient(closest-side at 50% 64%, rgb(167 139 250 / 26%), rgb(139 92 246 / 7%) 55%, rgb(139 92 246 / 0%));
+}
+
+/* Its shadow on the wall, below and a little behind it. */
+.decor-neon-shadow {
+  z-index: 2;
+  opacity: 0.6;
+  filter: blur(calc(8 * var(--u)));
+  translate: calc(2 * var(--u)) calc(9 * var(--u));
+}
+
+.decor-neon-shadow path {
+  fill: #000;
+}
+
+/* Its depth: the board's edge, a few millimetres off the wall. */
+.decor-neon-depth {
+  z-index: 3;
+  translate: calc(-2.5 * var(--u)) calc(3.5 * var(--u));
+}
+
+.decor-neon-depth path {
+  fill: #08050d;
+  stroke: rgb(88 50 150 / 55%);
+  stroke-width: 1;
+}
+
+/* The dark violet board inside the tube. */
+.decor-neon-board {
+  z-index: 3;
+}
+
+.decor-neon-board path {
+  fill: rgb(30 13 52 / 92%);
+}
+
+/* The tube's light: a wide soft spread on the wall and the board, then its intense glow. */
+.decor-neon-wallglow {
+  z-index: 4;
+  opacity: 0.4;
+  filter: blur(calc(12 * var(--u)));
+}
+
+.decor-neon-wallglow path {
+  stroke: #8b5cf6;
+  stroke-width: 22;
+}
+
+.decor-neon-glow {
+  z-index: 4;
+  opacity: 0.95;
+  filter: blur(calc(3.2 * var(--u)));
+}
+
+.decor-neon-glow path {
+  stroke: #a855f7;
+  stroke-width: 7;
+}
+
+/* The tube: lilac glass around a nearly white core. */
+.decor-neon-tube {
+  z-index: 5;
+}
+
+.decor-neon-glass {
+  stroke: #d8b4fe;
+  stroke-width: 3.8;
+}
+
+.decor-neon-core {
+  stroke: #fdf9ff;
+  stroke-width: 1.5;
+}
+
+/* The logo on the board, inside the tube; the slant keeps it clear of the slanted sides. */
+.decor-neon-content {
+  position: absolute;
+  z-index: 6;
+  inset: 16% calc((var(--neon-slant) * 0.5 + 0.08) * 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.decor-neon-logo-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.decor-neon-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 calc(4 * var(--u)) rgb(192 132 252 / 30%));
+}
+
+.decor-neon-text {
+  color: #f3e8ff;
+  font-size: calc(28 * var(--u));
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+  text-shadow:
+    0 0 1px rgb(255 255 255 / 80%),
+    0 0 calc(8 * var(--u)) rgb(168 85 247 / 90%),
+    0 0 calc(20 * var(--u)) rgb(139 92 246 / 60%);
+}
+
+/* A: the most restrained light. */
+.decor-neon[data-variant="a"] .decor-neon-ambient {
+  opacity: 0.7;
+}
+
+.decor-neon[data-variant="a"] .decor-neon-wallglow {
+  opacity: 0.28;
+}
+
+.decor-neon[data-variant="a"] .decor-neon-board path {
+  fill: rgb(18 9 30 / 95%);
+}
+
+/* B: the reference's stronger violet light on the wall and the board. */
+.decor-neon[data-variant="b"] .decor-neon-ambient {
+  inset: -95% -34% calc(-1 * var(--lift, 0px) - 10 * var(--u));
+  background: radial-gradient(closest-side at 50% 46%, rgb(139 92 246 / 30%), rgb(139 92 246 / 11%) 55%, rgb(139 92 246 / 0%));
+}
+
+.decor-neon[data-variant="b"] .decor-neon-wallglow {
+  opacity: 0.55;
+}
+
+.decor-neon[data-variant="b"] .decor-neon-pool {
+  background: radial-gradient(closest-side at 50% 64%, rgb(167 139 250 / 36%), rgb(139 92 246 / 10%) 55%, rgb(139 92 246 / 0%));
+}
+
+/* C: as B, and the tube's light falls on the logo: a lilac sheen over it (screen, shaped by the
+   logo itself) and a glow around it, so the logo reads as lit by the sign. */
+.decor-neon[data-variant="c"] .decor-neon-ambient {
+  inset: -90% -32% calc(-1 * var(--lift, 0px) - 10 * var(--u));
+  background: radial-gradient(closest-side at 50% 46%, rgb(139 92 246 / 27%), rgb(139 92 246 / 10%) 55%, rgb(139 92 246 / 0%));
+}
+
+.decor-neon[data-variant="c"] .decor-neon-wallglow {
+  opacity: 0.5;
+}
+
+.decor-neon[data-variant="c"] .decor-neon-logo {
+  filter: brightness(1.12) drop-shadow(0 0 1px rgb(255 255 255 / 45%)) drop-shadow(0 0 calc(7 * var(--u)) rgb(192 132 252 / 70%));
+}
+
+.decor-neon-logo-light {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(243 232 255 / 60%), rgb(196 160 255 / 25%) 70%);
+  mask: var(--logo) center / contain no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.28;
+}
+
+/* --- On a shelf without content below (DecorHeaderShelf) -------------------------------------- */
+
+.decor-header-shelf {
+  padding-bottom: clamp(10px, 1.4vw, 18px);
+}
+
+/* --- Forced colours: plain text, no light layers -------------------------------------------- */
+
+@media (forced-colors: active) {
+  .decor-wall,
+  .decor-side,
+  .decor-title-icon {
+    display: none !important;
+  }
+  .decor-title,
+  .decor-subtitle,
+  .decor-stats {
+    text-shadow: none;
+  }
+  .decor-stat-icon {
+    filter: none;
+  }
+}
+
+/*
+ * V4.4c featured shelf (src/components/shelf/featured-hero.tsx): the top of a system's page, the
+ * approved V4.4b concept A (Classic Showcase). A compact title row with the collector's numbers over
+ * the centred display, on the V2 wall with the V4 wall over it (.decor-wall) and the V2 board
+ * (.wood-board). The stage is sized by height: --h, the middle item's height, is --hmax or less, so
+ * the items fit the stage's width (a container: 92% of it over --k, the row's width in middle-item
+ * widths, times --aspect, the shell's width over height). The row shows 3, 5 or 7 items as the stage
+ * allows, the outermost leaving first. Light: a warm backlight on the wall, a faint violet light
+ * behind the centre item, a rim of light on each item and its contact shadow on the board, so dark
+ * shells stay legible.
+ */
+
+.featured-shelf {
+  --board-top: clamp(12px, 1.4vw, 20px);
+  --board-front: clamp(12px, 1.37vw, 20px);
+  --sink: 0.58;
+  --pad-x: clamp(14px, 2.4vw, 32px);
+  --hmax: 96px;
+  position: relative;
+  isolation: isolate;
+  margin-top: 1rem;
+  padding: 0 0 clamp(10px, 1.2vw, 16px);
+  border: 1px solid rgb(255 255 255 / 7%);
+}
+
+/* Narrow phones (under 360 px) keep the items at their former size; wider phones a little larger. */
+@media (min-width: 360px) {
+  .featured-shelf {
+    --hmax: 112px;
+  }
+}
+
+@media (min-width: 640px) {
+  .featured-shelf {
+    --hmax: 146px;
+  }
+}
+
+/* Between 1024 and 1280 px the page is narrower than the window (the side navigation): a little
+   lower, so the block is no taller than on a wide screen. */
+@media (min-width: 1024px) {
+  .featured-shelf {
+    --hmax: 160px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .featured-shelf {
+    --hmax: 184px;
+  }
+}
+
+.featured-shelf .decor-wall {
+  inset: 0;
+}
+
+.featured-layout {
+  position: relative;
+  display: grid;
+  grid-template-areas: "title" "stats" "stage";
+  padding: clamp(12px, 1.6vw, 20px) var(--pad-x) 0;
+  column-gap: 24px;
+  row-gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .featured-layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title stats" "stage stage";
+    align-items: end;
+  }
+}
+
+/* --- Title and numbers ----------------------------------------------------------------------- */
+
+.featured-title {
+  grid-area: title;
+  min-width: 0;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+
+.featured-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.featured-name {
+  margin-top: 2px;
+  font-size: clamp(1.25rem, 0.95rem + 1.1vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.featured-stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 12px;
+  align-self: end;
+}
+
+.featured-stat dd {
+  display: grid;
+  justify-content: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+}
+
+.featured-stat-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--primary-text);
+}
+
+.featured-stat-value {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.featured-stat-label {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--muted-foreground);
+}
+
+@media (min-width: 640px) {
+  .featured-stats {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    column-gap: clamp(18px, 2.4vw, 32px);
+  }
+  .featured-stat dd {
+    grid-template-columns: auto auto;
+    column-gap: 8px;
+  }
+  .featured-stat-icon {
+    grid-row: 1 / 3;
+    width: 18px;
+    height: 18px;
+  }
+  .featured-stat-label {
+    grid-column: 2;
+    font-size: 12px;
+  }
+}
+
+.featured-credits {
+  position: relative;
+  padding: 4px var(--pad-x) 0;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+/* --- The stage ------------------------------------------------------------------------------- */
+
+.featured-stage {
+  grid-area: stage;
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  container-type: inline-size;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: clamp(14px, 2vw, 26px) var(--pad-x) 0;
+}
+
+/* The warm light behind the items, so their silhouettes read against the wall. It reaches above
+   the stage and fades out upward, so it has no edge. */
+.featured-light {
+  position: absolute;
+  inset: -45% -12% 0;
+  pointer-events: none;
+  background:
+    radial-gradient(28% 50% at 50% 84%, rgb(139 92 246 / 14%), transparent 72%),
+    radial-gradient(40% 64% at 50% 88%, rgb(255 200 140 / 15%), transparent 74%);
+  mask-image: linear-gradient(180deg, transparent, #000 50%);
+}
+
+.featured-row {
+  --k: 2.38;
+  --h: min(var(--hmax), calc(92cqi / (var(--k) * var(--aspect))));
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* The items stand on the board's top, a little in from its front edge. */
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+}
+
+/* The violet ambient light behind the centre item: soft, about its own size, no edge. */
+.featured-row::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(var(--h) * var(--aspect) * 1.9);
+  height: calc(var(--h) * 1.35);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(139 92 246 / 30%), rgb(139 92 246 / 14%) 55%, rgb(139 92 246 / 0%));
+  pointer-events: none;
+}
+
+.featured-slot {
+  --f: 1;
+  --tone: 1;
+  --cast-x: 0px;
+  position: relative;
+  display: none;
+  flex: none;
+  width: calc(var(--h) * var(--f) * var(--aspect));
+}
+
+.featured-slot[data-featured-depth="0"] {
+  display: block;
+  z-index: 4;
+}
+
+.featured-slot[data-featured-depth="1"] {
+  --f: 0.84;
+  --tone: 0.93;
+  display: block;
+  z-index: 3;
+}
+
+.featured-slot[data-featured-depth="2"] {
+  --f: 0.7;
+  --tone: 0.85;
+  z-index: 2;
+}
+
+.featured-slot[data-featured-depth="3"] {
+  --f: 0.58;
+  --tone: 0.77;
+  z-index: 1;
+}
+
+/* Each item tucks a little behind its inner neighbour, and casts its shadow outward onto it. */
+.featured-slot[data-side="left"] {
+  --cast-x: -7px;
+  margin-right: calc(var(--h) * var(--f) * var(--aspect) * -0.18);
+}
+
+.featured-slot[data-side="right"] {
+  --cast-x: 7px;
+  margin-left: calc(var(--h) * var(--f) * var(--aspect) * -0.18);
+}
+
+/* 5 items from a 430 px stage, 7 from 640 px; wide shells need 520 and 900 px, so their items stay large. */
+@container (min-width: 430px) {
+  .featured-row:not([data-wide]) {
+    --k: 3.53;
+  }
+  .featured-row:not([data-wide]) .featured-slot[data-featured-depth="2"] {
+    display: block;
+  }
+}
+
+@container (min-width: 640px) {
+  .featured-row:not([data-wide]) {
+    --k: 4.48;
+  }
+  .featured-row:not([data-wide]) .featured-slot[data-featured-depth="3"] {
+    display: block;
+  }
+}
+
+@container (min-width: 520px) {
+  .featured-row[data-wide] {
+    --k: 3.53;
+  }
+  .featured-row[data-wide] .featured-slot[data-featured-depth="2"] {
+    display: block;
+  }
+}
+
+@container (min-width: 900px) {
+  .featured-row[data-wide] {
+    --k: 4.48;
+  }
+  .featured-row[data-wide] .featured-slot[data-featured-depth="3"] {
+    display: block;
+  }
+}
+
+/* The item: dimmer with distance, a fine rim of warm light along its outline (so black and dark
+   grey shells separate from the wall), and its shadow cast outward and down. */
+.featured-item {
+  position: relative;
+  filter: brightness(var(--tone)) drop-shadow(0 0 0.8px rgb(255 232 204 / 62%)) drop-shadow(0 -2px 6px rgb(255 214 170 / 12%))
+    drop-shadow(var(--cast-x) 6px 10px rgb(0 0 0 / 55%));
+}
+
+/* Where it meets the board: a dark, soft contact shadow. */
+.featured-contact {
+  position: absolute;
+  inset-inline: 4%;
+  bottom: 0;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 78%);
+  filter: blur(4px);
+  transform: translateY(40%);
+}
+
+.featured-board {
+  position: relative;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pad-x));
+}
+
+/* The light pooled on the board in front of the middle items. */
+.featured-pool {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: min(64%, 560px);
+  height: var(--board-top);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 196 130 / 30%), transparent 78%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .featured-light,
+  .featured-row::before,
+  .featured-pool {
+    display: none;
+  }
+  .featured-item {
+    filter: none;
+  }
+}

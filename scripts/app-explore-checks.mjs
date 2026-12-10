@@ -281,7 +281,8 @@ try {
   await guest.goto(`${ORIGIN}/explore?platform=snes`, { waitUntil: "networkidle" });
   const snes = await cards(guest);
   check("SNES browsing: SNES games, A to Z", snes.length === 20 && (await mainText(guest)).includes("Super Nintendo Entertainment System, A to Z"));
-  check("the SNES chip is the current one", (await guest.locator('nav[aria-label="Systems"] a[aria-current="page"]').innerText()).startsWith("SNES"));
+  // V4.3c: the row of system chips is gone; the platform list says which system is shown.
+  check("no row of system chips; the platform list shows SNES", (await guest.locator('nav[aria-label="Systems"]').count()) === 0 && (await guest.locator("#catalog-platform").inputValue()) === "snes");
   await shoot(guest, "05-platform-snes-desktop-1440");
 
   const firstAdd = guest.locator("[data-game-card] [data-action=add]").first();

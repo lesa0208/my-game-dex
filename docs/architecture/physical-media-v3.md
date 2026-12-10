@@ -794,3 +794,50 @@ None of these blocks V3. Each was accepted by the product owner during its phase
 - The PAL Dreamcast insert's inset blue band.
 - The Xbox "XBOX" band over a cover with its own printed header, once authentic artwork exists.
 - No console art for the WonderSwan, WonderSwan Color and Switch 2 (the V1 cards' fallback).
+
+**Decorative headers (added at the V4.1d approval)**
+
+None of these blocks V4. The product owner accepted them at the V4.1d approval and deferred them to V6. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- **Console perspective.** On some illustrations the controller touches the wood, but the console's body seems to float. The illustrations were drawn from a higher angle, for the Systems cards. Keep the measured padding and perspective analysis of all 49 illustrations, and the deeper-top-surface experiment. Then decide between a deeper board, stronger contact shadows, or header renders for the problem platforms only.
+- **Neon logos.** Check the legibility of dark blue and other dark logos on the violet board, Game Boy and Nintendo 64 first. Light them better only with non-destructive effects, keeping each platform's identity.
+- **Overall composition.** Settle the following:
+  - the console proportions;
+  - the spacing between the decorations;
+  - the contact and ambient shadows;
+  - the neon light's intensity;
+  - the reflections on the wood;
+  - how the header, the controls and the shelves read together;
+  - the proportions on phones.
+
+**Wishlist header (added at the V4.3b approval)**
+
+The product owner approved V4.3b and kept the "Wishes" label. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- Move the decorative star to the right side of the header.
+- Place the "Find games" button better.
+- Make the header more compact, on desktop and on phones.
+- Remove the repeated total: the header's "Wishes" number and the count line under it ("N wishes in all") say the same. Keep the privacy note ("Private: only you can see your wishlist").
+
+**Explore (added at the V4.3c approval)**
+
+The product owner approved V4.3 and V4.3c. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- At 1024 px, the Wishlist buttons on Explore's game cards are partly cut off.
+- In the suggestions, a game without cover artwork shows an empty thumbnail area.
+- Decide whether the suggestions follow the chosen system (today they list every platform's games).
+
+**Featured shelf (added at the V4.4c approval)**
+
+The product owner approved V4.4c. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- Check the Featured shelf's decorative fallback for collectors with no games, or with fewer than 7, 5 or 3 games.
+
+**General headers (added at the V4.5 approval)**
+
+The product owner approved V4.5. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- The Explore landing's header has too much unused vertical space on desktop.
+- Review the size, position and visual balance of the framed picture in the general headers.
+- Make My Collection's header lower on desktop, and tune its spacing.
+- Review how consistently the decorative headers, the functional controls and the shelf sections are spaced.

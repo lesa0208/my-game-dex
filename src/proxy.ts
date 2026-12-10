@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { isSeedDataEnabled } from "@/config/features";
 import { AUTH_COOKIE_OPTIONS, supabaseConfig } from "@/features/auth/cookies";
 import { isProtectedPath, signInHref } from "@/features/auth/redirect";
 import { selfRegistrationOpen } from "@/features/auth/registration";
@@ -24,6 +25,14 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if ((path === "/sign-up" || path.startsWith("/sign-up/")) && !selfRegistrationOpen()) {
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  }
+  // V4.6: the design prototypes (/design/...) are served only with sample data. Elsewhere they are a
+  // real 404 before anything renders: the pages' own notFound() comes after the app layout has
+  // started streaming, so it could only answer 200 with the not-found page (and the page's title).
+  // A plain answer, not a rewrite to /_not-found: that rewrite is fetched over HTTP from localhost,
+  // which a server bound to another address doesn't answer.
+  if ((path === "/design" || path.startsWith("/design/")) && !isSeedDataEnabled) {
+    return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
   }
   // M17b: the step-by-step add moved from the game page to /games/<slug>/add. An old step
   // address (a region or an edition chosen) is sent there, with the same choices; a game
