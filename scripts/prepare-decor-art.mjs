@@ -38,19 +38,15 @@ if (!source || !masters) {
 
 const OUT = join(import.meta.dirname, "..", "src", "assets", "decor");
 
-/** Each asset: its source (by what it shows), the residue floor, and its box (width × height). */
+/**
+ * Each asset: its source (by what it shows), the residue floor, and its box (width × height).
+ * V4.6: only the two objects the approved headers use. The planters, the desk lamp, the comics and
+ * the box stack (V4.1b) were in no composition and were removed with their code.
+ */
 const ASSETS = [
-  { name: "decor-plant-trailing", file: "decor-plant-trailing.png", floor: 64, box: [520, 680] },
-  { name: "decor-desk-lamp", file: "decor-desk-lamp.png", floor: 48, box: [520, 560] },
-  // Six upright comic books, the front one showing an original retro space hero.
-  { name: "decor-comics-standing", file: "decor-books-standing.png", floor: 48, box: [440, 420] },
-  { name: "decor-plant-small", file: "decor-plant-small.png", floor: 64, box: [320, 320] },
   { name: "decor-wall-frame", file: "decor-wall-frame.png", floor: 48, box: [400, 460] },
   // The pixel star lamp: an amber acrylic star on a black base.
   { name: "decor-pixel-lamp", file: "decor-pixel-lamp.png", floor: 56, box: [380, 360] },
-  // Three stacked retro game boxes with original synthwave artwork; rendered in a violet and
-  // orange glow, so its floor is the highest.
-  { name: "decor-box-stack", file: "decor-box-stack..png", floor: 96, box: [600, 400] },
 ];
 
 const HI = 245;

@@ -2125,18 +2125,6 @@
   object-position: bottom;
 }
 
-/* A wall planter at the board's end: it hangs on the wall, its vines falling down the wall and
-   over the board's edge, with its shadow on the wall behind it. */
-.decor-piece-hang {
-  /* Its top reaches up past the header into the wall's top, without making the header taller. */
-  margin-top: calc(-1 * var(--h) * 0.24);
-  margin-bottom: calc(-1 * var(--h) * var(--below, 0.13));
-}
-
-.decor-piece-hang > .decor-art {
-  filter: drop-shadow(0 calc(9 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 55%));
-}
-
 /* At the board's very end: into the wall's margin and a little past the wall's end, clear of
    the cards below. */
 .decor-side[data-side="start"] > .decor-piece-edge:first-child {
@@ -2220,72 +2208,6 @@
 .decor-reflect-image > .decor-art {
   position: absolute;
   inset: 0;
-}
-
-/* --- Light: the desk lamp ------------------------------------------------------------------ */
-
-/* Its warm light on the wall around the shade. */
-.decor-lamp-glow {
-  position: absolute;
-  z-index: 0;
-  top: calc(var(--bulb-y) * 100%);
-  left: calc(var(--bulb-x) * 100%);
-  width: calc(460 * var(--u));
-  height: calc(320 * var(--u));
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 170 90 / 17%), rgb(255 150 70 / 7%) 50%, rgb(255 150 70 / 0%));
-  translate: -50% -38%;
-}
-
-/* The bulb under the shade. */
-.decor-lamp-bulb {
-  position: absolute;
-  z-index: 12;
-  top: calc(var(--bulb-y) * 100%);
-  left: calc(var(--bulb-x) * 100%);
-  width: calc(80 * var(--u));
-  height: calc(56 * var(--u));
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 214 150 / 50%), rgb(255 170 80 / 16%) 55%, rgb(255 170 80 / 0%));
-  mix-blend-mode: screen;
-  translate: -50% -35%;
-}
-
-/* Its cone, falling down and to the left on what stands under the shade (mirrored: to the right). */
-.decor-lamp-cone {
-  position: absolute;
-  z-index: 12;
-  top: calc(var(--bulb-y) * 100%);
-  right: calc((1 - var(--bulb-x)) * 100% - 46 * var(--u));
-  bottom: calc(-4 * var(--u));
-  width: calc(270 * var(--u));
-  background: radial-gradient(farthest-side at 70% 0%, rgb(255 186 105 / 40%), rgb(255 160 70 / 15%) 45%, rgb(255 160 70 / 0%) 100%);
-  mix-blend-mode: screen;
-  mask-image: linear-gradient(to right, #000 62%, rgb(0 0 0 / 0%)), linear-gradient(to bottom, rgb(0 0 0 / 0%), #000 22%);
-  mask-composite: intersect;
-}
-
-/* Its warm pool on the board and on the wall just above it. */
-.decor-lamp-pool {
-  position: absolute;
-  z-index: 1;
-  right: calc((1 - var(--bulb-x)) * 100% - 70 * var(--u));
-  bottom: calc(-1 * var(--sink-depth) - 3px);
-  width: calc(340 * var(--u));
-  height: calc(var(--sink-depth) + 40 * var(--u));
-  background: radial-gradient(closest-side at 60% 62%, rgb(255 176 90 / 44%), rgb(255 150 60 / 13%) 55%, rgb(255 150 60 / 0%));
-}
-
-.decor-piece[data-flip] > .decor-lamp-cone {
-  right: auto;
-  left: calc(var(--bulb-x) * 100% - 46 * var(--u));
-  scale: -1 1;
-}
-
-.decor-piece[data-flip] > .decor-lamp-pool {
-  right: auto;
-  left: calc(var(--bulb-x) * 100% - 70 * var(--u));
-  scale: -1 1;
 }
 
 /* --- Light: the pixel star ----------------------------------------------------------------- */

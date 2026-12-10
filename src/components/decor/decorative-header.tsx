@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CONSOLE_FOOTING } from "@/components/decor/console-footing";
-import { DECOR_ASSETS, type DecorAsset, LAMP_BULB } from "@/components/decor/decor-assets";
+import { DECOR_ASSETS, type DecorAsset } from "@/components/decor/decor-assets";
 import { NEON_H, NEON_W, NeonSign, type NeonVariant } from "@/components/decor/neon-sign";
 import { ConsoleArt, consoleAspect } from "@/components/shelf/console-art";
 import { OpenShelfWall, WoodBoard } from "@/components/shelf/open-shelf";
@@ -63,8 +63,7 @@ type Piece = {
 type SceneSpec = { start: Piece[]; end: Piece[] };
 
 /**
- * The compositions: only the objects that belong to a page, with room left between them. The
- * lamp, the planters, the comics and the box stack are kept as assets but used in no header.
+ * The compositions: only the objects that belong to a page, with room left between them.
  */
 const SCENES: Record<DecorScene, SceneSpec> = {
   // The cards below already show every console: the framed picture and the lit star.
@@ -294,8 +293,6 @@ function DecorPiece({ piece, after, context }: { piece: Piece; after?: Piece; co
     "--w": u(piece.h * aspect),
     "--foot-l": footL,
     "--foot-r": footR,
-    ...(asset.below ? { "--below": asset.below } : {}),
-    ...(asset.light === "lamp" ? { "--bulb-x": piece.flip ? 1 - LAMP_BULB.x : LAMP_BULB.x, "--bulb-y": LAMP_BULB.y } : {}),
   };
   const art = (
     <span className={cn("decor-art", piece.flip && "decor-art-flip")}>
@@ -317,12 +314,6 @@ function DecorPiece({ piece, after, context }: { piece: Piece; after?: Piece; co
           <span className="decor-star-pool" />
         </>
       ) : null}
-      {asset.light === "lamp" ? (
-        <>
-          <span className="decor-lamp-glow" />
-          <span className="decor-lamp-pool" />
-        </>
-      ) : null}
       {asset.mount === "stand" ? <span className="decor-occlusion" /> : null}
       {asset.mount === "stand" ? <span className="decor-contact" /> : null}
       {art}
@@ -330,12 +321,6 @@ function DecorPiece({ piece, after, context }: { piece: Piece; after?: Piece; co
         <span className="decor-reflect">
           <span className="decor-reflect-image">{art}</span>
         </span>
-      ) : null}
-      {asset.light === "lamp" ? (
-        <>
-          <span className="decor-lamp-cone" />
-          <span className="decor-lamp-bulb" />
-        </>
       ) : null}
     </div>
   );

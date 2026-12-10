@@ -15,7 +15,8 @@ V4 gives My Game Dex the look of a collector's room. The headers become part of 
 | V4.4a | Featured shelf audit: the current top of My Collection's system pages, eight systems, three widths | reviewed (material only) |
 | V4.4b | Featured shelf prototypes A, B and C on `/design/featured` (sample-data builds only) | reviewed; A chosen (0f86eb3) |
 | V4.4c | Concept A on every system page of My Collection, with a faint violet light behind the centre item; the prototypes removed | approved (5803d21) |
-| V4.5 | The V4.1d general headers on My Collection's overview (`/home`) and Explore's landing (`/explore`) | local, awaiting visual approval |
+| V4.5 | The V4.1d general headers on My Collection's overview (`/home`) and Explore's landing (`/explore`) | approved (45c15d7) |
+| V4.6 | Final validation and integration: the regression made deterministic, the unused decor assets removed; no visual change | local, awaiting release authorization |
 
 ## Earlier rounds
 
@@ -43,7 +44,7 @@ The numbers are sample data, from the shelf preview's mock systems and games or 
 
 ### What each header shows
 
-The desk lamp, both plants, the comics and the box stack are kept in `src/assets/decor` and in the asset table, but no header uses them. No object replaces them.
+The desk lamp, both plants, the comics and the box stack were kept as assets but used in no header. V4.6 removed them. No object replaces them.
 
 | Header | At the title's start | At its end |
 | --- | --- | --- |
@@ -499,6 +500,8 @@ Unchanged:
 
 The header gets no console, neon sign, star or featured games, and no new asset.
 
+The product owner approved V4.5 (45c15d7), together with the empty collection's first-collection invitation, which stays unchanged.
+
 **Heights.** These are measured in px with disposable collectors (empty, 3 copies, 120 copies on 10 systems). For Home, the header (before: the violet panel) and where My Systems starts. For Explore, from the header's top to the end of the search panel, and where Browse by System starts.
 
 | Width | Home header | Home content at | Explore header and panel | Explore content at |
@@ -563,11 +566,55 @@ The product owner approved V4.3 (cd28a0d) and V4.3c (ba15cd2). Deferred to V6:
 
 - Check the Featured shelf's decorative fallback for collectors with no games, or with fewer games than the display's 7, 5 or 3 items. Today the display always shows the platform's featured lineup, whatever the collection holds. If that is intended, it stays unchanged until then.
 
+**General headers (added at the V4.5 approval)**
+
+- The Explore landing's header has too much unused vertical space on desktop.
+- Review the size, position and visual balance of the framed picture in the general headers.
+- Make My Collection's header lower on desktop, and tune its spacing.
+- Review how consistently the decorative headers, the functional controls and the shelf sections are spaced.
+
 ## V4.6 follow-up from the V4.4c regression
 
-These are resolved in V4.6. The final V4.6 regression must be fully green, with no unexplained exceptions. Assertions are not weakened or skipped.
+These were resolved in V4.6 (see [V4.6](#v46-final-validation-and-integration)). The final V4.6 regression must be fully green, with no unexplained exceptions. Assertions are not weakened or skipped.
 
 - The V4.3c Explore regression (`v43c-explore`) fails 34 checks in the full regression. Its `before/` facts were taken in another data state (53 platform options, against 51). Make the fixture state the same every time.
 - The V4.3b Wishlist visual regression (`v43b-wishlist`, "mixed list 390") compares an "Added <date>" line that changes with the day the collectors are created. Make it deterministic.
 - The V4.5 regression showed the same date item at 1440 as well ("mixed list 1440").
 - V4.5 adds the decorative header to the Explore landing on purpose. Two older assertions describe the landing without it: V4.3's "/explore: no platform hero, the Explore h1 as before" and V4.3c's "landing: the results start higher" at 1440, 1024 and 768. Update them to assert V4.5's landing: one "Explore" h1 in the header, and the search panel and Browse by System below it. Do not drop them.
+
+## V4.6: final validation and integration
+
+All V4 milestones are approved: V4.1d, V4.2, V4.3, V4.3b, V4.3c, V4.4c and V4.5. Their design is frozen. V4.6 adds no visual change and no feature.
+
+**The known regression failures, fixed at their cause.** The suites live outside the repository, beside the review material. No assertion was removed or loosened.
+
+- **V4.3c, the platform list (51 against 53).** The platform list is cached for hours (`listCatalogPlatforms`, `"use cache"`). The regression started the preview, then installed the catalog fixture, which adds two systems. The pages kept the list from before the fixture. The `before/` facts were taken with a preview started after the fixture, which is also why the SNES and PlayStation hero counts differed at 390 and 320. Two changes fix this:
+  - The regression restarts the preview after the fixture, so every page shows the database's catalog.
+  - The suite now reads the catalog at the start of the run (`list_catalog_platforms()`, the systems with published games) and checks that the list matches it exactly, name and count. A stale cache now fails with its cause. Nothing is hard-coded.
+- **V4.3b, "Added <date>".** The wishlist collectors were dated on the day of the run, and the baselines show "Added December 8, 2026". The collectors now date their wishes from a controlled reference day, 2026-12-08 at noon UTC. The app formats dates in UTC. The wishes keep their order and spacing, and the step fails if a wish is dated any other day. The suite also checks that every wish in the list shows that date, formatted as the app formats it (`Intl`, UTC). So the real formatting is still covered.
+- **The landing assertions (V4.3, V4.3c).** These now assert the approved V4.5 landing:
+  - the `explore` header with no platform, holding the page's only `h1`;
+  - the compact search panel below the header and outside it, within 24 px;
+  - the suggestions open on the landing, on top of the page from top to bottom.
+
+  The landing compares like with like: the "before" landing had no header and its panel held the `h1`. So the space from the search block to Browse by System must be shorter than before, instead of the page's top. A search must have no header and one `h1`. A platform page must keep its hero, with the `h1` in it.
+
+**Integration review** (V4 against main):
+
+- Removed: the five decor images no header uses (the trailing and small plants, the desk lamp, the comics and the box stack), their entries, the desk lamp's light and the wall-planter mount. That is about 260 KB and 130 lines. `scripts/prepare-decor-art.mjs` now makes only the frame and the pixel star.
+- Unchanged and checked:
+  - no migration and no SQL;
+  - no new data access, server action or environment variable;
+  - one client component (`FeaturedRow`, V4.4c, for streaming);
+- Fixed: the design prototypes (`/design/headers` from V4.1, and `/design/shelves` and `/design/cabinet` from V2) answered 200 without sample data. Their `notFound()` runs after the app layout has started streaming, so the server could only send the not-found page with status 200, and the page's title ("Collector room headers prototype") was in its payload. Nothing else of the prototype was sent. The proxy now answers a plain 404 for `/design` and `/design/...` before anything renders (no-store, noindex). The pages keep their own check, and the regression checks all three addresses.
+- Found, not changed (outside V4): the proxy's M16 rewrite of a closed `/sign-up` to `/_not-found` answers 500 on a server bound to an address other than localhost, as the scratch preview (127.0.0.7) is. This Next version fetches that rewrite over HTTP from localhost. The real demo has self-registration open, so it never takes this path. Check it before hosting.
+
+**Final regression** (a freshly restored scratch copy, one uninterrupted run with no suite rerun by hand): every step passed.
+
+- Static checks: typecheck, lint, build, the source and bundle secret scans, and the unit tests (shelf 31, media 14, wishlist 9, secrets 14).
+- No migration or SQL file against main. The three prototype addresses answer 404.
+- App suites, including a11y 1233, which covers keyboard, reduced motion and forced colors.
+- Systems shelves 3498, V4.2 412, V4.3 1478, V4.3b 426, V4.3c 386, V4.5 192, collection integration 975 and wishlist integration 793.
+- All V3 media suites, and the fixture-only suites on an empty copy.
+
+Final screenshots were taken at 1440, 1024, 768, 390 and 320 px, with exactly one `h1` and no horizontal overflow on every page and width. The demo, the pilot and the dev database are unchanged: same baselines and footprints, and the demo fingerprint is identical.

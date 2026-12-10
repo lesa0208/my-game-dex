@@ -826,3 +826,18 @@ The product owner approved V4.3 and V4.3c. The details are in [decorative-header
 - At 1024 px, the Wishlist buttons on Explore's game cards are partly cut off.
 - In the suggestions, a game without cover artwork shows an empty thumbnail area.
 - Decide whether the suggestions follow the chosen system (today they list every platform's games).
+
+**Featured shelf (added at the V4.4c approval)**
+
+The product owner approved V4.4c. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- Check the Featured shelf's decorative fallback for collectors with no games, or with fewer than 7, 5 or 3 games.
+
+**General headers (added at the V4.5 approval)**
+
+The product owner approved V4.5. The details are in [decorative-headers-v4.md](decorative-headers-v4.md#v6-backlog-from-v4).
+
+- The Explore landing's header has too much unused vertical space on desktop.
+- Review the size, position and visual balance of the framed picture in the general headers.
+- Make My Collection's header lower on desktop, and tune its spacing.
+- Review how consistently the decorative headers, the functional controls and the shelf sections are spaced.

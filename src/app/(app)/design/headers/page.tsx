@@ -19,7 +19,7 @@ import { consoleFor } from "@/features/shelf/copies";
 import { getPreviewShelf, getPreviewSystems } from "@/features/shelf/queries";
 import { cn } from "@/lib/utils";
 
-/** Blocking, so a build without sample data answers a real 404 before anything is sent. */
+/** Blocking. Without sample data the proxy answers a real 404 first (V4.6); notFound() below is a second check. */
 export const instant = false;
 
 export const metadata: Metadata = {
@@ -32,8 +32,8 @@ export const metadata: Metadata = {
  * collection hero (above the existing cabinet for the SNES), and the My Collection, Explore and
  * Wishlist headers, each standing on the V2 open shelf's top board. Sample data only (the shelf
  * preview's mock systems and games, or fixed sample counts), served only where sample data is
- * enabled (development, or ENABLE_SEED_DATA on a preview build): elsewhere a 404. Not used by any
- * page of the app yet.
+ * enabled (development, or ENABLE_SEED_DATA on a preview build): elsewhere a 404. The design record
+ * of the headers the app's pages use since V4.2–V4.5.
  */
 
 /** The shelf preview's mock systems use short slugs; the catalog (logos, consoles) uses these. */
