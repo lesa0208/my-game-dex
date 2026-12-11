@@ -228,10 +228,13 @@ try {
     await releasesTab(desk, GAMES.vale);
     const group = desk.locator('[data-release-group="snes"]:visible');
     check("the SNES group lists all 7 releases, each its own card, none merged", (await group.locator("[data-release-card]").count()) === 7);
-    check("headings nest: Editions (h2), the platform (h3), each release (h4)", (await desk.getByRole("heading", { level: 2, name: "Editions" }).count()) === 1 && (await group.getByRole("heading", { level: 3 }).innerText()).startsWith("Super Nintendo") && (await group.getByRole("heading", { level: 4 }).count()) === 7);
+    // V5.4 (approved V5.2b Editions): platform → region → edition. The SNES releases share regions, so each
+    // region with two or more editions is a row (h4) and the editions in it are h5; the lone Japanese release
+    // sits under "Other regions".
+    check("headings nest: Editions (h2), the platform (h3), its region rows (h4), each release (h5)", (await desk.getByRole("heading", { level: 2, name: "Editions" }).count()) === 1 && (await group.getByRole("heading", { level: 3 }).innerText()).startsWith("Super Nintendo") && (await group.getByRole("heading", { level: 4 }).allTextContents()).map((t) => t.split(",")[0].trim()).join("|") === "NTSC-U/C|PAL|Other regions" && (await group.getByRole("heading", { level: 5 }).count()) === 7, JSON.stringify([await group.getByRole("heading", { level: 4 }).allTextContents(), await group.getByRole("heading", { level: 5 }).count()]));
     // UX-2: the tab is "Editions", with its count; the address keeps #releases.
     check("the tab is Editions, with its count", (await desk.getByRole("tab", { name: /^Editions\s*\(?\d+/ }).count()) === 1 && (await desk.getByRole("tab", { name: /Physical Releases/ }).count()) === 0);
-    check("each card is named by its platform and region", (await card(desk, ids.us).getAttribute("aria-labelledby")) && (await card(desk, ids.us).getByRole("heading", { level: 4 }).innerText()).replace(/\s+/g, " ") === "SNES NTSC-U/C");
+    check("each card is named by its platform and region", (await card(desk, ids.us).getAttribute("aria-labelledby")) && (await card(desk, ids.us).getByRole("heading").innerText()).replace(/\s+/g, " ") === "SNES NTSC-U/C");
     check("regions as recorded: NTSC-U/C, PAL and NTSC-J cards", (await card(desk, ids.eu).getByRole("heading").innerText()).includes("PAL") && (await card(desk, ids.jp).getByRole("heading").innerText()).includes("NTSC-J"));
     check("North America: the neutral North American Game Pak; Europe and Japan: the PAL / Super Famicom cartridge", (await media(desk, ids.us)) === "shell:snes-cart:NTSC-U" && (await media(desk, ids.eu)) === "shell:snes-cart:PAL" && (await media(desk, ids.jp)) === "shell:snes-cart:NTSC-J");
     const usFacts = await facts(desk, ids.us);
@@ -241,7 +244,8 @@ try {
       JSON.stringify(usFacts),
     );
     check("its product code stands under the heading, labelled", (await code(desk, ids.us)) === "SNS-ZZLV-USA" && (await card(desk, ids.us).locator("[data-release-product-code]").innerText()).replace(/\s+/g, " ") === "Product code SNS-ZZLV-USA");
-    check("the physical object is a real part of the card: its stage is at least 160 px wide on desktop", (await card(desk, ids.us).locator("[data-release-media]").evaluate((el) => el.getBoundingClientRect().width)) >= 160);
+    // V5.4: the approved compact card keeps the object beside the text, smaller (a 5.25rem column).
+    check("the physical object is a real part of the compact card: its stage is at least 64 px wide on desktop", (await card(desk, ids.us).locator("[data-release-media]").evaluate((el) => el.getBoundingClientRect().width)) >= 64);
     const usMore = await more(desk, ids.us);
     check(
       "its More details: markets, language, contents and rating, as recorded",
@@ -269,7 +273,8 @@ try {
     check("its extras under More details", (await more(desk, ids.ce)).Includes?.split(", ").sort().join(", ") === "Art print, Cloth map, Instruction manual");
     check("variants of the standard edition: Not for Resale, and UKV", (await card(desk, ids.nfr).locator("[data-release-variant]").innerText()) === "Variant: Not for Resale" && (await card(desk, ids.ukv).locator("[data-release-variant]").innerText()) === "Variant: UKV");
     check("a variant shares its product code but stays its own card", (await code(desk, ids.nfr)) === "SNS-ZZLV-USA" && ids.nfr !== ids.us);
-    check("the edition and variant are a labelled list", (await card(desk, ids.pc).getByRole("list", { name: "Edition and variant" }).count()) === 1);
+    // V5.4: the edition is the compact card's name (its heading); a variant is said on its own line.
+    check("the edition is the card's name, and a variant says so on its own line", (await card(desk, ids.pc).getByRole("heading").innerText()).includes("Player's Choice (Reprint)") && (await card(desk, ids.nfr).locator("[data-release-variant]").evaluate((e) => e.tagName === "P")));
     await shot(desk, "02b-snes-collectors-edition-card-desktop.png", { element: card(desk, ids.ce) });
     await shot(desk, "02c-snes-variant-card-desktop.png", { element: card(desk, ids.nfr) });
     await card(desk, ids.ce).locator("summary").click();
@@ -383,7 +388,9 @@ try {
       await releasesTab(p, GAMES.vale);
       await p.locator("[data-release-owned]").first().waitFor();
       const columns = await p.locator('[data-release-group="snes"] ul').first().evaluate((ul) => getComputedStyle(ul).gridTemplateColumns.split(" ").length);
-      check(`${size.width}px: the cards are one column`, columns === 1);
+      // V5.4: phones show one column; on a tablet the compact cards may sit two to a row, never narrower than 19rem.
+      if (name === "tablet") check(`${size.width}px: the compact cards stay at least 19rem wide`, (await p.locator('[data-release-group="snes"] [data-release-card]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().width >= 303))));
+      else check(`${size.width}px: the cards are one column`, columns === 1);
       if (name !== "tablet") {
         const heights = await p.locator('[data-release-card] [data-release-add]:visible, [data-release-card] summary:visible, [data-release-actions] button:visible').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
         check(`${size.width}px: Add to collection, Want this edition and More details are at least 44 px tall`, heights.length > 0 && heights.every((h) => h >= 44));
@@ -401,7 +408,7 @@ try {
           return nav && last ? Math.round(nav.getBoundingClientRect().top - last.bottom) : null;
         });
         check(`${size.width}px: at the end of the list, the bottom navigation doesn't cover the last card`, clear !== null && clear >= 0, String(clear));
-        const wide = await p.locator("[data-release-card]:visible dd, [data-release-card]:visible h4").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)));
+        const wide = await p.locator("[data-release-card]:visible dd, [data-release-card]:visible h4, [data-release-card]:visible h5").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)));
         check(`${size.width}px: no fact or heading is cut off`, wide.length === 0, wide.join(" | "));
       }
       await audit(p, "signed in, Physical Releases");

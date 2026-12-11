@@ -1,0 +1,556 @@
+/*
+ * V5.4 Editions (the approved V5.2b design), used by the game page's Editions tab only.
+ * Every rule is under .ged-* (game-details.tsx, editions-filter.tsx, release-card.tsx's EditionCard).
+ *   .ged-head, .ged-filters, .ged-chip*   the heading, summary and filters
+ *   .ged-sections, .ged-platform*         platform sections (small ones side by side)
+ *   .ged-region*                          a region row inside a platform
+ *   .ged-grid, .ged-card*                 the compact edition cards
+ */
+
+.ged {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The filter hides by the hidden attribute; a display rule must never override it. */
+.ged [hidden] {
+  display: none !important;
+}
+
+.ged-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.ged-title {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.ged-summary {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.ged-media-note {
+  margin-top: -6px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+.ged-filtered {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* --- Filters ------------------------------------------------------------------------------------ */
+
+.ged-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  background: rgb(255 255 255 / 2.5%);
+}
+
+.ged-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ged-filter-label {
+  margin-right: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.ged-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 4%);
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.ged-chip:hover {
+  background: rgb(255 255 255 / 8%);
+}
+.ged-chip[aria-pressed="true"] {
+  border-color: rgb(167 139 250 / 65%);
+  background: rgb(139 92 246 / 28%);
+  color: #fff;
+}
+.ged-chip:focus-visible,
+.ged-clear:focus-visible,
+.ged-select select:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.ged-chip-count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 62%);
+}
+
+.ged-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ged-select select {
+  height: 36px;
+  max-width: 100%;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: #17131e;
+  color: #fff;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.ged-showing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.ged-clear {
+  min-height: 28px;
+  border-radius: 6px;
+  padding: 2px 4px;
+  font-weight: 500;
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+  cursor: pointer;
+}
+
+.ged-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px dashed rgb(255 255 255 / 12%);
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+/* --- Platform sections and region rows ---------------------------------------------------------- */
+
+/* Small platform sections side by side, each as wide as its editions; region rows and the shared group take the full width. */
+.ged-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 22px;
+}
+
+.ged-platform {
+  flex: var(--n, 3) 1 calc(var(--n, 3) * 19rem + (var(--n, 3) - 1) * 10px);
+  min-width: min(100%, 19rem);
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  scroll-margin-top: 6rem;
+}
+
+.ged-platform[data-rows],
+.ged-singles {
+  flex-basis: 100%;
+}
+
+.ged-platform-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.ged-singles .ged-platform-title {
+  font-size: 14px;
+}
+
+.ged-platform-art {
+  width: 34px;
+  height: 24px;
+  flex: none;
+}
+
+.ged-platform-count {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.ged-note {
+  margin: -4px 0 10px;
+}
+
+.ged-region {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: start;
+  padding: 8px 0;
+}
+
+.ged-region + .ged-region {
+  border-top: 1px dashed rgb(255 255 255 / 7%);
+}
+
+.ged-region-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding-top: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.ged-region-count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgb(255 255 255 / 62%);
+}
+
+.ged-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 10px;
+}
+
+/* --- The compact edition card ------------------------------------------------------------------- */
+
+.ged-card {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  /* The actions run under both the object and the text, so Want this edition and Add to collection share a row. */
+  grid-template-areas: "media body" "actions actions" "note note";
+  grid-template-rows: 1fr auto auto;
+  gap: 10px 12px;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 4%), rgb(255 255 255 / 1.5%));
+}
+
+.ged-card[data-current-platform] {
+  border-color: rgb(167 139 250 / 32%);
+}
+
+/* The hero's own edition. */
+.ged-card[data-current-release] {
+  border-color: rgb(167 139 250 / 70%);
+  box-shadow: 0 0 0 1px rgb(167 139 250 / 35%);
+}
+
+.ged-card-media {
+  grid-area: media;
+  align-self: center;
+  padding: 8px 6px 10px;
+  border-radius: 10px;
+  background: radial-gradient(70% 60% at 50% 70%, rgb(139 92 246 / 18%), transparent 75%), linear-gradient(180deg, #1b1724, #131019);
+}
+
+.ged-card-body {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ged-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ged-card-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.ged-card-console {
+  width: 20px;
+  height: 14px;
+  flex: none;
+}
+
+.ged-card-region {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  letter-spacing: 0.06em;
+  color: rgb(255 255 255 / 80%);
+}
+
+.ged-card-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.ged-card-variant {
+  font-size: 12.5px;
+  color: rgb(253 230 138);
+}
+
+.ged-card-code {
+  margin-top: 1px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(0 0 0 / 25%);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* The facts as recorded on one quiet line, each kept whole: "SNES Cartridge · Cardboard box · 1995". */
+.ged-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.ged-card-facts > div:not(:last-child)::after {
+  content: " ·";
+}
+.ged-card-facts dd {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+.ged-card-mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+
+.ged-card-local {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ged-card-local span {
+  color: var(--foreground);
+}
+
+.ged-card-art {
+  font-size: 11.5px;
+  color: var(--primary-text);
+}
+
+.ged-card-owned {
+  margin-top: 2px;
+}
+
+.ged-card-more {
+  width: 100%;
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.ged-card-more summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  border-radius: 6px;
+  padding: 0 4px 0 0;
+  font-weight: 500;
+  color: rgb(255 255 255 / 78%);
+  list-style: none;
+  outline: none;
+  cursor: pointer;
+}
+.ged-card-more summary::-webkit-details-marker {
+  display: none;
+}
+.ged-card-more summary:hover {
+  color: #fff;
+}
+.ged-card-more summary:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.ged-card-more-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  transition: transform 150ms ease;
+}
+.ged-card-more[open] .ged-card-more-icon {
+  transform: rotate(45deg);
+}
+.ged-card-more dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 7%);
+  background: rgb(0 0 0 / 15%);
+}
+.ged-card-more dt {
+  color: var(--muted-foreground);
+}
+.ged-card-more dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ged-card-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 6%);
+}
+
+.ged-card-want button {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+
+.ged-card-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 15%);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  outline: none;
+}
+.ged-card-add[data-exact] {
+  border-color: transparent;
+  background: var(--primary-solid);
+  color: var(--primary-solid-foreground, #fff);
+}
+.ged-card-add:hover {
+  filter: brightness(1.1);
+}
+.ged-card-add:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.ged-card-unconfirmed {
+  grid-area: note;
+  margin-top: -4px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+/* Phones: 44 px targets; region rows stack. */
+@media (max-width: 639px) {
+  .ged-region {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ged-region-label {
+    padding-top: 0;
+  }
+  .ged-showing {
+    margin-left: 0;
+  }
+  .ged-chip {
+    height: 36px;
+  }
+  .ged-sections {
+    gap: 12px;
+  }
+  .ged-platform {
+    padding-top: 10px;
+  }
+  .ged-platform-title {
+    margin-bottom: 8px;
+  }
+  .ged-card-want button,
+  .ged-card-add,
+  .ged-card-more summary {
+    min-height: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ged-chip,
+  .ged-card-more-icon {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ged-card,
+  .ged-filters,
+  .ged-chip {
+    border: 1px solid CanvasText;
+  }
+  .ged-chip[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+  .ged-card-media {
+    forced-color-adjust: none;
+  }
+}

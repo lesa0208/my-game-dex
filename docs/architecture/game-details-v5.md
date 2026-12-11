@@ -7,10 +7,14 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.1 | Audit of the game page: layout, data, states, accessibility, defects | approved (material only) |
 | V5.2 | Prototypes A (Collector Showcase), B (Premium Game Exhibition) and C (Compact Collector) on `/design/game-details` (sample-data builds only) | reviewed; A chosen, with C's compact spacing (4f9babc) |
 | V5.2b | A refined: A1 (board under the display) and A2 (one board across the hero), phone layouts M1 and M2, Editions by platform and region | approved: A2, M2 on a phone (aa4d1d6) |
-| V5.3 | A2 and M2 integrated on the real game page; the V5.1 defects fixed | awaiting visual review |
-| V5.4 | Editions: the V5.2b display integrated (see [below](#v54-editions-decision)) | not started |
+| V5.3 | A2 and M2 integrated on the real game page; the V5.1 defects fixed | approved: A2 Continuous Shelf, M2 on a phone (1e90a9a) |
+| V5.4 | Editions: the approved V5.2b display integrated (see [below](#v54-editions)) | awaiting visual review |
 | V5.5 | The full My Copies tab | not started |
-| V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)) | not started |
+| V5.6 | (to be briefed) | not started |
+| V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)); the shared button's transitions under reduced motion | not started |
+| V5.8 | (to be briefed) | not started |
+
+V5.5 to V5.8 and V6 are deferred until V5.4 is approved. The Overview tab's organization, prototyped in V5.2, is to be reviewed later in V5; V5.3 and V5.4 leave Overview as it is.
 
 ## V5.3: the hero
 
@@ -66,14 +70,53 @@ The production tabs keep their behaviour and availability rules (Overview always
 
 An unknown game shows the "Game not found" page with `noindex`, but the response is 200. With Cache Components the layout's static shell is sent before the page decides, so `notFound()` cannot change the status. A real 404 needs the proxy to look the slug up in the catalog before rendering, which would add a catalog read to every game request and has to keep the merged-game and slug-by-id redirects. That is outside V5.3's scope; it is deferred to V5.7.
 
-## V5.4: Editions decision
+## V5.4: Editions
 
-Approved at V5.2b, for V5.4 (not integrated in V5.3):
+Approved at V5.2b: a hierarchy of platform, then region, then edition, the selected platform first; compact edition cards with platform and region filters; every edition reachable, the sections expanded on a phone too, never collapsible. V5.4 integrates it in the Editions tab. Components: `PhysicalReleases` in `src/components/games/game-details.tsx`, `EditionCard` in `release-card.tsx`, `EditionsFilter` in `editions-filter.tsx`; styles in `game-editions.css` (`.ged-*`, imported by `game-details.tsx` only).
 
-- A hierarchy of platform, then region, then edition, the selected platform first.
-- Compact edition cards, with platform and region filters.
-- Every edition stays reachable; on a phone the sections are expanded, never collapsible.
-- The modest height increase is accepted.
+### Grouping
+
+- **Platforms.** The selected platform first, then the catalog's order. A platform with more than one edition, or the selected one, has its own section: its console illustration, its name and "N editions · NTSC-U/C" (or "· n regions").
+- **Other platforms.** Platforms with one edition each share one section, "Other platforms · one edition each", where each card names its platform and region. With fewer than two such platforms they keep their own sections.
+- **Regions.** Inside a platform, a region heading only when it helps: a region with two or more editions has its own row (NTSC-U/C, PAL, NTSC-J, NTSC-K, NTSC-C, then unknown); the other editions share "Other regions", where each card names its region. A platform whose editions are all of one region has no region rows.
+- Headings nest: the section's h2 "Editions", platforms h3, region rows h4, cards h4 or h5 under them. No empty group is ever shown.
+
+### Cards
+
+A card does not repeat what its headings already say: under a platform's heading it doesn't name the platform; in a region row it doesn't name the region (both stay in the card's accessible name). It shows the edition's name (else its region), the variant on its own line, the product code (monospace, never truncated), media format and packaging, the title on the box when it differs, and, for a signed-in collector, the exact ownership ("You own 2 copies of this release") and the exact wish. The actions are the existing ones: **Want this edition** and **Add to collection**, which opens the exact-release add (`data-exact`) and returns to the page. A release whose exact copy cannot be recorded says so. Visitors see no ownership or wish state; **Add to collection** links to the add steps as before. The edition shown in the hero is marked among the cards (`data-current-release`).
+
+### What the card's model is (D15)
+
+The card uses the V3 renderers (`GameMedia`), no new assets:
+
+1. The edition has approved artwork (the label pilot): its own shell, with that edition's label.
+2. Otherwise its own shell, the label recess blank.
+3. No shell exists for it (the Sega Card, the Korean cartridge): the neutral placeholder.
+
+A card never shows IGDB artwork, or another region's, platform's or edition's art. An approved photo of the real item (the image registry, empty today) stands in place of the drawn model, with its credit. The rule is the hero's: `editionLabel()` in `game-showcase.tsx` decides both. The scratch TEST LABEL fixtures stay scratch-only (`MGD_LABEL_FIXTURES`).
+
+### Filters
+
+- **Platform** chips with up to six platforms (All, then each with its count); beyond six, a native select ("All platforms (N)"). **Region** chips with two or more regions. The two combine.
+- "All N editions", or "Showing n of N editions" with **Show all**. When nothing matches, "No edition matches this platform and region." with **Show all editions**, which clears both filters and returns focus to the first filter.
+- Chips are buttons with `aria-pressed`; the count line is a polite live region. Filtering hides cards with `hidden`, then the platform notes and the groups left empty.
+- Filtering is local to the tab: it changes neither the URL nor the hero; `?platform=` and `?release=` deep links work as before, and every card keeps its `#release-<id>` anchor.
+
+### Height
+
+The Fixture's 18 editions on 15 platforms take 1,850 px at 1440 (5,857 before) and 4,383 at 390 (11,426 before). Measurements are in the V5.4 review material.
+
+### Test updates
+
+The approved compact design changed what some existing assertions read; none was weakened:
+
+- `app:physical-releases-checks`: region rows are h4 and cards h5 (was one heading level per card); a card is named by any heading level; the model's stage is at least 64 px (the compact card, was 160); the edition is the card's name and a variant has its own line (was a labelled list); on a tablet the cards are at least 303 px wide (was one column).
+- The V3.7 scratch checks: every fixture card now prints exactly its own edition's TEST LABEL (was blank on every card), and no card carries more than one label.
+
+### Accessibility notes
+
+- axe finds no violation in normal rendering. Under emulated forced colors axe reports color contrast across the whole page (Explore, which V5.4 does not change, too): it reads the author's text color against the forced canvas. The forced rendering itself is system text on the system canvas; the cards keep a `CanvasText` outline and the pressed chip a `Highlight` border.
+- With reduced motion the Editions controls have no transition. The shared button's own transition is recorded for V5.7.
 
 ## V6 backlog from V5
 

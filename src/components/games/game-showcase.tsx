@@ -42,14 +42,20 @@ export type ShowcaseModel = {
   release: PickerRelease | null;
 };
 
+/**
+ * D15: the approved label of exactly this release (its own platform and region, fitting the drawn
+ * shell's recess), or null. Shared by the hero and the Editions cards; never another release's,
+ * region's or platform's, and never game-level artwork.
+ */
+export function editionLabel(gameSlug: string, release: PickerRelease, media: DrawnMedia | null) {
+  if (!media || release.region.code === "unknown") return null;
+  return approvedLabelFor({ game: gameSlug, platform: release.platform.slug, region: release.region.code, release: release.id }, recessAspect(media.kind, media.region, media.variant));
+}
+
 export function showcaseModel(gameSlug: string, platform: string | null, release: PickerRelease | null): ShowcaseModel {
   if (release) {
     const media = releaseMedia(release);
-    // The release's own approved label: exactly this release, its own region, fitting the recess.
-    const label =
-      media && release.region.code !== "unknown"
-        ? approvedLabelFor({ game: gameSlug, platform: release.platform.slug, region: release.region.code, release: release.id }, recessAspect(media.kind, media.region, media.variant))
-        : null;
+    const label = editionLabel(gameSlug, release, media);
     return { basis: media ? (label ? "edition" : "edition-blank") : "placeholder", media, label, release };
   }
   const frame = platform ? shelfFrame(platform) : null;

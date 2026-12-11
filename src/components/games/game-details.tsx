@@ -1,31 +1,54 @@
 import { Disc3, Info } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { ConsoleArt } from "@/components/shelf/console-art";
 import { Skeleton } from "@/components/ui/skeleton";
-import { editionCountLabel, NO_VERIFIED_RELEASE } from "@/features/catalog/format";
+import { editionCountLabel, NO_VERIFIED_RELEASE, regionLabel } from "@/features/catalog/format";
 import type { PickerRelease } from "@/features/catalog/types";
 import { editionKey, fastAddHref } from "@/features/collection/fast-add";
 import { approvedReleaseImageFor } from "@/features/media/registry";
-import { consoleFor, type gameOverview } from "@/features/shelf/copies";
+import { consoleFor, type gameOverview, releaseMedia } from "@/features/shelf/copies";
 
-import { ReleaseCard } from "./release-card";
+import { EditionsFilter } from "./editions-filter";
+import { editionLabel } from "./game-showcase";
+import { type EditionContext, EditionCard } from "./release-card";
+
+import "./game-editions.css";
 
 // A game's page, as the catalog records it: each of its physical releases (the hero is
 // in game-showcase.tsx). Public and cached: nothing here reads the session. Only what the
 // catalog records is shown; a missing detail is left out, never filled in.
 
 type Overview = ReturnType<typeof gameOverview>;
+type Platform = Overview["groups"][number]["platform"];
+
+/** Regions in a fixed order: North America, Europe, Japan, Korea, China, then unknown. */
+const REGION_ORDER = ["ntsc-uc", "pal", "ntsc-j", "ntsc-k", "ntsc-c", "unknown"];
+const regionRank = (code: string) => {
+  const i = REGION_ORDER.indexOf(code);
+  return i < 0 ? 99 : i;
+};
 
 /**
- * Physical Releases 2.0 (Phase 4A): every published release of the game, grouped by platform,
- * each its own card: a regional release, an edition and a variant are separate cards, never
- * merged. A card shows only what the catalog records (release-card.tsx). Its add link opens
- * the add steps with platform, region, edition and release already chosen.
+ * V5.4 Editions (the approved V5.2b design), Physical Releases 2.0 underneath: every published
+ * release of the game, each its own card, never merged, grouped platform → region → edition.
+ *
+ * - The hero's platform first, then the catalog's platform order.
+ * - A platform with two or more editions has its own section; so does the hero's platform, and
+ *   any platform when fewer than two would share. Platforms with one edition each share one
+ *   "Other platforms" section, each card naming its platform.
+ * - Inside a platform, a region gets its own row only when two or more of its editions share it;
+ *   the others stay in one grid, each card naming its region. A platform with one region names it
+ *   once, in its heading.
+ * - Everything is expanded, on every width. Filters (platform, region) only hide what doesn't
+ *   match, and never touch the hero or the address.
+ *
+ * A card's add link opens the add steps with platform, region, edition and release chosen.
  */
 export function PhysicalReleases({
   slug,
   overview,
+  current,
   renderAction,
   renderOwned,
   renderPlatformNote,
@@ -33,25 +56,78 @@ export function PhysicalReleases({
 }: {
   slug: string;
   overview: Overview;
+  /** The hero's platform and edition: that platform's section comes first, that edition's card is marked. */
+  current?: { platform: string | null; release: string | null };
   renderAction?: (release: PickerRelease) => ReactNode;
   /** The collector's copies of a release (streamed on its own; empty for a visitor). */
   renderOwned?: (release: PickerRelease) => ReactNode;
-  /** Under a platform's releases: the collector's copies on it whose release isn't identified. */
+  /** Under a platform's heading: the collector's copies on it whose release isn't identified. */
   renderPlatformNote?: (platform: { slug: string; name: string; shortName: string }) => ReactNode;
   /** With no verified release: how the viewer can still add their copy (streamed on its own). */
   emptyAction?: ReactNode;
 }) {
-  const images = new Map(overview.groups.flatMap(({ releases }) => releases.map((r) => [r.id, approvedReleaseImageFor({ game: slug, platform: r.platform.slug, release: r.id })] as const)));
+  const hero = current ?? { platform: null, release: null };
+  const releases = overview.groups.flatMap((g) => g.releases);
+  const images = new Map(releases.map((r) => [r.id, approvedReleaseImageFor({ game: slug, platform: r.platform.slug, release: r.id })] as const));
   const unpictured = [...images.values()].some((image) => image === null);
+
+  const order = overview.groups.map((g) => g.platform.slug);
+  const platformRank = (p: string) => (p === hero.platform ? -1 : order.indexOf(p));
+  const byPlatform = [...overview.groups]
+    .sort((a, b) => platformRank(a.platform.slug) - platformRank(b.platform.slug))
+    .map(({ platform, releases: list }) => {
+      const sorted = [...list].sort((a, b) => regionRank(a.region.code) - regionRank(b.region.code));
+      const regions = [...new Map(sorted.map((r) => [r.region.code, r.region])).values()].map((region) => ({ region, list: sorted.filter((r) => r.region.code === region.code) }));
+      return { platform, list: sorted, regions };
+    });
+  // A shared group only pays off from two single-edition platforms; the hero's platform always keeps its own.
+  const singleCount = byPlatform.filter((p) => p.list.length === 1 && p.platform.slug !== hero.platform).length;
+  const own = (p: (typeof byPlatform)[number]) => p.list.length > 1 || p.platform.slug === hero.platform || singleCount < 2;
+  const groups = byPlatform.filter(own);
+  const singles = byPlatform.filter((p) => !own(p));
+
+  const regionOptions = [...new Map(releases.map((r) => [r.region.code, r.region])).values()].sort((a, b) => regionRank(a.code) - regionRank(b.code)).map((r) => ({ value: r.code, label: regionLabel(r) }));
+  const platformOptions = byPlatform.map((p) => ({ value: p.platform.slug, label: p.platform.shortName }));
+  const items = releases.map((r) => ({ id: r.id, platform: r.platform.slug, region: r.region.code }));
+
+  const card = (release: PickerRelease, heading: "h4" | "h5", show: EditionContext) => {
+    const media = releaseMedia(release);
+    return (
+      <li key={release.id} className="min-w-0" data-ed-item="" data-platform={release.platform.slug} data-region={release.region.code}>
+        <EditionCard
+          release={release}
+          image={images.get(release.id) ?? null}
+          label={images.get(release.id) ? null : editionLabel(slug, release, media)}
+          addHref={`${fastAddHref(slug, { platform: release.platform.slug, region: release.region.code, edition: editionKey(release.edition), release: release.id })}#choose-release`}
+          heading={heading}
+          show={show}
+          current={hero}
+          owned={renderOwned?.(release)}
+          action={renderAction?.(release)}
+        />
+      </li>
+    );
+  };
+  const note = (platform: Platform) =>
+    renderPlatformNote ? (
+      <div key={`note-${platform.slug}`} className="ged-note empty:hidden" data-ed-note="" data-platform={platform.slug}>
+        {renderPlatformNote(platform)}
+      </div>
+    ) : null;
+
   return (
-    <section aria-labelledby="physical-releases" className="rounded-2xl border border-white/10 bg-card/60 p-4 sm:p-6" data-physical-releases="">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <section aria-labelledby="physical-releases" className="ged" data-physical-releases="" data-editions={releases.length}>
+      <div className="ged-head">
         {/* UX-2: "Editions", a collector's word for the catalog's published physical releases. */}
-        <h2 id="physical-releases" className="text-lg font-semibold tracking-tight">
+        <h2 id="physical-releases" className="ged-title">
           Editions
         </h2>
         {/* Said once: when there's none, the paragraph below says so. */}
-        {overview.releaseCount ? <p className="text-sm text-muted-foreground">{editionCountLabel(overview.releaseCount)}</p> : null}
+        {overview.releaseCount ? (
+          <p className="ged-summary">
+            {editionCountLabel(overview.releaseCount)} · {byPlatform.length} {byPlatform.length === 1 ? "platform" : "platforms"} · {regionOptions.length} {regionOptions.length === 1 ? "region" : "regions"}
+          </p>
+        ) : null}
       </div>
       {overview.groups.length === 0 ? (
         // Said briefly, once: no release is verified yet, and a copy can still be added.
@@ -70,7 +146,7 @@ export function PhysicalReleases({
           {/* Said once for the whole tab, not on every card. */}
           {unpictured ? (
             // Optional: one short line, opened only by whoever wants to know, so it never pushes the cards down.
-            <details className="group mt-1 text-sm text-muted-foreground" data-releases-media-note="">
+            <details className="group ged-media-note" data-releases-media-note="">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring sm:min-h-8 [&::-webkit-details-marker]:hidden">
                 <Info aria-hidden="true" className="size-4 shrink-0" />
                 Why some labels are blank
@@ -80,34 +156,76 @@ export function PhysicalReleases({
               </p>
             </details>
           ) : null}
-          <div className="mt-5 flex flex-col gap-7">
-            {overview.groups.map(({ platform, releases }) => {
-              const consoleKind = consoleFor(platform.slug);
-              return (
-                <section key={platform.slug} aria-labelledby={`releases-${platform.slug}`} data-release-group={platform.slug}>
-                  <h3 id={`releases-${platform.slug}`} className="flex items-center gap-2 font-medium">
-                    {consoleKind ? <ConsoleArt kind={consoleKind} sizes="40px" className="h-6 w-8 shrink-0" /> : null}
-                    {platform.name}
-                    <span className="text-sm font-normal text-muted-foreground">{editionCountLabel(releases.length)}</span>
+          <EditionsFilter items={items} platforms={platformOptions} regions={regionOptions}>
+            <div className="ged-sections">
+              {groups.map(({ platform, list, regions }) => {
+                const kind = consoleFor(platform.slug);
+                const one = regions.length === 1;
+                // Region rows only for regions with two or more editions; the rest share one grid, each card naming its region.
+                const rows = one ? [] : regions.filter((r) => r.list.length > 1);
+                const loose = regions.filter((r) => r.list.length === 1).map((r) => r.list[0]);
+                return (
+                  <section
+                    key={platform.slug}
+                    aria-labelledby={`releases-${platform.slug}`}
+                    className="ged-platform"
+                    data-release-group={platform.slug}
+                    data-ed-group=""
+                    data-rows={rows.length ? "" : undefined}
+                    data-current-platform={platform.slug === hero.platform ? "" : undefined}
+                    style={{ "--n": Math.min(list.length, 3) } as CSSProperties}
+                  >
+                    <h3 id={`releases-${platform.slug}`} className="ged-platform-title">
+                      {kind ? <ConsoleArt kind={kind} sizes="40px" className="ged-platform-art" /> : null}
+                      <span className="ged-platform-name">{platform.name}</span>
+                      <span className="ged-platform-count">
+                        {editionCountLabel(list.length)}
+                        {one ? ` · ${regionLabel(regions[0].region)}` : ` · ${regions.length} regions`}
+                      </span>
+                    </h3>
+                    {note(platform)}
+                    {!rows.length ? (
+                      <ul className="ged-grid">{list.map((r) => card(r, "h4", { platform: false, region: !one }))}</ul>
+                    ) : (
+                      <>
+                        {rows.map(({ region, list: inRegion }) => (
+                          <div key={region.code} className="ged-region" data-ed-group="" data-ed-region={region.code}>
+                            <h4 className="ged-region-label">
+                              {regionLabel(region)}
+                              <span className="sr-only">, {platform.shortName}</span>
+                              <span className="ged-region-count">
+                                <span className="sr-only">, </span>
+                                {editionCountLabel(inRegion.length)}
+                              </span>
+                            </h4>
+                            <ul className="ged-grid">{inRegion.map((r) => card(r, "h5", { platform: false, region: false }))}</ul>
+                          </div>
+                        ))}
+                        {loose.length ? (
+                          <div className="ged-region" data-ed-group="" data-ed-region="other">
+                            <h4 className="ged-region-label">
+                              Other regions<span className="sr-only">, {platform.shortName}</span>
+                            </h4>
+                            <ul className="ged-grid">{loose.map((r) => card(r, "h5", { platform: false, region: true }))}</ul>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </section>
+                );
+              })}
+              {singles.length ? (
+                <section aria-labelledby="releases-other-platforms" className="ged-platform ged-singles" data-release-group="other" data-ed-group="">
+                  <h3 id="releases-other-platforms" className="ged-platform-title">
+                    <span className="ged-platform-name">{groups.length ? "Other platforms" : "Platforms"}</span>
+                    <span className="ged-platform-count">one edition each</span>
                   </h3>
-                  {renderPlatformNote ? <div className="empty:hidden">{renderPlatformNote(platform)}</div> : null}
-                  <ul className="mt-3 grid gap-3 lg:grid-cols-2">
-                    {releases.map((release) => (
-                      <li key={release.id} className="min-w-0">
-                        <ReleaseCard
-                          release={release}
-                          image={images.get(release.id) ?? null}
-                          addHref={`${fastAddHref(slug, { platform: release.platform.slug, region: release.region.code, edition: editionKey(release.edition), release: release.id })}#choose-release`}
-                          owned={renderOwned?.(release)}
-                          action={renderAction?.(release)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
+                  {singles.map(({ platform }) => note(platform))}
+                  <ul className="ged-grid">{singles.map(({ list }) => card(list[0], "h4", { platform: true, region: true }))}</ul>
                 </section>
-              );
-            })}
-          </div>
+              ) : null}
+            </div>
+          </EditionsFilter>
         </>
       )}
     </section>

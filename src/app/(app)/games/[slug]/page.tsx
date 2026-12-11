@@ -146,6 +146,7 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
         <PhysicalReleases
           slug={picker.game.slug}
           overview={overview}
+          current={{ platform: platformSlug, release: picker.selection.releaseId }}
           renderOwned={(release) => (
             <Suspense fallback={null}>
               <ReleaseOwned gameId={picker.game.id} releaseId={release.id} />
