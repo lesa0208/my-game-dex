@@ -1,0 +1,1072 @@
+/*
+ * V5.3 Game Details hero: the approved V5.2b Collector Showcase, A2 (one board across the hero, the
+ * My Copy panel standing on it) and M2 on a phone (the model beside the title). Imported by
+ * game-showcase.tsx, used by the game page only; every rule is under a .gs-* class. It reuses the V2
+ * wall (.open-shelf-wall and its texture properties), the V4 plaster (.decor-wall), the V2 board
+ * (.wood-board) and the V3 GameMedia, unchanged.
+ *
+ *   .gs-hero      the wall: container "gs", the layout follows its width, not the window's
+ *   .gs-grid      areas: stage (the display), shelf (the board), cap (the caption), head, act, copy
+ *   .gs-stage     the display: the game's artwork leaning at the back, the model in front of its corner
+ *   .gs-platform* the platform selector and its disclosure
+ *   .gs-own*      My Copy / My Copies (owners only); container "own"
+ */
+
+/* --- The wall ---------------------------------------------------------------------------------- */
+
+.gs-hero.open-shelf-wall {
+  --pad-x: clamp(14px, 2.2vw, 30px);
+  container: gs / inline-size;
+  margin-top: 16px;
+  padding: clamp(14px, 1.8vw, 26px) var(--pad-x) clamp(14px, 1.8vw, 24px);
+  border: 1px solid rgb(255 255 255 / 7%);
+}
+
+.gs-hero .decor-wall {
+  inset: 0;
+}
+
+/* Warm light from above the display and a faint violet light behind the game. */
+.gs-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 70% at 22% 30%, rgb(255 196 130 / 11%), transparent 72%),
+    radial-gradient(38% 62% at 24% 72%, rgb(139 92 246 / 20%), transparent 72%),
+    radial-gradient(50% 80% at 90% 10%, rgb(91 33 182 / 16%), transparent 70%);
+}
+
+/* --- Layout ------------------------------------------------------------------------------------ */
+
+.gs-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  column-gap: 14px;
+  row-gap: 0;
+  align-items: start;
+  /* Phones (M2): the model beside the title on one board, then the caption, the actions and My Copy. */
+  grid-template-columns: minmax(0, min(9.25rem, 40cqi)) minmax(0, 1fr);
+  grid-template-areas: "stage head" "shelf shelf" "cap cap" "act act" "copy copy";
+}
+
+.gs-area-stage {
+  grid-area: stage;
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  align-self: end;
+  /* The items stand on the board's top surface, a little in from its back edge. */
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+}
+
+.gs-shelf {
+  grid-area: shelf;
+  position: relative;
+  z-index: 2;
+  height: var(--board);
+  /* The board runs to the wall's edges. */
+  margin-inline: calc(-1 * var(--pad-x));
+}
+
+.gs-caption {
+  grid-area: cap;
+  position: relative;
+  z-index: 2;
+  margin-top: 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.gs-caption a {
+  border-radius: 3px;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 30%);
+  text-underline-offset: 2px;
+  outline: none;
+}
+.gs-caption a:hover {
+  color: var(--foreground);
+  text-decoration-color: currentColor;
+}
+.gs-caption a:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.gs-area-head {
+  grid-area: head;
+  min-width: 0;
+  align-self: end;
+  padding-bottom: 6px;
+}
+
+.gs-area-act {
+  grid-area: act;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.gs-area-copy {
+  grid-area: copy;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+/* Tablets: the display beside the title and actions, the board across, My Copy under it. */
+@container gs (min-width: 600px) {
+  .gs-grid {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    grid-template-areas: "stage head" "stage act" "shelf shelf" "cap ." "copy copy";
+    column-gap: 26px;
+  }
+  .gs-grid[data-art="none"] {
+    grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr);
+  }
+  .gs-area-head {
+    padding-bottom: 0;
+  }
+  .gs-area-copy {
+    margin-top: 16px;
+  }
+}
+
+@container gs (min-width: 900px) {
+  .gs-grid {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    column-gap: 32px;
+  }
+  .gs-grid[data-art="none"] {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  }
+}
+
+/* Desktop: three columns where the viewer owns a copy (none is reserved otherwise), the panel
+   standing on the board beside the display. */
+@container gs (min-width: 1060px) {
+  .gs-grid {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  }
+  .gs-grid:has(.gs-own) {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) 17.5rem;
+    grid-template-areas: "stage head copy" "stage act copy" "shelf shelf shelf" "cap . .";
+    column-gap: 30px;
+  }
+  .gs-grid[data-art="none"]:has(.gs-own) {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) 17.5rem;
+  }
+  .gs-area-copy {
+    position: relative;
+    z-index: 3;
+    align-self: end;
+    margin-top: 0;
+    margin-bottom: calc(-1 * var(--board-top) * 0.62);
+  }
+}
+
+/* --- The board --------------------------------------------------------------------------------- */
+
+/* The warm light pooled on the board where the items stand. */
+.gs-pool {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: var(--pool-x, 50%);
+  width: var(--pool-w, 70%);
+  height: var(--board-top);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 196 130 / 30%), transparent 78%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.gs-pool[data-pool="copy"] {
+  display: none;
+}
+
+@container gs (min-width: 600px) {
+  .gs-pool[data-pool="stage"] {
+    --pool-x: 22%;
+    --pool-w: 36%;
+  }
+}
+@container gs (min-width: 1060px) {
+  .gs-pool[data-pool="stage"] {
+    --pool-x: 21%;
+    --pool-w: 34%;
+  }
+  .gs-grid:has(.gs-own) .gs-pool[data-pool="copy"] {
+    display: block;
+    --pool-x: 87%;
+    --pool-w: 24%;
+    opacity: 0.7;
+  }
+}
+
+/* --- The display ------------------------------------------------------------------------------- */
+
+.gs-stage {
+  /* Phone sizes (M2); then tablets and desktop. --model-h is the model's height at its own proportions. */
+  --overlap: 0.4;
+  --art-hmax: 100px;
+  --art-hmin: 52px;
+  --model-h: 70px;
+  --model-wmax: 76cqi;
+  --model-w: min(calc(var(--model-h) * var(--aspect)), var(--model-wmax));
+  /* The print as tall as the column allows beside the model, never past its own maximum. */
+  --art-h: max(var(--art-hmin), min(var(--art-hmax), calc((100cqi - var(--model-w) - 2px) / (var(--art-aspect) * (1 - var(--overlap))))));
+  position: relative;
+  margin: 0;
+  container-type: inline-size;
+}
+
+.gs-stage[data-model-shape="square"] {
+  --model-h: 84px;
+}
+.gs-stage[data-model-shape="tall"] {
+  --model-h: 108px;
+}
+/* Without artwork the model alone: a little larger, and the display only as tall as it is. */
+.gs-stage[data-art="none"] {
+  --model-h: 84px;
+  --model-wmax: 96cqi;
+}
+.gs-stage[data-art="none"][data-model-shape="tall"] {
+  --model-h: 124px;
+}
+
+.gs-display {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+/* A warm light from above and a faint violet light behind the model. */
+.gs-light {
+  position: absolute;
+  inset: -12% -16% -6%;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 50% at 70% 80%, rgb(139 92 246 / 22%), transparent 74%),
+    radial-gradient(60% 72% at 46% 96%, rgb(255 200 140 / 12%), transparent 74%);
+}
+.gs-stage[data-art="none"] .gs-light {
+  background:
+    radial-gradient(44% 54% at 50% 80%, rgb(139 92 246 / 24%), transparent 74%),
+    radial-gradient(60% 72% at 50% 96%, rgb(255 200 140 / 13%), transparent 74%);
+}
+
+/* The game's artwork: a print of its own, leaning at the back of the board. */
+.gs-art {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: var(--art-h);
+  width: calc(var(--art-h) * var(--art-aspect));
+  margin-bottom: calc(var(--board-top) * var(--sink) * 0.55);
+}
+
+.gs-art-image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 9%),
+    0 14px 30px -12px rgb(0 0 0 / 80%),
+    -6px 8px 16px -8px rgb(0 0 0 / 55%);
+  filter: brightness(0.95);
+}
+
+/* Where the print's foot meets the board. */
+.gs-art-contact {
+  position: absolute;
+  z-index: 0;
+  inset-inline: 3%;
+  bottom: -3px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 72%);
+  filter: blur(4px);
+}
+
+/* The model: in front of the print's lower corner, never over its middle. */
+.gs-model {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: var(--model-w);
+  margin-left: calc(-1 * var(--art-h) * var(--art-aspect) * var(--overlap));
+}
+.gs-stage[data-art="none"] .gs-model {
+  margin-left: 0;
+}
+
+/* A fine warm rim (dark shells separate from the wall), a faint violet light and the cast shadow. */
+.gs-item {
+  position: relative;
+  filter: drop-shadow(0 0 0.8px rgb(255 232 204 / 58%)) drop-shadow(0 0 14px rgb(139 92 246 / 18%)) drop-shadow(-7px 7px 10px rgb(0 0 0 / 50%));
+}
+
+.gs-contact {
+  position: absolute;
+  inset-inline: 5%;
+  bottom: 0;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 80%);
+  filter: blur(3.5px);
+  transform: translateY(35%);
+}
+
+@container gs (min-width: 600px) {
+  .gs-stage {
+    --overlap: 0.14;
+    --art-hmax: 200px;
+    --art-hmin: 104px;
+    --model-h: 100px;
+    --model-wmax: 62cqi;
+  }
+  .gs-stage[data-model-shape="square"] {
+    --model-h: 120px;
+  }
+  .gs-stage[data-model-shape="tall"] {
+    --model-h: 156px;
+  }
+  .gs-stage[data-art="none"] {
+    --model-h: 112px;
+    --model-wmax: 92cqi;
+  }
+  .gs-stage[data-art="none"][data-model-shape="square"] {
+    --model-h: 132px;
+  }
+  .gs-stage[data-art="none"][data-model-shape="tall"] {
+    --model-h: 170px;
+  }
+  .gs-stage[data-art="none"] .gs-display {
+    justify-content: center;
+  }
+  .gs-caption {
+    font-size: 11.5px;
+  }
+}
+
+@container gs (min-width: 900px) {
+  .gs-stage {
+    --art-hmax: 290px;
+    --art-hmin: 150px;
+    --model-h: 140px;
+  }
+  .gs-stage[data-model-shape="square"] {
+    --model-h: 166px;
+  }
+  .gs-stage[data-model-shape="tall"] {
+    --model-h: 222px;
+  }
+  .gs-stage[data-art="none"] {
+    --model-h: 150px;
+  }
+  .gs-stage[data-art="none"][data-model-shape="square"] {
+    --model-h: 172px;
+  }
+  .gs-stage[data-art="none"][data-model-shape="tall"] {
+    --model-h: 226px;
+  }
+}
+
+@container gs (min-width: 1060px) {
+  .gs-stage {
+    --art-hmax: 300px;
+    --model-h: 148px;
+  }
+  .gs-stage[data-model-shape="square"] {
+    --model-h: 174px;
+  }
+  .gs-stage[data-model-shape="tall"] {
+    --model-h: 230px;
+  }
+  .gs-display {
+    padding-left: 2cqi;
+  }
+}
+
+/* --- Title, facts, genres ---------------------------------------------------------------------- */
+
+.gs-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gs-title {
+  font-family: var(--font-heading);
+  /* M2: the title beside the model keeps whole words on the narrowest phones. */
+  font-size: clamp(1.1rem, 7cqi, 1.4rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.022em;
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 55%);
+}
+
+.gs-kind {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+@container gs (min-width: 600px) {
+  .gs-title {
+    font-size: 2rem;
+  }
+}
+@container gs (min-width: 900px) {
+  .gs-title {
+    font-size: 2.6rem;
+  }
+}
+@container gs (min-width: 1060px) {
+  .gs-title {
+    font-size: 3rem;
+  }
+}
+
+.gs-actions {
+  min-width: 0;
+}
+
+.gs-facts-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A compact list: label beside value, wrapping as a row. */
+.gs-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 22px;
+}
+
+.gs-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gs-fact-label {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.gs-fact-value {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.gs-fact-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary-text);
+}
+
+.gs-source {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.gs-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gs-genres li {
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 6%);
+  font-size: 12.5px;
+  color: rgb(255 255 255 / 85%);
+}
+
+/* Phones: the facts and genres are in Overview; the hero keeps the title and the actions. */
+@media (max-width: 639px) {
+  .gs-hero .gs-facts-wrap {
+    display: none;
+  }
+}
+
+/* --- Platform selector ------------------------------------------------------------------------- */
+
+.gs-platforms {
+  min-width: 0;
+}
+
+.gs-platform-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gs-platform-chip,
+.gs-platform-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(14 11 20 / 55%);
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 78%);
+  white-space: nowrap;
+  outline: none;
+  backdrop-filter: blur(6px);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.gs-platform-more {
+  gap: 4px;
+  padding: 0 9px 0 12px;
+  cursor: pointer;
+}
+
+.gs-platform-more-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.15s;
+}
+.gs-platform-more[aria-expanded="true"] .gs-platform-more-icon {
+  transform: rotate(180deg);
+}
+
+.gs-platform-chip:hover,
+.gs-platform-more:hover,
+.gs-platform-more[aria-expanded="true"] {
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+}
+
+.gs-platform-chip:focus-visible,
+.gs-platform-more:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.gs-platform-chip[data-active] {
+  border-color: rgb(167 139 250 / 65%);
+  background: rgb(139 92 246 / 30%);
+  color: #fff;
+  box-shadow: 0 0 18px -4px rgb(139 92 246 / 55%);
+}
+
+.gs-platform-icon {
+  width: 24px;
+  height: 17px;
+  flex: none;
+}
+
+.gs-platform-single {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: rgb(255 255 255 / 82%);
+}
+.gs-platform-single .gs-platform-icon {
+  width: 30px;
+  height: 21px;
+}
+
+/* On a phone: the selected platform and the disclosure, which lists every platform; with two
+   platforms (no disclosure) both chips stay. */
+@container gs (max-width: 599px) {
+  .gs-platform-chip-item:not([data-rank="0"]):not([data-rank="1"]):not([data-rank="menu"]) {
+    display: none;
+  }
+  .gs-platforms:has([data-rank="menu"]) .gs-platform-chip-item[data-rank="1"] {
+    display: none;
+  }
+}
+
+/* The list: a native popover, placed under its button by platform-menu.tsx. */
+.gs-platform-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(18rem, calc(100vw - 16px));
+  max-height: min(24rem, 70vh);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: #17131e;
+  color: var(--foreground);
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 85%);
+}
+
+.gs-platform-pop-title {
+  padding: 6px 8px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.gs-platform-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gs-platform-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+}
+.gs-platform-pop-item:hover {
+  background: rgb(255 255 255 / 7%);
+}
+.gs-platform-pop-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.gs-platform-pop-item[aria-current] {
+  color: #fff;
+  font-weight: 600;
+}
+
+.gs-platform-pop-name {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.gs-platform-pop-meta {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.gs-platform-pop-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--primary-text);
+}
+
+/* --- My Copy / My Copies ----------------------------------------------------------------------- */
+
+.gs-own {
+  container: own / inline-size;
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: linear-gradient(170deg, rgb(36 28 46 / 82%), rgb(16 12 22 / 88%) 62%);
+  box-shadow: 0 24px 48px -26px rgb(0 0 0 / 90%);
+  backdrop-filter: blur(10px);
+  padding: 12px 14px;
+}
+
+.gs-own-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gs-own-title {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.gs-own-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(242 185 122 / 95%);
+}
+
+.gs-own-main {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+/* The copy's model as it stands, without a box behind it: its contact shadow and a faint violet light. */
+.gs-own-media {
+  position: relative;
+  isolation: isolate;
+  padding: 2px 2px 6px;
+}
+.gs-own-media::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -10% -14% 0;
+  background: radial-gradient(50% 55% at 50% 66%, rgb(139 92 246 / 20%), transparent 74%);
+  pointer-events: none;
+}
+.gs-own-media::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 8%;
+  bottom: 3px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 70%);
+  filter: blur(3.5px);
+  pointer-events: none;
+}
+
+.gs-own-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gs-own-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  font-size: 12.5px;
+}
+
+.gs-own-row {
+  display: contents;
+}
+
+.gs-own-row dt {
+  color: var(--muted-foreground);
+}
+
+.gs-own-row dd {
+  color: #fff;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.gs-own-row[data-row="completeness"] dd,
+.gs-own-row[data-row="condition"] dd {
+  justify-self: start;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.gs-own-row[data-row="condition"] dd {
+  background: rgb(52 211 153 / 14%);
+  color: rgb(167 243 208);
+}
+
+.gs-own-row[data-row="unrecorded"] dd {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.gs-own-note {
+  display: inline-flex;
+  align-self: start;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid rgb(245 158 11 / 40%);
+  background: rgb(245 158 11 / 10%);
+  font-size: 11.5px;
+}
+
+.gs-own-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.gs-own-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+
+.gs-own-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gs-own-other {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  outline: none;
+}
+.gs-own-other:hover {
+  background: rgb(255 255 255 / 5%);
+}
+.gs-own-other:focus-visible,
+.gs-own-all:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.gs-own-thumb {
+  display: block;
+  width: 2rem;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+}
+
+.gs-own-other-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gs-own-other-meta {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+/* The phone's row of the other copies, and its count. */
+.gs-own-more,
+.gs-own-phone-more {
+  display: none;
+}
+.gs-own-more {
+  gap: 6px;
+}
+.gs-own-more .gs-own-thumb {
+  width: 1.6rem;
+}
+
+.gs-own-all {
+  align-self: start;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--primary-text);
+  text-underline-offset: 4px;
+  outline: none;
+}
+.gs-own-all:hover {
+  text-decoration: underline;
+}
+
+.gs-own-truncated {
+  margin-top: 4px;
+  padding-inline: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* The panel in its own column (desktop): the copy's model above its details. */
+@container gs (min-width: 1060px) {
+  .gs-own-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .gs-own-media {
+    width: min(7rem, 100%);
+    justify-self: center;
+    padding: 2px 4px 7px;
+  }
+  .gs-own-rows {
+    gap: 4px 10px;
+  }
+  .gs-own-rest {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  .gs-own-other {
+    padding-block: 3px;
+  }
+}
+
+/* Wide (tablets): model, details and the other copies side by side. */
+@container own (min-width: 560px) {
+  .gs-own-inner {
+    padding: 2px 4px;
+  }
+  .gs-own-main {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 18px;
+  }
+  .gs-own-rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+  }
+  .gs-own-row {
+    display: inline-flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .gs-own-actions {
+    max-width: 16rem;
+  }
+}
+
+@container own (min-width: 640px) {
+  .gs-own-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+    grid-template-areas: "head head" "main rest" "trunc trunc";
+    column-gap: 24px;
+  }
+  .gs-own-head {
+    grid-area: head;
+  }
+  .gs-own-main {
+    grid-area: main;
+  }
+  .gs-own-rest {
+    grid-area: rest;
+    align-self: center;
+    margin-top: 10px;
+    padding-top: 0;
+    padding-left: 20px;
+    border-top: 0;
+    border-left: 1px solid rgb(255 255 255 / 7%);
+  }
+  .gs-own-truncated {
+    grid-area: trunc;
+  }
+}
+
+/* Phones: a compact summary. Platform, region, edition, completeness and condition as chips; the
+   other copies as a row of small models with the link to all of them. */
+@media (max-width: 639px) {
+  .gs-own {
+    padding: 10px 12px;
+  }
+  .gs-own-main {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .gs-own-media {
+    padding: 4px 3px 6px;
+  }
+  .gs-own-rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .gs-own-row dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .gs-own-row dd {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 8%);
+    font-size: 12px;
+  }
+  .gs-own-actions {
+    grid-template-columns: auto auto;
+    justify-content: start;
+  }
+  .gs-own-actions a {
+    min-width: 5.5rem;
+    height: 2.5rem;
+  }
+  .gs-own-list,
+  .gs-own-wide-more {
+    display: none;
+  }
+  .gs-own-more {
+    display: flex;
+    align-items: center;
+  }
+  .gs-own-phone-more {
+    display: inline;
+  }
+  .gs-own-rest {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  .gs-own-all {
+    align-self: center;
+  }
+}
+
+/* --- Preferences ------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-platform-chip,
+  .gs-platform-more,
+  .gs-platform-more-icon {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .gs-glow,
+  .gs-light,
+  .gs-pool,
+  .gs-hero .decor-wall,
+  .gs-own-media::before {
+    display: none;
+  }
+  .gs-item,
+  .gs-own-thumb {
+    filter: none;
+  }
+  .gs-platform-chip,
+  .gs-platform-more,
+  .gs-platform-pop,
+  .gs-own {
+    border-color: CanvasText;
+  }
+  .gs-platform-chip[data-active] {
+    border-width: 2px;
+    border-color: Highlight;
+  }
+}

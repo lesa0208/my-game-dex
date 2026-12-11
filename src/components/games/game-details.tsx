@@ -12,7 +12,7 @@ import { consoleFor, type gameOverview } from "@/features/shelf/copies";
 import { ReleaseCard } from "./release-card";
 
 // A game's page, as the catalog records it: each of its physical releases (the hero is
-// in game-hero.tsx). Public and cached: nothing here reads the session. Only what the
+// in game-showcase.tsx). Public and cached: nothing here reads the session. Only what the
 // catalog records is shown; a missing detail is left out, never filled in.
 
 type Overview = ReturnType<typeof gameOverview>;

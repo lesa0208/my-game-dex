@@ -1,5 +1,6 @@
 "use client";
 
+import { FileText, Images, Layers, Library, type LucideIcon } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -12,6 +13,9 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange);
 }
 const readHash = () => window.location.hash.slice(1);
+
+/** V5.3: each tab's icon (the approved V5.2b tab bar), by its id. */
+const ICONS: Record<string, LucideIcon> = { overview: FileText, releases: Layers, "my-copies": Library, gallery: Images };
 const noHash = () => "";
 
 /** Bring the tabs into view and focus the panel (rendered by now), for a keyboard or screen reader. */
@@ -31,6 +35,8 @@ function showPanel(root: HTMLElement | null, id: string) {
  * more", "Manage all copies", "See physical releases") brings the tabs into view and moves focus
  * to the panel, so a phone or a screen reader lands on what was asked for. On a narrow screen the
  * tab row scrolls sideways, its edge fading while more tabs lie beyond it.
+ *
+ * V5.3: the approved V5.2b tab bar: an icon, the label and a quiet count, the active tab lit from below.
  */
 export function GameTabs({ tabs }: { tabs: GameTab[] }) {
   const hash = useSyncExternalStore(subscribe, readHash, noHash);
@@ -113,20 +119,32 @@ export function GameTabs({ tabs }: { tabs: GameTab[] }) {
         )}
         data-more-tabs={more.after ? "after" : more.before ? "before" : undefined}
       >
-        {tabs.map((tab) => (
+        {tabs.map((tab) => {
+          const Icon = ICONS[tab.id];
+          return (
           <TabsPrimitive.Trigger
             key={tab.id}
             value={tab.id}
             data-tab={tab.id}
             className={cn(
-              "relative inline-flex h-12 shrink-0 items-center gap-1.5 rounded-t-lg px-3.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-white focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none sm:px-4",
-              "data-[state=active]:bg-primary/15 data-[state=active]:text-white data-[state=active]:after:absolute data-[state=active]:after:inset-x-3 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary-text",
+              "group relative inline-flex h-12 shrink-0 items-center gap-2 rounded-t-[10px] px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-white focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none sm:px-3.5",
+              "data-[state=active]:bg-[linear-gradient(0deg,rgb(139_92_246/0.2),rgb(139_92_246/0))] data-[state=active]:text-white data-[state=active]:after:absolute data-[state=active]:after:inset-x-2.5 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary-text data-[state=active]:after:shadow-[0_0_12px_rgb(167_139_250/0.8)]",
             )}
           >
+            {Icon ? <Icon aria-hidden="true" className="size-4 group-data-[state=active]:text-primary-text" /> : null}
             {tab.label}
-            {typeof tab.count === "number" ? <span className="text-xs text-muted-foreground tabular-nums">({tab.count})</span> : null}
+            {typeof tab.count === "number" ? (
+              // The count reads "(N)" for assistive technology; the brackets stay inline (font size 0, not
+              // sr-only's absolute box) so the name is "Editions (18)", never "Editions ( 18 )".
+              <span className="min-w-5 rounded-full bg-white/[0.08] px-1.5 text-center text-[11.5px] leading-[18px] text-white/75 tabular-nums">
+                <span className="text-[0px]">(</span>
+                {tab.count}
+                <span className="text-[0px]">)</span>
+              </span>
+            ) : null}
           </TabsPrimitive.Trigger>
-        ))}
+          );
+        })}
       </TabsPrimitive.List>
       {tabs.map((tab) => (
         <TabsPrimitive.Content

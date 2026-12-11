@@ -2,6 +2,7 @@ import { Eye, Library, Pencil } from "lucide-react";
 import Link from "next/link";
 
 import { ResultActions } from "@/components/explore/result-actions";
+import { GameMedia } from "@/components/shelf/game-media";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentViewer } from "@/features/account/queries";
@@ -78,42 +79,35 @@ export function HeroActionsSkeleton() {
   return <Skeleton aria-hidden="true" className="h-10 w-full max-w-lg rounded-lg" />;
 }
 
-/** A recorded condition or completeness, as a quiet chip; what wasn't recorded is said once. */
-function CopyBadges({ item }: { item: ShelfItem }) {
-  const badges = [
-    item.completeness ? { label: "Completeness", value: item.completeness.label } : null,
-    item.condition ? { label: "Condition", value: item.condition.label } : null,
-  ].filter((b) => b !== null);
-  if (!badges.length) return <p className="text-xs text-muted-foreground">Condition not recorded</p>;
-  return (
-    <dl className="flex flex-wrap gap-1.5">
-      {badges.map((b) => (
-        <div key={b.label} className="rounded-full border border-white/10 bg-white/[0.07] px-2.5 py-0.5 text-xs">
-          <dt className="sr-only">{b.label}</dt>
-          <dd className="font-medium text-white">{b.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+function copyRows(item: ShelfItem, short: string | null) {
+  return [
+    short ? { key: "platform", label: "Platform", value: short } : null,
+    item.region ? { key: "region", label: "Region", value: item.region } : null,
+    item.edition ? { key: "edition", label: "Edition", value: item.edition } : null,
+    item.completeness ? { key: "completeness", label: "Completeness", value: item.completeness.label } : null,
+    item.condition ? { key: "condition", label: "Condition", value: item.condition.label } : null,
+  ].filter((r) => r !== null);
 }
 
 /**
- * Game Details 2.0: Your copies, in the hero, for a collector who owns the game, and for no one
- * else: a visitor or a collector without a copy already has Add to Collection and Wishlist beside
- * the title. Only what the collector recorded (platform, region, edition, completeness,
- * condition), never a picture: the cover is the game's, not their copy's. The first copy with
- * Edit and View; the others one line each; all of them in the My Copies tab. Nothing private
- * (purchase, price, location, notes), and never another collector's copies.
+ * V5.3 (the approved V5.2b A2 panel): My Copy, in the hero, for a collector who owns the game, and
+ * for no one else; no column is reserved otherwise. The copy shown is the first on the page's
+ * platform, else the first: drawn in its own shell with its release's approved label (the V3 rule,
+ * copyLabel), else blank; a private game's copy always blank. Its platform, region, edition,
+ * completeness and condition as recorded, said in words, never implied by the model; Edit and
+ * View; the other copies one line each (a row of small models on a phone) and all of them in the
+ * My Copies tab. Nothing private (purchase, price, location, notes), never another collector's.
  */
 export async function MyCopyPanel({
   game,
+  platform,
   platforms,
 }: {
   game: { id: string; slug: string; title: string };
+  /** The page's platform: its copy is the one shown. */
   platform: string | null;
   /** The game's systems, for each copy's platform's short name. */
-  platforms: readonly { name: string; shortName: string }[];
-  returnPath: string;
+  platforms: readonly { slug: string; name: string; shortName: string }[];
 }) {
   const viewer = await getCurrentViewer().catch(() => null);
   if (!viewer?.handle) return null;
@@ -122,71 +116,93 @@ export async function MyCopyPanel({
   if (!ownership || ownership.copies === 0 || !items.length) return null;
 
   const short = (item: ShelfItem) => platforms.find((p) => p.name === item.platformName)?.shortName ?? item.platformName ?? null;
-  const first = items[0];
+  const here = platforms.find((p) => p.slug === platform)?.name ?? null;
+  const first = items.find((i) => here !== null && i.platformName === here) ?? items[0];
   const rest = items.filter((i) => i !== first);
-  // Platform, region and edition, as recorded: the copy's identity, on one line.
-  const identity = [
-    short(first) ? { label: "Platform", value: short(first) as string } : null,
-    first.region ? { label: "Region", value: first.region } : null,
-    first.edition ? { label: "Edition", value: first.edition } : null,
-  ].filter((row) => row !== null);
+  const rows = copyRows(first, short(first));
+  const count = ownership.copies;
+  const name = first.details || first.title;
+  const listed = rest.slice(0, 3);
   return (
-    <section
-      aria-labelledby="my-copy"
-      className="w-full rounded-2xl border border-[rgb(242_185_122/0.24)] bg-[linear-gradient(170deg,rgb(242_185_122/0.11),rgb(30_24_22/0.94)_55%)] p-4 shadow-[0_24px_50px_-24px_rgb(0_0_0/0.9)] backdrop-blur-md sm:p-5 md:max-w-md xl:ml-8 xl:w-[18.5rem] xl:max-w-none"
-      data-my-copy-panel="owned"
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="my-copy" className="font-heading text-lg font-semibold text-white">
-          {items.length === 1 ? "Your copy" : "Your copies"}
-        </h2>
-        <span className="shrink-0 text-xs font-medium text-[rgb(242_185_122/0.95)]" data-owned="">{ownership.copies === 1 ? "Owned: Yes" : `Owned: ${ownership.copies.toLocaleString("en")} copies`}</span>
-      </div>
-      <div className="mt-3 flex flex-col gap-2.5 rounded-xl border border-white/[0.06] bg-black/25 p-3" data-my-copy="">
-        <dl className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-white">
-          {identity.map((row, i) => (
-            <div key={row.label} className="inline-flex items-center gap-2">
-              {i > 0 ? <span aria-hidden="true" className="font-normal text-muted-foreground/60">·</span> : null}
-              <dt className="sr-only">{row.label}</dt>
-              <dd className="text-pretty">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <CopyBadges item={first} />
-        {first.note ? <p className="text-xs text-muted-foreground">{first.note}</p> : null}
-        <div className="grid grid-cols-2 gap-2">
-          <Button asChild size="sm" className="h-9 gap-1.5">
-            <Link href={`${first.href}?edit=1#edit`} aria-label={`Edit, ${first.details || first.title}`}>
-              <Pencil aria-hidden="true" className="size-3.5" />
-              Edit
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
-            <Link href={first.href} aria-label={`View copy, ${first.details || first.title}`}>
-              <Eye aria-hidden="true" className="size-3.5" />
-              View copy
-            </Link>
-          </Button>
+    <section aria-labelledby="my-copy" className="gs-own" data-my-copy-panel="owned" data-copies={count}>
+      <div className="gs-own-inner">
+        <div className="gs-own-head">
+          <h2 id="my-copy" className="gs-own-title">
+            {count === 1 ? "My Copy" : "My Copies"}
+          </h2>
+          <span className="gs-own-count" data-owned="">
+            {count === 1 ? "Owned: Yes" : `Owned: ${count.toLocaleString("en")} copies`}
+          </span>
         </div>
+        <div className="gs-own-main" data-my-copy="">
+          <div className="gs-own-media" data-label={first.label && !first.privateGame ? "approved" : "blank"}>
+            <GameMedia media={first.media} blank={first.privateGame} label={first.label} seed={first.labelSeed} title={first.title} systemLabel={short(first) ?? ""} sizes="(min-width: 768px) 112px, 56px" />
+          </div>
+          <div className="gs-own-body">
+            <dl className="gs-own-rows">
+              {rows.map((r) => (
+                <div key={r.key} className="gs-own-row" data-row={r.key}>
+                  <dt>{r.label}</dt>
+                  <dd>{r.value}</dd>
+                </div>
+              ))}
+              {!first.condition && !first.completeness ? (
+                <div className="gs-own-row" data-row="unrecorded">
+                  <dt>Condition</dt>
+                  <dd>Not recorded</dd>
+                </div>
+              ) : null}
+            </dl>
+            {first.note ? <p className="gs-own-note">{first.note}</p> : null}
+            <div className="gs-own-actions">
+              <Button asChild size="sm" className="h-9 gap-1.5">
+                <Link href={`${first.href}?edit=1#edit`} aria-label={`Edit, ${name}`}>
+                  <Pencil aria-hidden="true" className="size-3.5" />
+                  Edit
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
+                <Link href={first.href} aria-label={`View copy, ${name}`}>
+                  <Eye aria-hidden="true" className="size-3.5" />
+                  View copy
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+        {rest.length ? (
+          <div className="gs-own-rest">
+            <ul aria-label="Your other copies" className="gs-own-list">
+              {listed.map((item) => (
+                <li key={item.key}>
+                  <Link href={item.href} className="gs-own-other">
+                    <span className="gs-own-thumb">
+                      <GameMedia media={item.media} blank={item.privateGame} label={item.label} seed={item.labelSeed} title={item.title} systemLabel="" sizes="36px" />
+                    </span>
+                    <span className="gs-own-other-text">{[short(item), item.region, item.edition].filter(Boolean).join(" · ") || item.details || item.title}</span>
+                    <span className="gs-own-other-meta">{item.completeness?.short ?? ""}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {/* A phone: the other copies as a row of small models, then the link to all of them. */}
+            {/* A div, not a p: each model is drawn in divs (a p would be closed early, and not hydrate). */}
+            <div className="gs-own-more" aria-hidden="true">
+              {rest.slice(0, 5).map((item) => (
+                <span key={item.key} className="gs-own-thumb">
+                  <GameMedia media={item.media} blank={item.privateGame} label={item.label} seed={item.labelSeed} title={item.title} systemLabel="" sizes="28px" />
+                </span>
+              ))}
+            </div>
+            <a href="#my-copies" className="gs-own-all">
+              <span className="gs-own-phone-more">{rest.length} more · </span>
+              {rest.length > listed.length ? <span className="gs-own-wide-more">+{rest.length - listed.length} more · </span> : null}
+              Manage all copies
+            </a>
+          </div>
+        ) : null}
+        {copies?.truncated ? <p className="gs-own-truncated">Showing the first {items.length} copies.</p> : null}
       </div>
-      {rest.length ? (
-        <ul aria-label="Your other copies" className="mt-2 flex flex-col gap-1">
-          {rest.slice(0, 3).map((item) => (
-            <li key={item.key}>
-              <Link href={item.href} className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm outline-none hover:bg-white/5 focus-visible:ring-3 focus-visible:ring-ring">
-                <span className="min-w-0 text-pretty">{[short(item), item.region, item.edition].filter(Boolean).join(" · ") || item.details || item.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{item.completeness?.short ?? ""}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {items.length > 1 ? (
-        <a href="#my-copies" className="mt-2 inline-flex px-3 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
-          Manage all copies
-        </a>
-      ) : null}
-      {copies?.truncated ? <p className="mt-1 px-3 text-xs text-muted-foreground">Showing the first {items.length} copies.</p> : null}
     </section>
   );
 }

@@ -35,6 +35,7 @@ import sharp from "sharp";
 
 import { api, appErrorLines, check, createUser, deleteUsers, psql, publishableKey, results, root, section, service, startApp, stopApp } from "./app-harness.mjs";
 import { installFixture, removeFixture } from "./catalog-fixture.mjs";
+import { PLATFORM_NAMES as MAP_NAMES, REGIONAL_PLATFORM_NAMES } from "./lib/igdb-match.mjs";
 
 if (process.env.MGD_STACK !== "scratch") {
   console.error("Refusing: the IGDB checks run on the scratch stack only (MGD_STACK=scratch).");
@@ -76,7 +77,9 @@ const server = createServer((req, res) => {
     }
     if (req.url.startsWith("/oauth2/token")) return json(200, { access_token: `stand-in-${randomBytes(4).toString("hex")}`, expires_in: 3600, token_type: "bearer" });
     if (req.headers["client-id"] !== "standinclientidforthechecks01" || !String(req.headers.authorization).startsWith("Bearer stand-in-")) return json(401, { message: "Authorization Failure" });
-    if (req.url === "/v4/platforms") return json(200, Object.entries(PLATFORM_NAMES).map(([id, name]) => ({ id: Number(id), name })));
+    // The stand-in knows every platform of the shared map by its IGDB name (the map grew with ACP-2),
+    // so the enrich run's platform check passes and the checks reach the game page.
+    if (req.url === "/v4/platforms") return json(200, Object.entries({ ...PLATFORM_NAMES, ...MAP_NAMES, ...REGIONAL_PLATFORM_NAMES }).map(([id, name]) => ({ id: Number(id), name })));
     if (req.url === "/v4/platforms/count") return json(200, { count: 1 });
     if (req.url === "/v4/games") {
       const slugs = [...body.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
@@ -233,10 +236,12 @@ try {
   const main = (await page.locator("main").innerText()).replace(/\s+/g, " ");
   check("Quiet Meadow shows IGDB's description, credited", main.includes(SUMMARY) && main.includes("Description from IGDB.com"));
   check("and IGDB's developer, publisher, genre and theme under From IGDB", await page.locator("[data-provider-facts=igdb]").innerText().then((t) => /Stand-in Studio/.test(t) && /Stand-in Publishing/.test(t) && /Adventure/.test(t) && /Fantasy/.test(t)));
-  const coverSrc = await page.locator('[data-game-image="igdb-cover"] img').getAttribute("src");
-  check("its cover, from the app's own image route, as general game artwork", coverSrc === "/media/igdb/cover_big/co9102m18a.jpg" && (await page.locator("[data-artwork-caption]").textContent()).includes("General game artwork, not verified for a specific platform, region or edition"), coverSrc);
-  check("the hero's backdrop is the authorized cover's wash, through the same route", (await page.locator("[data-hero-backdrop] img").getAttribute("src")) === "/media/igdb/cover_big/co9102m18a.jpg");
-  check("and it loads", await page.locator('[data-game-image="igdb-cover"] img').evaluate((i) => i.complete && i.naturalWidth > 0));
+  const coverSrc = await page.locator('[data-game-image="igdb-cover"] [data-game-artwork] img').getAttribute("src");
+  // V5.3: the showcase. The cover leans behind the model as general game artwork, credited as not this edition.
+  const coverCaption = (await page.locator("[data-artwork-caption]").textContent()).replace(/\s+/g, " ");
+  check("its cover, from the app's own image route, as general game artwork", coverSrc === "/media/igdb/cover_big/co9102m18a.jpg" && coverCaption.includes("Artwork: IGDB.com") && coverCaption.includes("not this edition") && (await page.locator('[data-game-image="igdb-cover"] [data-game-artwork] img').getAttribute("alt")).includes("general game artwork, not a specific edition"), coverSrc);
+  check("the cover is shown once in the hero, through the same route, apart from the model", (await page.locator('[data-hero] img[src^="/media/igdb/"]').count()) === 1 && (await page.locator('[data-hero] [data-model] img[src^="/media/igdb/"]').count()) === 0);
+  check("and it loads", await page.locator('[data-game-image="igdb-cover"] [data-game-artwork] img').evaluate((i) => i.complete && i.naturalWidth > 0));
   check("never laid on a cartridge: no label overlay with the cover", (await page.locator('[data-game-image="igdb-cover"]').innerText()).includes("Artwork not available") === false);
   await page.getByRole("tab", { name: /Gallery/ }).click();
   const gallery = await page.locator('[data-panel="gallery"]').innerText();
@@ -262,7 +267,7 @@ try {
   await page.goto(`${origin}/games/neon-drift-racing?platform=sega-saturn`, { waitUntil: "networkidle" });
   const saturn = (await page.locator("main").innerText()).replace(/\s+/g, " ");
   check("on the Saturn, which IGDB doesn't list: no cover, the honest fallback", (await page.locator('[data-game-image="igdb-cover"]').count()) === 0 && (await page.locator('[data-game-image="none"]').count()) === 1, saturn.slice(0, 160));
-  check("and no wash of the cover behind it", (await page.locator("[data-hero-backdrop]").getAttribute("data-hero-backdrop")) === "generic" && (await page.locator('[data-hero-backdrop] img[src^="/media/igdb/"]').count()) === 0);
+  check("and no copy of the cover anywhere in the hero", (await page.locator('[data-hero] img[src^="/media/igdb/"]').count()) === 0);
   check("the game's description stays, as IGDB's", saturn.includes(SUMMARY) && saturn.includes("Description from IGDB.com"));
   check("and no Gallery of IGDB's screenshots on a platform IGDB doesn't list", (await page.getByRole("tab", { name: /Gallery/ }).count()) === 0 && (await page.locator("[data-screenshot=igdb]").count()) === 0);
 
@@ -340,7 +345,7 @@ try {
   await igdb("clear", "--basis-file", basis, "--note", "synthetic basis for the M18a checks, restored", "--media", "--media-note", "scratch display for the M18a checks, restored");
   check("cleared again: the existing authorized image is served again", (await img(COVER)).status === 200);
   await page.goto(`${origin}/games/quiet-meadow`, { waitUntil: "networkidle" });
-  check("and the page shows it, and loads it", (await page.locator('[data-game-image="igdb-cover"] img').count()) === 1 && (await page.locator('[data-game-image="igdb-cover"] img').evaluate((i) => i.complete && i.naturalWidth > 0)));
+  check("and the page shows it, and loads it", (await page.locator('[data-game-image="igdb-cover"] [data-game-artwork] img').count()) === 1 && (await page.locator('[data-game-image="igdb-cover"] [data-game-artwork] img').evaluate((i) => i.complete && i.naturalWidth > 0)));
 
   stopApp();
   await new Promise((r) => setTimeout(r, 1500));
