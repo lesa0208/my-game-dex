@@ -9,12 +9,13 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.2b | A refined: A1 (board under the display) and A2 (one board across the hero), phone layouts M1 and M2, Editions by platform and region | approved: A2, M2 on a phone (aa4d1d6) |
 | V5.3 | A2 and M2 integrated on the real game page; the V5.1 defects fixed | approved: A2 Continuous Shelf, M2 on a phone (1e90a9a) |
 | V5.4 | Editions: the approved V5.2b display integrated (see [below](#v54-editions)) | approved; the Editions layout stays as it is (cc88856) |
-| V5.5 | My Copies: two isolated prototypes, A (Collector Cards) and B (Collector Shelf), on `/design/my-copies` (see [below](#v55-my-copies-prototypes)) | awaiting the choice of a concept |
+| V5.5 | My Copies: two isolated prototypes, A (Collector Cards) and B (Collector Shelf), on `/design/my-copies` (see [below](#v55-my-copies-prototypes)) | approved: A, Collector Cards, on desktop, tablet and phone (ea24cb0); B recorded for V6 |
+| V5.5b | Collector Cards integrated in the real My Copies tab (see [below](#v55b-collector-cards)) | awaiting visual review |
 | V5.6 | (to be briefed) | not started |
 | V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)); the shared button's transitions under reduced motion; the forced-colors contrast findings (see [below](#forced-colors-contrast-open)) | not started |
 | V5.8 | (to be briefed) | not started |
 
-The production My Copies tab is unchanged until a V5.5 concept is chosen. V5.6 to V5.8 and V6 follow. The Overview tab's organization, prototyped in V5.2, is to be reviewed later in V5; V5.3 and V5.4 leave Overview as it is.
+V5.6 (wishlist and collection actions) starts after V5.5b is approved; V5.7, V5.8 and V6 follow. The Overview tab's organization, prototyped in V5.2, is to be reviewed later in V5; V5.3 and V5.4 leave Overview as it is.
 
 ## V5.3: the hero
 
@@ -136,6 +137,21 @@ Both concepts:
 
 Copy details and the edit page are not redesigned.
 
+**Decision (V5.5 review).** A, Collector Cards, is approved for desktop, tablet and phone. B is not the default on any width; it is recorded for V6 as a possible optional display mode, mainly for collectors with many copies.
+
+## V5.5b: Collector Cards
+
+The approved concept A replaces the copy list in the real My Copies tab (`GameCopyCards`, `src/components/collection/game-copy-cards.tsx`). The step-by-step add page (`/games/<slug>/add`) keeps its own copy list (`GameCopies`), unchanged.
+
+- **Cards.** One card per copy, in a grid of 16 rem columns (auto-fill, so one copy is one card, never the tab's full width). Each card has its model standing on a small V2 board in the V2 wall, the warm pool of light, and the caption saying what the drawing is ("Illustration · cartridge, blank label"). On a phone (under 640 px) a card is a row: the shelf on the left (42%), the copy's details on the right.
+- **Model size.** About 17% larger than in the prototype (the height of a model whose mixed-shelf height is 1: 140 px, was 120; on a phone 106 px, was 92). The display is as tall as the tallest model in the grid, so a grid of cartridges has no empty space above them while every card in one grid keeps one height. A model is never wider than 92% of its shelf, so a wide case shrinks rather than clips.
+- **What a card says.** Platform · region (h3); the edition, or an amber "Exact edition not identified" (the V5.3 standing chip, so it never reads like an edition's name); "Copy 1 of 2" as a quiet pill, only between copies of one release; completeness and condition as the V5.3 My Copy rows (condition green), "Not recorded" when it wasn't; any other standing; **Edit** and **View copy**, named with the copy ("Edit, SNES, PAL, Standard, copy 1 of 2"). Nothing private.
+- **Order.** The page's platform first, then the game's platforms in their order; copies of one platform in the collection's order.
+- **Head and foot.** "My Copies", "Owned: N copies · n platforms" and **Add another copy** (the add steps on the page's platform). Under the cards, **By release** (M12b's summary with each release's standing), folded in a native disclosure when there are several releases, its summary counting them ("9 releases · 10 copies"); then **See them in your collection** and the platform shelves in one wrapping row ("Shelves: SNES PS2 …", each named "Your SNES shelf"). Empty: "Not in your collection yet." and **Add your copy**. A visitor: the sign-in line only.
+- **The tab's width.** The cards use the tab's full width; the Wishlist card stays under them, unchanged, at its own width (it was the whole tab's width limit before).
+- **D15.** The copy's model follows `copyLabel` exactly as before: its own release's approved label on its own shell, else blank, a private game's always blank, the neutral shape for a format without a model. Never the game's artwork.
+
+
 ## Forced-colors contrast (open)
 
 Under Playwright's emulated forced colors, axe reports color-contrast on the game page (the hero, Editions) and on Explore. The cause is not established. axe appears to compare the author text color with the forced canvas, but this has not been checked against a real Windows high-contrast theme. The findings are open for investigation in V5.7. The checks stay enabled, and each milestone records the findings with its accessibility results.
@@ -149,3 +165,4 @@ Accepted at the V5.2b approval and deferred to V6. None blocks V5.
 - The scale of the model in the My Copy panel.
 - The attribution's typography and spacing.
 - Editions: an edition's model 10–15% larger (optional polish, accepted at the V5.4 approval).
+- My Copies: the V5.5 concept B, Collector Shelf (every copy on one continuous shelf, a plate under each), as an optional display mode, especially for collectors with many copies.

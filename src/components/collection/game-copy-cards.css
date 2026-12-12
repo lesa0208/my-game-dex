@@ -1,0 +1,521 @@
+/*
+ * V5.5b: the game page's My Copies tab as Collector Cards (the approved V5.5 concept A). Every rule
+ * is under .gcc-*. Reuses the V2 wall (.open-shelf-wall) and board (.wood-board) and the V3 GameMedia,
+ * unchanged; completeness and condition read like the V5.3 My Copy panel.
+ *
+ * Model sizes: --u is the height of a model whose mixed-shelf height (--rel) is 1; a model is
+ * --u × --rel tall at its own proportions (--aspect), never wider than its place. The display is as
+ * tall as the grid's tallest model (--tallest), plus a little air.
+ */
+
+.gcc {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gcc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.gcc-h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.gcc-h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.gcc-summary {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.gcc-add {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--primary) 72%, black);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+.gcc-head .gcc-add {
+  align-self: auto;
+}
+.gcc-add:hover {
+  background: color-mix(in oklab, var(--primary) 62%, black);
+}
+.gcc-add:focus-visible,
+.gcc-btn:focus-visible,
+.gcc-links a:focus-visible,
+.gcc-byrelease summary:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.gcc-empty {
+  align-items: flex-start;
+  gap: 4px;
+  padding: 20px;
+  border: 1px dashed rgb(255 255 255 / 16%);
+  border-radius: 16px;
+}
+.gcc-empty .gcc-add {
+  margin-top: 10px;
+}
+
+.gcc-note {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* --- The cards ---------------------------------------------------------------------------------- */
+
+.gcc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 14px;
+}
+
+.gcc-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 16px;
+  background: var(--card);
+  transition: border-color 150ms;
+}
+.gcc-card:hover,
+.gcc-card:focus-within {
+  border-color: rgb(139 92 246 / 45%);
+}
+
+.gcc-stage.open-shelf-wall {
+  --u: 140px;
+  --pad: 14px;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 14px var(--pad) 0;
+  border-radius: 0;
+}
+
+.gcc-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 60% at 50% 74%, rgb(139 92 246 / 18%), transparent 74%),
+    radial-gradient(56% 70% at 50% 18%, rgb(255 200 140 / 9%), transparent 74%);
+}
+
+.gcc-display {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: calc(var(--u) * (var(--tallest, 1.1) + 0.08));
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+}
+
+.gcc-model {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: min(calc(var(--u) * var(--rel) * var(--aspect)), 92%);
+}
+
+.gcc-item {
+  position: relative;
+  filter: drop-shadow(0 0 0.8px rgb(255 232 204 / 58%)) drop-shadow(0 0 12px rgb(139 92 246 / 16%)) drop-shadow(-6px 6px 9px rgb(0 0 0 / 50%));
+}
+
+.gcc-contact {
+  position: absolute;
+  inset-inline: 6%;
+  bottom: 0;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 80%);
+  filter: blur(3px);
+  transform: translateY(35%);
+}
+
+.gcc-board {
+  position: relative;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pad));
+}
+
+.gcc-pool {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: 70%;
+  height: var(--board-top);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 196 130 / 30%), transparent 78%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* What the drawing is: an illustration of the format, never a photo of the collector's item. */
+.gcc-drawn {
+  position: relative;
+  z-index: 2;
+  padding: 7px 0 9px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+/* --- What each copy says ------------------------------------------------------------------------ */
+
+.gcc-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+}
+
+.gcc-title {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.gcc-dot {
+  color: var(--muted-foreground);
+}
+
+.gcc-edition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.gcc-edition-name {
+  overflow-wrap: anywhere;
+}
+.gcc-edition-name[data-identified] {
+  color: var(--foreground);
+}
+/* Not identified: the V5.3 panel's standing chip, so it never reads like an edition's name. */
+.gcc-unidentified {
+  padding: 1px 6px;
+  border: 1px solid rgb(245 158 11 / 40%);
+  border-radius: 6px;
+  background: rgb(245 158 11 / 10%);
+  font-size: 12px;
+}
+.gcc-copyno {
+  padding: 0 7px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+/* The V5.3 My Copy rows: the label, then the value as a pill (condition green). */
+.gcc-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  font-size: 12.5px;
+}
+.gcc-fact {
+  display: contents;
+}
+.gcc-fact dt {
+  color: var(--muted-foreground);
+}
+.gcc-fact dd {
+  justify-self: start;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.gcc-fact[data-fact="condition"][data-recorded] dd {
+  background: rgb(52 211 153 / 14%);
+  color: rgb(167 243 208);
+}
+.gcc-fact:not([data-recorded]) dd {
+  padding: 0;
+  background: none;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+/* An unrecorded value names itself only on a phone, where the row names are hidden. */
+.gcc-fact-name {
+  display: none;
+}
+
+.gcc-standing {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 1px solid rgb(245 158 11 / 40%);
+  border-radius: 6px;
+  background: rgb(245 158 11 / 10%);
+  font-size: 12px;
+}
+
+.gcc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.gcc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgb(139 92 246 / 45%);
+  border-radius: 9px;
+  background: rgb(139 92 246 / 14%);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: background-color 150ms, border-color 150ms;
+}
+.gcc-btn:hover {
+  background: rgb(139 92 246 / 26%);
+}
+.gcc-btn[data-variant="quiet"] {
+  border-color: rgb(255 255 255 / 14%);
+  background: transparent;
+}
+.gcc-btn[data-variant="quiet"]:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+/* --- The tab's foot: by release, and the collection's links -------------------------------------- */
+
+.gcc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+
+.gcc-byrelease {
+  min-width: min(100%, 18rem);
+}
+.gcc-byrelease summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 28px;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+.gcc-byrelease summary::marker {
+  color: var(--muted-foreground);
+}
+.gcc-byrelease-count {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.gcc-byrelease-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.gcc-byrelease-status {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.gcc-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.gcc-shelves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.gcc-shelves-label {
+  color: var(--muted-foreground);
+}
+.gcc-shelves a {
+  justify-content: center;
+  min-width: 28px;
+}
+.gcc-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 3px;
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+}
+
+/* --- Phones: each card a row, the shelf beside the copy's details ------------------------------- */
+
+@media (max-width: 639px) {
+  .gcc-card {
+    display: grid;
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  }
+  .gcc-stage.open-shelf-wall {
+    --u: 106px;
+    --pad: 8px;
+    justify-content: flex-end;
+    padding-top: 10px;
+  }
+  .gcc-drawn {
+    padding-bottom: 8px;
+    font-size: 10px;
+  }
+  .gcc-body {
+    padding: 10px 11px 11px;
+  }
+  .gcc-title {
+    font-size: 14px;
+  }
+  /* The V5.3 phone panel: the values as chips in one wrapping row, their names for screen readers only. */
+  .gcc-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .gcc-fact {
+    display: block;
+  }
+  .gcc-fact dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .gcc-fact dd {
+    padding: 1px 8px;
+  }
+  .gcc-fact:not([data-recorded]) dd {
+    padding: 1px 8px;
+    border: 1px dashed rgb(255 255 255 / 18%);
+  }
+  .gcc-fact-name {
+    display: inline;
+  }
+  .gcc-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .gcc-btn {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .gcc-btn svg {
+    display: none;
+  }
+  .gcc-btn,
+  .gcc-add {
+    min-height: 44px;
+  }
+  .gcc-links a,
+  .gcc-byrelease summary {
+    min-height: 32px;
+  }
+}
+@media (max-width: 359px) {
+  .gcc-card {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  }
+  .gcc-stage.open-shelf-wall {
+    --u: 96px;
+  }
+  .gcc-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- Preferences -------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .gcc-btn,
+  .gcc-card,
+  .gcc-item .media-shadow {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .gcc-light,
+  .gcc-pool {
+    display: none;
+  }
+  .gcc-card,
+  .gcc-empty {
+    border: 1px solid CanvasText;
+  }
+  .gcc-btn,
+  .gcc-add {
+    border: 1px solid ButtonText;
+  }
+  .gcc-unidentified,
+  .gcc-standing,
+  .gcc-copyno,
+  .gcc-fact dd {
+    border: 1px solid CanvasText;
+  }
+  .gcc-model {
+    forced-color-adjust: none;
+  }
+}

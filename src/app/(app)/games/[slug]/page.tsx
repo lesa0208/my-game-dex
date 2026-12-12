@@ -4,7 +4,8 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { gameHref } from "@/components/catalog/release-picker";
-import { GameCopies, GameCopiesSkeleton } from "@/components/collection/game-copies";
+import { GameCopiesSkeleton } from "@/components/collection/game-copies";
+import { GameCopyCards } from "@/components/collection/game-copy-cards";
 import { GameDetailsSkeleton, PhysicalReleases } from "@/components/games/game-details";
 import { GameGallery } from "@/components/games/game-gallery";
 import { OverviewTab } from "@/components/games/game-overview";
@@ -171,15 +172,16 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
       id: "my-copies",
       label: "My Copies",
       content: (
-        <div id="your-copies" className="max-w-2xl">
+        <div id="your-copies">
+          {/* V5.5b: the copies as Collector Cards, the tab's full width; the wishlist below as it was. */}
           <Suspense fallback={<GameCopiesSkeleton />}>
-            <GameCopies gameId={picker.game.id} title={picker.game.title} addHref={`${fastAddHref(picker.game.slug, { platform: platformSlug })}#choose-release`} />
+            <GameCopyCards gameId={picker.game.id} title={picker.game.title} platforms={overview.platforms} current={platformSlug} addHref={`${fastAddHref(picker.game.slug, { platform: platformSlug })}#choose-release`} />
           </Suspense>
           <Suspense fallback={null}>
             <MyCopiesVisitor returnPath={here} />
           </Suspense>
           {/* M12 W2's wishlist panel: what the collector wants of this game, at any level. */}
-          <div className="mt-6">
+          <div className="mt-6 max-w-2xl">
             <Suspense fallback={<GameWishlistSkeleton />}>
               <GameWishlist gameId={picker.game.id} title={picker.game.title} releases={all.releases} returnPath={here} />
             </Suspense>
