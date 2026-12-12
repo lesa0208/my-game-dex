@@ -8,13 +8,13 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.2 | Prototypes A (Collector Showcase), B (Premium Game Exhibition) and C (Compact Collector) on `/design/game-details` (sample-data builds only) | reviewed; A chosen, with C's compact spacing (4f9babc) |
 | V5.2b | A refined: A1 (board under the display) and A2 (one board across the hero), phone layouts M1 and M2, Editions by platform and region | approved: A2, M2 on a phone (aa4d1d6) |
 | V5.3 | A2 and M2 integrated on the real game page; the V5.1 defects fixed | approved: A2 Continuous Shelf, M2 on a phone (1e90a9a) |
-| V5.4 | Editions: the approved V5.2b display integrated (see [below](#v54-editions)) | awaiting visual review |
-| V5.5 | The full My Copies tab | not started |
+| V5.4 | Editions: the approved V5.2b display integrated (see [below](#v54-editions)) | approved; the Editions layout stays as it is (cc88856) |
+| V5.5 | My Copies: two isolated prototypes, A (Collector Cards) and B (Collector Shelf), on `/design/my-copies` (see [below](#v55-my-copies-prototypes)) | awaiting the choice of a concept |
 | V5.6 | (to be briefed) | not started |
-| V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)); the shared button's transitions under reduced motion | not started |
+| V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)); the shared button's transitions under reduced motion; the forced-colors contrast findings (see [below](#forced-colors-contrast-open)) | not started |
 | V5.8 | (to be briefed) | not started |
 
-V5.5 to V5.8 and V6 are deferred until V5.4 is approved. The Overview tab's organization, prototyped in V5.2, is to be reviewed later in V5; V5.3 and V5.4 leave Overview as it is.
+The production My Copies tab is unchanged until a V5.5 concept is chosen. V5.6 to V5.8 and V6 follow. The Overview tab's organization, prototyped in V5.2, is to be reviewed later in V5; V5.3 and V5.4 leave Overview as it is.
 
 ## V5.3: the hero
 
@@ -115,8 +115,30 @@ The approved compact design changed what some existing assertions read; none was
 
 ### Accessibility notes
 
-- axe finds no violation in normal rendering. Under emulated forced colors axe reports color contrast across the whole page (Explore, which V5.4 does not change, too): it reads the author's text color against the forced canvas. The forced rendering itself is system text on the system canvas; the cards keep a `CanvasText` outline and the pressed chip a `Highlight` border.
+- axe finds no violation in normal rendering. Under emulated forced colors axe reports color contrast; see [Forced-colors contrast (open)](#forced-colors-contrast-open). The cards keep a `CanvasText` outline and the pressed chip a `Highlight` border.
 - With reduced motion the Editions controls have no transition. The shared button's own transition is recorded for V5.7.
+
+## V5.5: My Copies prototypes
+
+Two concepts for the My Copies tab, on the sample-data design route `/design/my-copies` (`?game=<slug>&concept=a|b&platform=<slug>`). The route is a 404 on any build without sample data. The production tab (`GameCopies`) is unchanged until the product owner chooses a concept.
+
+- **A, Collector Cards**: one card per copy. A large model stands on a small wooden shelf. Under it: platform and region, the edition ("Exact edition not identified" when the copy's release is not known), completeness, condition, the copy's standing, **Edit** and **View copy**. The cards form a responsive grid; on a phone the shelf sits beside the details.
+- **B, Collector Shelf**: every copy on one continuous shelf. Each model has its own plate directly under it, joined to the model by a notch, with the same details and actions.
+
+Both concepts:
+
+- keep every copy separate, never merged;
+- draw each copy's model under the hero's D15 rule: its own release's approved label, else a blank shell; a private game's copy is always blank; never IGDB art or another release's art;
+- say under each model that it is an illustration;
+- show "Copy 1 of 2" only between copies of the same release (the number follows creation order and can change);
+- keep **Add another copy** for the owner and **Add your copy** when no copy is owned;
+- show nothing to a visitor.
+
+Copy details and the edit page are not redesigned.
+
+## Forced-colors contrast (open)
+
+Under Playwright's emulated forced colors, axe reports color-contrast on the game page (the hero, Editions) and on Explore. The cause is not established. axe appears to compare the author text color with the forced canvas, but this has not been checked against a real Windows high-contrast theme. The findings are open for investigation in V5.7. The checks stay enabled, and each milestone records the findings with its accessibility results.
 
 ## V6 backlog from V5
 
@@ -126,3 +148,4 @@ Accepted at the V5.2b approval and deferred to V6. None blocks V5.
 - The size of a model standing alone (no artwork).
 - The scale of the model in the My Copy panel.
 - The attribution's typography and spacing.
+- Editions: an edition's model 10–15% larger (optional polish, accepted at the V5.4 approval).

@@ -1,0 +1,604 @@
+/*
+ * V5.5 My Copies prototypes (design route only, sample-data builds). Every rule is under .mcp-*,
+ * .mca-* (A, Collector Cards) or .mcb-* (B, Collector Shelf). Reuses the V2 wall (.open-shelf-wall)
+ * and board (.wood-board), the V4 plaster (.decor-wall) and the V3 GameMedia, unchanged.
+ *
+ * Model sizes: --u is the height of a model whose mixed-shelf height (--rel) is 1; a model is
+ * --u × --rel tall at its own proportions (--aspect), never wider than its place.
+ */
+
+.mcp {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mcp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.mcp-h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.mcp-h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.mcp-summary {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.mcp-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--primary) 72%, black);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+.mcp-add:hover {
+  background: color-mix(in oklab, var(--primary) 62%, black);
+}
+.mcp-add:focus-visible,
+.mcp-btn:focus-visible,
+.mcp-links a:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+/* --- The model ---------------------------------------------------------------------------------- */
+
+.mcp-model {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: min(calc(var(--u) * var(--rel) * var(--aspect)), 92%);
+}
+
+.mcp-item {
+  position: relative;
+  filter: drop-shadow(0 0 0.8px rgb(255 232 204 / 58%)) drop-shadow(0 0 12px rgb(139 92 246 / 16%)) drop-shadow(-6px 6px 9px rgb(0 0 0 / 50%));
+}
+
+.mcp-contact {
+  position: absolute;
+  inset-inline: 6%;
+  bottom: 0;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 80%);
+  filter: blur(3px);
+  transform: translateY(35%);
+}
+
+/* What the drawing is: an illustration of the format, never a photo of the collector's item. */
+.mcp-drawn {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+/* --- What every copy says ----------------------------------------------------------------------- */
+
+.mcp-title {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.mcp-dot {
+  color: var(--muted-foreground);
+}
+
+.mcp-edition {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+.mcp-edition[data-identified] {
+  color: var(--foreground);
+}
+.mcp-copyno {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.mcp-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.mcp-facts > div {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 3%);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mcp-facts dt,
+.mcp-facts dd {
+  display: inline;
+}
+.mcp-facts dt {
+  margin-right: 4px;
+  color: var(--muted-foreground);
+}
+.mcp-facts dt::after {
+  content: ":";
+}
+
+.mcp-missing {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.mcp-standing {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 1px solid rgb(245 158 11 / 40%);
+  border-radius: 6px;
+  background: rgb(245 158 11 / 10%);
+  font-size: 12px;
+}
+
+.mcp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.mcp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgb(139 92 246 / 45%);
+  border-radius: 9px;
+  background: rgb(139 92 246 / 14%);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: background-color 150ms, border-color 150ms;
+}
+.mcp-btn:hover {
+  background: rgb(139 92 246 / 26%);
+}
+.mcp-btn[data-variant="quiet"] {
+  border-color: rgb(255 255 255 / 14%);
+  background: transparent;
+}
+.mcp-btn[data-variant="quiet"]:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+/* --- The tab's foot: by release, and the collection's links -------------------------------------- */
+
+.mcp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+}
+.mcp-byrelease ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.mcp-byrelease-status {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.mcp-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.mcp-links a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 24px;
+  border-radius: 3px;
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+}
+
+/* --- A: Collector Cards ------------------------------------------------------------------------- */
+
+.mca-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 14px;
+}
+
+.mca-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 16px;
+  background: var(--card);
+  transition: border-color 150ms;
+}
+.mca-card:hover,
+.mca-card:focus-within {
+  border-color: rgb(139 92 246 / 45%);
+}
+
+.mca-stage.open-shelf-wall {
+  --u: 120px;
+  --pad: 14px;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 18px var(--pad) 0;
+  border-radius: 0;
+}
+
+.mca-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 60% at 50% 74%, rgb(139 92 246 / 18%), transparent 74%),
+    radial-gradient(56% 70% at 50% 18%, rgb(255 200 140 / 9%), transparent 74%);
+}
+
+.mca-display {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: calc(var(--u) * 1.22);
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+}
+
+.mca-board {
+  position: relative;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pad));
+}
+
+.mca-pool {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: 70%;
+  height: var(--board-top);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 196 130 / 30%), transparent 78%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.mca-stage .mcp-drawn {
+  position: relative;
+  z-index: 2;
+  padding: 7px 0 9px;
+  text-align: center;
+}
+
+.mca-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 14px;
+}
+
+/* Phones: the cabinet beside the copy's details, so a card stays short. */
+@media (max-width: 639px) {
+  .mca-card {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  }
+  .mca-stage.open-shelf-wall {
+    --u: 92px;
+    --pad: 8px;
+    justify-content: flex-end;
+    padding-top: 12px;
+  }
+  .mca-stage .mcp-drawn {
+    padding-bottom: 8px;
+    font-size: 10px;
+  }
+  .mca-body {
+    padding: 10px 11px 11px;
+  }
+  .mca-body .mcp-title {
+    font-size: 14px;
+  }
+}
+@media (max-width: 359px) {
+  .mca-body .mcp-actions {
+    flex-direction: column;
+  }
+  .mca-body .mcp-btn {
+    width: 100%;
+  }
+}
+
+.mca-empty {
+  padding: 20px;
+  border: 1px dashed rgb(255 255 255 / 16%);
+  border-radius: 16px;
+}
+.mca-empty .mcp-empty-board {
+  display: none;
+}
+
+/* --- B: Collector Shelf ------------------------------------------------------------------------- */
+
+.mcb-wall.open-shelf-wall {
+  --u: 112px;
+  container: mcb / inline-size;
+  padding: 22px var(--overhang) 24px;
+}
+
+.mcb-list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+  row-gap: 28px;
+}
+
+.mcb-bay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mcb-stage {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: calc(var(--u) * 1.22);
+  margin-bottom: calc(-1 * var(--board-top) * var(--sink));
+  padding-inline: 10px;
+}
+
+/* The light pooled on the board in front of each copy (in the stage, so the next bay's board never covers it). */
+.mcb-stage::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  bottom: calc(-1 * var(--board-top) * (1 - var(--sink)));
+  left: 50%;
+  width: 78%;
+  height: var(--board-top);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 196 130 / 28%), transparent 78%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+.mcb-bay:hover .mcb-stage::before,
+.mcb-bay:focus-within .mcb-stage::before {
+  background: radial-gradient(50% 100% at 50% 0%, rgb(255 210 150 / 48%), transparent 80%);
+}
+
+/* One board per row, across the whole wall: every bay's board runs past both of its sides, the wall
+   clips it, and the row's boards coincide. */
+.mcb-board {
+  position: relative;
+  z-index: 1;
+  height: var(--board);
+}
+.mcb-board .wood-board {
+  position: absolute;
+  top: 0;
+  right: -100vw;
+  left: -100vw;
+}
+.mcb-pool {
+  display: none;
+}
+
+/* The copy's plate, pinned to the board under its model. */
+.mcb-plate {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  margin: 14px 7px 0;
+  padding: 10px 11px 11px;
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 12px;
+  background: rgb(18 14 22 / 90%);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 35%);
+  transition: border-color 150ms;
+}
+.mcb-plate::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid rgb(255 255 255 / 9%);
+  border-left: 1px solid rgb(255 255 255 / 9%);
+  background: rgb(18 14 22);
+  transform: translateX(-50%) rotate(45deg);
+}
+.mcb-bay:hover .mcb-plate,
+.mcb-bay:focus-within .mcb-plate,
+.mcb-bay:hover .mcb-plate::before,
+.mcb-bay:focus-within .mcb-plate::before {
+  border-color: rgb(139 92 246 / 55%);
+}
+.mcb-plate .mcp-title {
+  font-size: 14px;
+}
+.mcb-plate .mcp-drawn {
+  margin-top: 1px;
+}
+
+@container mcb (max-width: 560px) {
+  .mcb-wall.open-shelf-wall,
+  .mcb-list {
+    --u: 78px;
+  }
+  .mcb-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+    row-gap: 22px;
+  }
+  .mcb-stage {
+    padding-inline: 6px;
+  }
+  .mcb-plate {
+    margin-inline: 4px;
+    padding: 9px;
+  }
+  .mcb-plate .mcp-actions {
+    flex-direction: column;
+  }
+  .mcb-plate .mcp-btn {
+    width: 100%;
+  }
+}
+
+.mcb-empty {
+  display: flex;
+  flex-direction: column;
+}
+.mcb-empty .mcp-empty-body {
+  position: relative;
+  z-index: 2;
+  padding-bottom: 18px;
+}
+.mcb-empty .mcp-empty-board {
+  position: relative;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--overhang));
+}
+.mcp-empty-body .mcp-add {
+  margin-top: 12px;
+}
+
+/* --- Phones: touch targets ---------------------------------------------------------------------- */
+
+@media (max-width: 639px) {
+  .mcp-btn,
+  .mcp-add {
+    min-height: 44px;
+  }
+  .mcp-links a {
+    padding-block: 6px;
+  }
+}
+
+/* --- The prototype's own navigation -------------------------------------------------------------- */
+
+.mcp-proto-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 48px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.mcp-proto-nav a {
+  color: var(--primary-text);
+  text-underline-offset: 3px;
+}
+.mcp-proto-nav a[aria-current] {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* --- Preferences -------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .mcp-btn,
+  .mca-card,
+  .mcb-plate,
+  .mcb-stage::before {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mca-light,
+  .mca-pool,
+  .mcb-stage::before,
+  .mcb-wall .decor-wall {
+    display: none;
+  }
+  .mca-card,
+  .mcb-plate,
+  .mca-empty {
+    border: 1px solid CanvasText;
+  }
+  .mcb-plate::before {
+    display: none;
+  }
+  .mcp-btn,
+  .mcp-add {
+    border: 1px solid ButtonText;
+  }
+  .mcp-model {
+    forced-color-adjust: none;
+  }
+}
+
+/* The narrowest phones: one bay per row, so a plate is as wide as the wall. */
+@container mcb (max-width: 340px) {
+  .mcb-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mcb-plate .mcp-actions {
+    flex-direction: row;
+  }
+  .mcb-plate .mcp-btn {
+    width: auto;
+    flex: 1;
+  }
+}
