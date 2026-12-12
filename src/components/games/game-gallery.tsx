@@ -8,6 +8,9 @@ import type { GalleryItem } from "@/features/media/gallery";
 import { viewerMaxWidth } from "@/features/media/gallery";
 import { cn } from "@/lib/utils";
 
+// V5.6b: the Overview's card surface and title (.gov-card, .gov-title), so both tabs read as one page.
+import "./game-overview.css";
+
 // Game Details 2.0, Phase 3: the Gallery. Every image whole, in its own proportions: thumbnails sit
 // in frames of one shape on a dark matte, never cropped or stretched; the viewer shows an image as
 // large as the screen allows, but never far beyond its original size. Each image keeps its source
@@ -98,16 +101,16 @@ function Thumbnail({ item, index, total, failed, onFail, onOpen, buttonRef }: { 
 
 function Group({ id, title, note, items, offset, total, failed, onFail, onOpen, refs }: { id: string; title: string; note?: ReactNode; items: GalleryItem[]; offset: number; total: number; failed: Set<string>; onFail: (id: string) => void; onOpen: (index: number) => void; refs: RefObject<(HTMLButtonElement | null)[]> }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    <section aria-labelledby={id} className="gov-card flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={id} className="text-xl font-semibold text-white">
-          {title} <span className="text-base font-normal text-muted-foreground">({items.length})</span>
+        <h2 id={id} className="gov-title">
+          {title} <span className="text-sm font-normal text-muted-foreground tabular-nums">({items.length})</span>
         </h2>
         {note}
       </div>
-      <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
         {items.map((item, i) => (
-          <li key={item.id} className="flex min-w-0 flex-col gap-1.5" data-gallery-item={item.source} {...(item.source === "igdb" ? { "data-screenshot": "igdb" } : { "data-photo": "registry" })}>
+          <li key={item.id} className="flex min-w-0 flex-col gap-1.5" data-gallery-item={item.source} data-gallery-index={offset + i} {...(item.source === "igdb" ? { "data-screenshot": "igdb" } : { "data-photo": "registry" })}>
             <Thumbnail
               item={item}
               index={offset + i}
@@ -196,7 +199,7 @@ export function GameGallery({ title, items, igdbUrl }: { title: string; items: G
   const fail = (id: string) => setFailed((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
 
   return (
-    <div className="flex flex-col gap-8" data-gallery="">
+    <div className="flex flex-col gap-[18px]" data-gallery="">
       {photos.length ? (
         <Group id="gallery-photos" title="Photos" items={photos} offset={0} total={items.length} failed={failed} onFail={fail} onOpen={show} refs={thumbs} />
       ) : null}

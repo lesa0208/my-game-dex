@@ -68,7 +68,8 @@ export function GameTabs({ tabs }: { tabs: GameTab[] }) {
       const id = link?.getAttribute("href")?.slice(1) ?? "";
       if (!link || !known.has(id) || link.closest("[role=tablist]")) return;
       event.preventDefault();
-      setChosen(id);
+      // V5.6b: the tab follows the address's new hash alone, not a remembered choice, so the back
+      // button returns to the tab the link was followed from (Overview's screenshots → Gallery → back).
       if (window.location.hash.slice(1) !== id) {
         internal.current = true;
         window.history.pushState(window.history.state, "", `#${id}`);

@@ -140,7 +140,23 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
     : { href: fastAddHref(picker.game.slug, { platform: platformSlug }), label: "Add step by step" };
 
   const tabs: GameTab[] = [
-    { id: "overview", label: "Overview", content: <OverviewTab game={picker.game} overview={overview} summary={summary} provider={provider} wikidata={wikidata} credits={credits} /> },
+    {
+      id: "overview",
+      label: "Overview",
+      content: (
+        <OverviewTab
+          game={picker.game}
+          overview={overview}
+          summary={summary}
+          provider={provider}
+          wikidata={wikidata}
+          credits={credits}
+          platform={platformSlug}
+          // V5.6b: the Gallery's own screenshots (IGDB's, where they fit the platform), never a photo of a release.
+          screenshots={{ items: galleryList.filter((i) => i.source === "igdb"), offset: galleryList.filter((i) => i.source !== "igdb").length, total: galleryList.length }}
+        />
+      ),
+    },
     // UX-2: "Editions", only when the game has published physical editions. The tab keeps its id,
     // so links to #releases still open it.
     ...(overview.releaseCount

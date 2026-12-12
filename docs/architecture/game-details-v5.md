@@ -11,12 +11,12 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.4 | Editions: the approved V5.2b display integrated (see [below](#v54-editions)) | approved; the Editions layout stays as it is (cc88856) |
 | V5.5 | My Copies: two isolated prototypes, A (Collector Cards) and B (Collector Shelf), on `/design/my-copies` (see [below](#v55-my-copies-prototypes)) | approved: A, Collector Cards, on desktop, tablet and phone (ea24cb0); B recorded for V6 |
 | V5.5b | Collector Cards integrated in the real My Copies tab (see [below](#v55b-collector-cards)) | approved (3334797); the longer phone section for many copies accepted |
-| V5.6 | Collection and wishlist actions: one action hierarchy across the hero, Editions and My Copies, and a compact Your wishlist section (see [below](#v56-collection-and-wishlist-actions)) | awaiting visual and functional review |
-| V5.6b | Overview and Gallery presentation review: the V5.2 A2 Overview layout, not yet integrated | not started |
-| V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)); the shared button's transitions under reduced motion; the forced-colors contrast findings (see [below](#forced-colors-contrast-open)) | not started |
+| V5.6 | Collection and wishlist actions: one action hierarchy across the hero, Editions and My Copies, and a compact Your wishlist section (see [below](#v56-collection-and-wishlist-actions)) | approved (2257eab): the action hierarchy, the ownership and exact-edition distinctions, the compact Your wishlist section, the A2/M2 hero kept |
+| V5.6b | Overview and Gallery presentation: the V5.2 A2 Overview layout integrated, the Gallery aligned (see [below](#v56b-overview-and-gallery)) | awaiting visual review |
+| V5.7 | Responsive and accessibility integration: the open items [below](#open-for-v57) | not started |
 | V5.8 | (to be briefed) | not started |
 
-V5.6 (collection and wishlist actions) follows the V5.5b approval; V5.6b, V5.7, V5.8 and V6 follow. The Overview tab's organization, prototyped in V5.2 (A2), is not yet integrated. It is the separate V5 task V5.6b, not deferred to V6, and V5.6 does not change Overview or Gallery.
+V5.6b (Overview and Gallery) follows the V5.6 approval and is the last major visual step of V5; V5.7 (responsive and accessibility integration), V5.8 and V6 follow.
 
 ## V5.3: the hero
 
@@ -222,6 +222,64 @@ The rules stay: owning doesn't stop a wish; adding or removing a copy doesn't to
 ### Test updates
 
 - `app:physical-releases-checks`: the owned North American card's add now reads "Add another copy" (its accessible name too). The check also confirms that an edition not owned still reads "Add to collection".
+
+## V5.6b: Overview and Gallery
+
+The Overview tab takes the approved V5.2 A2 organization (`src/components/games/game-overview.tsx`, styles in `game-overview.css`, `.gov-*`). The Gallery keeps its behaviour and takes the same card surface. The hero, Editions, My Copies and the V5.6 actions are unchanged.
+
+### Layout
+
+| Width | Layout |
+| --- | --- |
+| From 1280px, with a description or screenshots | Two columns (1.4 : 1). Main: About the Game, then Screenshots. Secondary: Game Details, then Available Platforms |
+| From 768px to 1279px | One column: About the Game, Screenshots, then Game Details and Available Platforms side by side where both fit (20rem each) |
+| Below 768px | One column in reading order: About the Game, Screenshots, Game Details, Available Platforms |
+| No description and no screenshots | No main column: Game Details and Available Platforms share the width |
+| More than six platforms | Available Platforms takes the tab's full width below the rest, in columns (15.5rem each); no system is hidden |
+
+Every section is a card (the V5 dark surface, a quiet border, 16px corners); no shelf or board inside them. The tab has one h2 per card; only Game Details' source groups are h3.
+
+### About the Game
+
+The existing description (the catalog's, else IGDB's, credited "Description from IGDB.com"), shown once on the page and never in the hero. Blank-line paragraphs become paragraphs; single line breaks are kept. At most 36em wide (about 75 characters a line), line height 1.7. Without a description the card is absent, never "No description".
+
+### Screenshots
+
+The Gallery's own IGDB screenshots (the ones that fit the page's platform, the existing rule), never a registry photo of a release. Up to four, in the Gallery's frame (16:10, the image whole on a dark matte, `object-fit: contain`): 2 columns on a phone, 4 from 640px. "See all N in the Gallery" ("See it in the Gallery" for one) and each frame lead to the Gallery tab; a frame also moves focus to that screenshot's frame in the Gallery (`data-gallery-index`), one Enter from the viewer. Credited "Game screenshots from IGDB.com, not tied to a platform or release." No screenshots: no card.
+
+### Game Details
+
+One card, "Game Details". Inside it each source keeps its own group and heading, never mixed (the Phase 2 rule): **My Game Dex catalog** (first released, the full date; type; regions; other titles), then **From IGDB** (developers, publishers, genres, themes, platforms listed, IGDB's own date where it differs), then **From Wikidata** (only for the fields IGDB lacks). Each external group keeps its note (about the game as a whole, verifying no release, region or edition) and its credit link. Long lists keep the existing "Show all N" disclosure. Nothing is invented.
+
+The hero keeps its summary (the year, up to two developers, one publisher, up to three genres). Game Details is the full, credited record. The full first-release date appears only here.
+
+### Available Platforms
+
+"Available Platforms" ("Available Platform" for one): each platform with its console art and full name, its edition count where the game has editions ("See editions" below), nothing about editions where it has none. Each row is a link to the page on that platform (`?platform=<slug>`, no release: V5.3's rule, as the hero's selector), 44px tall, with a visible focus ring. The platform shown carries `aria-current`, a violet fill and the word "Selected" (an outline in forced colors). With one platform the row is plain text, not a link to the same page. Nothing is said about ownership.
+
+### Gallery
+
+Audited: grid (2, 3 and 4 columns at phone, 768 and 1024px), one frame shape (16:10), whole images, the viewer (arrows, Escape, focus back to the last image's frame, a safe "not available" state), labels ("Screenshot 3, 3 of 8: open larger"), IGDB's credit, and no tab without images. All of it is kept. Changed: each group is a V5 card with the Overview's card title, slightly tighter gaps, and `data-gallery-index` on each frame.
+
+### Navigation
+
+A link into a tab from the page (the screenshots' "See all", "See editions", the hero's links) now leaves the tab to the address's hash alone. The back button therefore returns to the tab the link was followed from: Overview's screenshots → Gallery → back → Overview. Before, the tabs remembered the linked tab and stayed on it.
+
+### Test updates
+
+- `app:game-page-checks`: "the catalog's details and IGDB's side by side" required the two panels' tops to align. In the A2 card they are consecutive groups, so the check now requires the catalog's group followed by IGDB's inside the Game Details card, each under its own heading. Its source headings, notes, credit link, "Show all 4" disclosure and the "no genres outside IGDB's" rule are checked as before.
+
+## Open for V5.7
+
+Carried forward, not addressed in V5.6b:
+
+- The forced-colors findings on the hero, navigation and Explore (see [below](#forced-colors-contrast-open)).
+- A proper HTTP 404 for a nonexistent game (see [above](#unknown-games-soft-404)).
+- The shared button's transitions under reduced motion.
+- My Copy's "View copy" button alignment at 320px.
+- Too little separation between the Wishlist and More controls on some narrow layouts.
+- Too much vertical space between the phone hero's actions, its status lines and the My Copy panel.
+- Long platform names taking too much height at 320px (the hero).
 
 ## Forced-colors contrast (open)
 
