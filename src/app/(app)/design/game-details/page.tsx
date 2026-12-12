@@ -11,6 +11,7 @@ import { ReleaseOwned } from "@/components/games/release-ownership";
 import { Breadcrumbs } from "@/components/shelf/shelf-parts";
 import { GameWishlist, GameWishlistSkeleton, WantRelease } from "@/components/wishlist/game-wishlist";
 import { isSeedDataEnabled } from "@/config/features";
+import { fastAddHref } from "@/features/collection/fast-add";
 
 import { loadGameForPrototype, type PrototypeGame, showcaseModel } from "./data";
 import { EditionsRefined } from "./editions-refined";
@@ -180,7 +181,7 @@ function ConceptView({ game, concept, hrefFor, returnPath }: { game: PrototypeGa
   const model = showcaseModel(game);
   const actions = (
     <Suspense fallback={<HeroActionsSkeleton />}>
-      <HeroActions game={{ id: g.id, slug: g.slug, title: g.title }} platform={game.platformSlug} returnPath={returnPath} autoOpen={null} />
+      <HeroActions game={{ id: g.id, slug: g.slug, title: g.title }} platform={game.platform} release={null} stepByStep={{ href: fastAddHref(g.slug, { platform: game.platformSlug }), label: "Add step by step" }} returnPath={returnPath} autoOpen={null} />
     </Suspense>
   );
   const selector = <PlatformSelector game={game} max={concept === "b" ? 4 : 3} hrefFor={hrefFor} />;
@@ -253,7 +254,7 @@ function RefinedView({ game, shelf, mobile, hrefFor, returnPath }: { game: Proto
           <div className="gdx-area-act gdr-area-act">
             <div className="gdx-actions">
               <Suspense fallback={<HeroActionsSkeleton />}>
-                <HeroActions game={{ id: g.id, slug: g.slug, title: g.title }} platform={game.platformSlug} returnPath={returnPath} autoOpen={null} />
+                <HeroActions game={{ id: g.id, slug: g.slug, title: g.title }} platform={game.platform} release={null} stepByStep={{ href: fastAddHref(g.slug, { platform: game.platformSlug }), label: "Add step by step" }} returnPath={returnPath} autoOpen={null} />
               </Suspense>
             </div>
             <GameFacts game={game} />

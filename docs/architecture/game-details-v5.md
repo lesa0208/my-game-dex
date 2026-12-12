@@ -10,12 +10,13 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.3 | A2 and M2 integrated on the real game page; the V5.1 defects fixed | approved: A2 Continuous Shelf, M2 on a phone (1e90a9a) |
 | V5.4 | Editions: the approved V5.2b display integrated (see [below](#v54-editions)) | approved; the Editions layout stays as it is (cc88856) |
 | V5.5 | My Copies: two isolated prototypes, A (Collector Cards) and B (Collector Shelf), on `/design/my-copies` (see [below](#v55-my-copies-prototypes)) | approved: A, Collector Cards, on desktop, tablet and phone (ea24cb0); B recorded for V6 |
-| V5.5b | Collector Cards integrated in the real My Copies tab (see [below](#v55b-collector-cards)) | awaiting visual review |
-| V5.6 | (to be briefed) | not started |
+| V5.5b | Collector Cards integrated in the real My Copies tab (see [below](#v55b-collector-cards)) | approved (3334797); the longer phone section for many copies accepted |
+| V5.6 | Collection and wishlist actions: one action hierarchy across the hero, Editions and My Copies, and a compact Your wishlist section (see [below](#v56-collection-and-wishlist-actions)) | awaiting visual and functional review |
+| V5.6b | Overview and Gallery presentation review: the V5.2 A2 Overview layout, not yet integrated | not started |
 | V5.7 | A real 404 for an unknown game (see [below](#unknown-games-soft-404)); the shared button's transitions under reduced motion; the forced-colors contrast findings (see [below](#forced-colors-contrast-open)) | not started |
 | V5.8 | (to be briefed) | not started |
 
-V5.6 (wishlist and collection actions) starts after V5.5b is approved; V5.7, V5.8 and V6 follow. The Overview tab's organization, prototyped in V5.2, is to be reviewed later in V5; V5.3 and V5.4 leave Overview as it is.
+V5.6 (collection and wishlist actions) follows the V5.5b approval; V5.6b, V5.7, V5.8 and V6 follow. The Overview tab's organization, prototyped in V5.2 (A2), is not yet integrated. It is the separate V5 task V5.6b, not deferred to V6, and V5.6 does not change Overview or Gallery.
 
 ## V5.3: the hero
 
@@ -151,6 +152,76 @@ The approved concept A replaces the copy list in the real My Copies tab (`GameCo
 - **The tab's width.** The cards use the tab's full width; the Wishlist card stays under them, unchanged, at its own width (it was the whole tab's width limit before).
 - **D15.** The copy's model follows `copyLabel` exactly as before: its own release's approved label on its own shell, else blank, a private game's always blank, the neutral shape for a format without a model. Never the game's artwork.
 
+**Decision (V5.5b review).** Approved after review at all six widths. The longer My Copies section on a phone, for collectors with many copies, is accepted. The Collector Cards stay as they are for the rest of V5: no further compact mode, and the Collector Shelf (B) stays in the V6 backlog.
+
+
+## V5.6: collection and wishlist actions
+
+One action hierarchy for the game page. The hero keeps the approved A2/M2 layout and its My Copy panel; Editions and the Collector Cards keep theirs. No business rule, form or flow changes: the quick add, the step-by-step add, the copy pages, the wishlist forms (`AddWishForm`, `WantReleaseForm`, the entry page) and their server actions are the existing ones.
+
+### What the page is about
+
+The hero speaks for what the page shows: its platform, or one exact edition when `?release=` chooses one. `heroScope` (in `game-sections.tsx`) and `wishCovers` (in `features/wishlist/format.ts`) decide it, the same way for the hero and the Your wishlist section.
+
+- **Owned here.** With an edition chosen, only copies of that edition count: owning another edition, or a copy whose edition isn't identified, is never said as owning this one.
+- **Wanted here.** A wish covers the page when it wants any version, or this platform. With an edition chosen, a region wish must match its region and an exact wish must be that edition. A wish for another edition, platform or region never covers it. An entry whose record left the catalog covers nothing.
+
+### Collection actions
+
+| Where | Action | Says | Goes to |
+| --- | --- | --- | --- |
+| Hero, not owned here | Add to Collection | (primary) | The quick add, the page's platform chosen |
+| Hero, owned here | In your collection | (status, secondary) | My Collection, filtered to the game and platform (UX-7, unchanged) |
+| Hero, owned here | **Add another copy** (new) | | The same quick add: a further copy without a menu |
+| Hero, More | Add step by step / **Add this edition step by step** | | The step-by-step add on the page's platform, with the chosen edition when there is one. V5.6 keeps it once the game is owned (UX-7 hid it) |
+| Hero, My Copy | Edit, View copy, Manage all copies | | Unchanged (V5.3) |
+| Editions card | Add to collection, or **Add another copy** once that edition is owned | | The exact-release add, unchanged |
+| My Copies | Add another copy, Add your copy, Edit, View copy | | Unchanged (V5.5b) |
+
+Under the hero's actions, one quiet status line says what the page's edition is to the collector when it isn't obvious:
+
+- "You own 2 copies of this edition."
+- "You own 3 copies on SNES, none of this edition."
+- "You own 1 copy on SNES whose exact edition isn't identified."
+- "In your collection on PS1."
+
+When an edition is chosen and not owned, the primary action is Add to Collection again. A copy just added there isn't shown as owned until the page's own read says so, because the quick add may record another edition.
+
+### Wishlist actions
+
+- **Hero Wishlist.**
+  - No wish: adds any version, as before.
+  - One any-version wish: toggles it, as before.
+  - Any other case (several wishes, or one that isn't any version): the button no longer removes a wish it can't name. It shows the count ("Wishlisted 4"), filled only when a wish covers the page ("Wishlist 1" for a Game Boy edition wanted on the SNES page). It opens My Copies at Your wishlist, with focus on its heading.
+  - A status line names the state:
+    - "This edition is on your wishlist."
+    - "This edition matches your wish: SNES · any region."
+    - "This edition isn't on your wishlist. You want another version."
+    - "On your wishlist: 2 wishes for this platform. 1 wish for other versions."
+    - "Not wanted on SNES. You want another version."
+- **More → Wishlist options…** opens the section with its add form open, with focus on the form's summary.
+- **Editions card.** Want this edition, unchanged, an exact toggle per edition. It now follows changes made elsewhere on the page (the hero, the form) instead of staying as first rendered.
+
+### Your wishlist (compact)
+
+Below the Collector Cards, at its own width.
+
+- **No wishes:** "This game isn't on your wishlist." and **Add to wishlist**.
+- **With wishes:** "N wishes for this game, each kept on its own", then one row per entry:
+  - the level as a chip (Any version, Platform, Platform and region, Exact edition);
+  - what it wants (`targetLine`);
+  - its priority (High marked) and minimum completeness, and "With a note" when it has one;
+  - **View or edit**, where it is changed or removed, each entry on its own.
+- **With an edition chosen:** one line says whether that edition is on the wishlist exactly, wanted through a broader wish (named), or not on it.
+- **The add form** is the existing `AddWishForm`, folded in a disclosure until asked for ("Add to wishlist", or "Want another version"). All four levels, priority, completeness and note are as before. Before V5.6 it was open on every page with no wish: 577 px of form at 1440.
+- **The link** to the whole wishlist stays.
+- **Visitors** see the sign-in line only.
+
+The rules stay: owning doesn't stop a wish; adding or removing a copy doesn't touch the wishlist; removing a wish doesn't touch the collection; a duplicate target is refused as "Already on your wishlist" with a link to it. All of this is checked against the database.
+
+### Test updates
+
+- `app:physical-releases-checks`: the owned North American card's add now reads "Add another copy" (its accessible name too). The check also confirms that an edition not owned still reads "Add to collection".
 
 ## Forced-colors contrast (open)
 

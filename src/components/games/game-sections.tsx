@@ -1,16 +1,19 @@
-import { Eye, Library, Pencil } from "lucide-react";
+import { Eye, Heart, Library, Pencil } from "lucide-react";
 import Link from "next/link";
 
-import { ResultActions } from "@/components/explore/result-actions";
+import { type ExploreViewer, ResultActions } from "@/components/explore/result-actions";
 import { GameMedia } from "@/components/shelf/game-media";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentViewer } from "@/features/account/queries";
 import { signInHref } from "@/features/auth/redirect";
 import { getMyGameOwnership } from "@/features/collection/queries";
-import { getExploreContext } from "@/features/explore/context";
+import type { GameOwnership } from "@/features/collection/types";
 import type { ShelfItem } from "@/features/shelf/browse";
 import { getMyCopiesOfGame } from "@/features/shelf/collection";
+import { levelOf, targetLine, wishCovers } from "@/features/wishlist/format";
+import { getMyWishlistForGame } from "@/features/wishlist/queries";
+import type { WishlistItem } from "@/features/wishlist/types";
 
 import { HeroMore } from "./hero-more";
 
@@ -31,48 +34,121 @@ import { HeroMore } from "./hero-more";
 export async function HeroActions({
   game,
   platform,
+  release,
+  stepByStep,
   returnPath,
   autoOpen,
 }: {
   game: { id: string; slug: string; title: string };
-  platform: string | null;
+  platform: { slug: string; shortName: string } | null;
+  /** V5.6: the edition the page shows (`?release=`), when one is chosen. */
+  release: { id: string; regionCode: string } | null;
+  /** The step-by-step add: the page's platform, and its edition when one is chosen. */
+  stepByStep: { href: string; label: string };
   returnPath: string;
   autoOpen: "add" | "wish" | null;
 }) {
-  const { viewer, owned, wished, wishCounts } = await getExploreContext([game.id]);
-  const copies = owned.get(game.id) ?? 0;
-  // The page's platform decides: copies on it, by the game's ownership by platform.
-  const ownership = platform && copies ? await getMyGameOwnership(game.id).catch(() => null) : null;
-  const onPlatform = ownership ? ownership.entries.filter((e) => e.platform.slug === platform) : [];
-  const here = !platform ? copies : ownership ? onPlatform.reduce((sum, e) => sum + e.count, 0) : copies;
-  const elsewhere = platform && ownership && !here ? [...new Set(ownership.entries.map((e) => e.platform.short_name))] : [];
-  const ownedHref = `/collection?q=${encodeURIComponent(game.title)}${platform && here ? `&platform=${encodeURIComponent(platform)}` : ""}`;
+  const who = await getCurrentViewer().catch(() => null);
+  const viewer: ExploreViewer = !who ? "signed_out" : !who.handle ? "needs_handle" : !who.isActive ? "inactive" : "ready";
+  const ready = viewer === "ready" || viewer === "inactive";
+  const [ownership, wishes] = ready ? await Promise.all([getMyGameOwnership(game.id).catch(() => null), getMyWishlistForGame(game.id)]) : [null, null];
+  const scope = heroScope(ownership, wishes ?? [], platform, release);
+  const ownedHref = `/collection?q=${encodeURIComponent(game.title)}${platform && scope.onPlatform ? `&platform=${encodeURIComponent(platform.slug)}` : ""}`;
+  // The toggle speaks only for one "any version" wish; anything else opens the page's list of wishes.
+  const single = wishes?.length === 1 && levelOf(wishes[0]) === "game" && wishes[0].state === "available" ? wishes[0].id : null;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <div className="flex max-w-lg items-start gap-2">
         <div className="min-w-0 flex-1">
           <ResultActions
             game={game}
             viewer={viewer}
-            presetPlatform={platform}
-            owned={here}
-            wishId={wished.get(game.id) ?? null}
-            wishCount={wishCounts.get(game.id) ?? 0}
+            presetPlatform={platform?.slug ?? null}
+            owned={scope.here}
+            wishId={single}
+            wishCount={wishes?.length ?? 0}
             ownedHref={ownedHref}
             returnPath={returnPath}
             autoOpen={autoOpen}
+            addAnother
+            optimisticOwned={!release}
+            wishPanel={wishes ? { count: wishes.length, covers: scope.covered.length > 0 } : undefined}
           />
         </div>
-        <HeroMore stepByStepHref={here ? null : `/games/${game.slug}/add${platform ? `?platform=${encodeURIComponent(platform)}` : ""}`} title={game.title} />
+        <HeroMore stepByStepHref={stepByStep.href} stepByStepLabel={stepByStep.label} title={game.title} />
       </div>
-      {elsewhere.length ? (
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-owned-elsewhere="">
-          <Library aria-hidden="true" className="size-3.5" />
-          In your collection on {elsewhere.join(", ")}.
+      {scope.lines.length ? (
+        <p className="flex max-w-lg flex-col gap-1 text-xs text-muted-foreground" data-hero-status="">
+          {scope.lines.map((line) => (
+            <span key={line.key} className="flex items-start gap-1.5" data-hero-line={line.key} {...(line.key === "elsewhere" ? { "data-owned-elsewhere": "" } : {})}>
+              {line.icon === "heart" ? <Heart aria-hidden="true" className="mt-px size-3.5 shrink-0" /> : <Library aria-hidden="true" className="mt-px size-3.5 shrink-0" />}
+              <span>{line.text}</span>
+            </span>
+          ))}
         </p>
       ) : null}
     </div>
   );
+}
+
+const copiesText = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "copy" : "copies"}`;
+
+/**
+ * V5.6: what the hero says the collector owns and wants, for what the page shows: the platform, or one
+ * exact edition when one is chosen. Owning another edition (or platform) is never said as owning this
+ * one, and a wish for another edition never makes this one "wishlisted". A wish covers the page when
+ * it wants any version, or this platform (with this region, or this exact edition, when an edition is
+ * chosen); with no edition chosen, a wish for one edition on this platform covers the platform page.
+ */
+export function heroScope(
+  ownership: Pick<GameOwnership, "copies" | "entries"> | null,
+  wishes: readonly WishlistItem[],
+  platform: { slug: string; shortName: string } | null,
+  release: { id: string; regionCode: string } | null,
+) {
+  const entries = ownership?.entries ?? [];
+  const total = ownership?.copies ?? 0;
+  const onPlatform = platform ? entries.filter((e) => e.platform.slug === platform.slug).reduce((sum, e) => sum + e.count, 0) : total;
+  const ofRelease = release ? entries.filter((e) => e.release_id === release.id).reduce((sum, e) => sum + e.count, 0) : 0;
+  const here = release ? ofRelease : onPlatform;
+  const lines: { key: string; icon: "library" | "heart"; text: string }[] = [];
+  // A copy whose exact edition isn't identified may be this one: said as such, never as "none of this edition".
+  const unidentified = platform ? entries.filter((e) => e.platform.slug === platform.slug && e.release_id === null).reduce((sum, e) => sum + e.count, 0) : 0;
+  if (release && ofRelease) lines.push({ key: "edition-owned", icon: "library", text: `You own ${copiesText(ofRelease)} of this edition.` });
+  else if (release && onPlatform && platform) {
+    const others = onPlatform - unidentified;
+    const text = !unidentified
+      ? `You own ${copiesText(onPlatform)} on ${platform.shortName}, none of this edition.`
+      : !others
+        ? `You own ${copiesText(onPlatform)} on ${platform.shortName} whose exact edition isn't identified.`
+        : `You own ${copiesText(onPlatform)} on ${platform.shortName}: none of this edition, ${unidentified.toLocaleString("en")} not identified.`;
+    lines.push({ key: "edition-not-owned", icon: "library", text });
+  }
+  else if (platform && !onPlatform && total) lines.push({ key: "elsewhere", icon: "library", text: `In your collection on ${[...new Set(entries.map((e) => e.platform.short_name))].join(", ")}.` });
+
+  const covered = wishes.filter((w) => wishCovers(w, { platform: platform?.slug ?? null, release }));
+  // One "any version" wish: the Wishlisted toggle already says it all.
+  const onlyAny = wishes.length === 1 && levelOf(wishes[0]) === "game";
+  if (wishes.length && !onlyAny) {
+    const exact = release ? covered.find((w) => levelOf(w) === "release") : null;
+    const other = wishes.length - covered.length;
+    const count = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "wish" : "wishes"}`;
+    let text: string;
+    if (release) {
+      text = exact
+        ? "This edition is on your wishlist."
+        : covered.length
+          ? `This edition matches your wish: ${targetLine(covered[0])}.`
+          : `This edition isn't on your wishlist. You want ${other === 1 ? "another version" : `${other} other versions`}.`;
+    } else if (covered.length) {
+      text = covered.length === 1 ? `On your wishlist: ${targetLine(covered[0])}.` : `On your wishlist: ${count(covered.length)} for this ${platform ? "platform" : "game"}.`;
+      if (other) text += ` ${count(other)} for other versions.`;
+    } else {
+      text = `Not wanted on ${platform?.shortName ?? "this platform"}. You want ${other === 1 ? "another version" : `${other} other versions`}.`;
+    }
+    lines.push({ key: "wish", icon: "heart", text });
+  }
+  return { here, onPlatform, lines, covered };
 }
 
 export function HeroActionsSkeleton() {

@@ -2,18 +2,23 @@
 
 import { Heart, ListChecks, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { showGameWishlist } from "@/components/wishlist/show-wishlist";
 
 /**
- * M17b: the hero's "More" menu. "Wishlist options…" opens the My Copies tab at the
- * wishlist panel (a platform, a region or one release, priority and note), on demand
- * rather than as a form beside the game; "Add step by step" opens the step-by-step add (UX-7:
- * not once the game is owned on this platform: more copies are added from My Collection).
+ * M17b: the hero's "More" menu. "Wishlist options…" opens the My Copies tab at the Your wishlist
+ * section with its add form open (a platform, a region or one edition, priority, completeness and
+ * note). "Add step by step" opens the step-by-step add on the page's platform, with the page's
+ * edition chosen when there is one. V5.6: it stays once the game is owned (UX-7 hid it then), so the
+ * step-by-step flow is always one menu away; the hero's "Add another copy" is the quick add.
  * Nothing here adds or wishes by itself.
  */
-export function HeroMore({ stepByStepHref, title }: { stepByStepHref: string | null; title: string }) {
+export function HeroMore({ stepByStepHref, stepByStepLabel, title }: { stepByStepHref: string; stepByStepLabel: string; title: string }) {
+  // Opening the wishlist moves focus to its form: the menu must not take it back to its button as it closes.
+  const toWishlist = useRef(false);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -21,25 +26,33 @@ export function HeroMore({ stepByStepHref, title }: { stepByStepHref: string | n
           <MoreHorizontal aria-hidden="true" className="size-5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent
+        align="end"
+        className="w-64"
+        onCloseAutoFocus={(event) => {
+          // Focus goes to the form once the menu has closed (closing would otherwise drop it to the page).
+          if (toWishlist.current) {
+            event.preventDefault();
+            showGameWishlist({ openForm: true });
+          }
+          toWishlist.current = false;
+        }}
+      >
         <DropdownMenuItem
           onSelect={() => {
-            window.location.hash = "my-copies";
-            // After the tab shows, bring the wishlist panel into view and focus its heading area.
-            requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("game-wishlist")?.scrollIntoView({ block: "start", behavior: "smooth" })));
+            toWishlist.current = true;
+            showGameWishlist({ openForm: true });
           }}
         >
           <Heart aria-hidden="true" />
           Wishlist options…
         </DropdownMenuItem>
-        {stepByStepHref ? (
-          <DropdownMenuItem asChild>
-            <Link href={stepByStepHref}>
-              <ListChecks aria-hidden="true" />
-              Add step by step
-            </Link>
-          </DropdownMenuItem>
-        ) : null}
+        <DropdownMenuItem asChild>
+          <Link href={stepByStepHref}>
+            <ListChecks aria-hidden="true" />
+            {stepByStepLabel}
+          </Link>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -257,7 +257,10 @@ export function EditionCard({
         {release.exactCopy ? (
           <Link href={addHref} scroll={false} className="ged-card-add" data-release-add="" data-exact="">
             <Plus aria-hidden="true" className="size-4" />
-            Add to collection
+            {/* V5.6: "Add another copy" once the collector owns this edition (its streamed ownership note is in the
+                card); the same exact-release add either way. Only one of the two is ever displayed, or named. */}
+            <span className="ged-card-add-first">Add to collection</span>
+            <span className="ged-card-add-more">Add another copy</span>
             <span className="sr-only">, a copy of this release: {releaseName(release)}</span>
           </Link>
         ) : (

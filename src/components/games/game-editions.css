@@ -494,6 +494,16 @@
 .ged-card-add:focus-visible {
   box-shadow: 0 0 0 3px var(--ring);
 }
+/* V5.6: an edition the collector owns (its "You own N of this release" note) offers another copy. */
+.ged-card-add-more {
+  display: none;
+}
+.ged-card:has([data-release-owned]) .ged-card-add-first {
+  display: none;
+}
+.ged-card:has([data-release-owned]) .ged-card-add-more {
+  display: inline;
+}
 
 .ged-card-unconfirmed {
   grid-area: note;

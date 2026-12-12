@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Breadcrumbs } from "@/components/shelf/shelf-parts";
 import { PlatformSelector } from "@/components/games/platform-selector";
 import { GameWishlist, GameWishlistSkeleton, WantRelease } from "@/components/wishlist/game-wishlist";
-import { fastAddHref } from "@/features/collection/fast-add";
+import { editionKey, fastAddHref } from "@/features/collection/fast-add";
 import { gameCredits } from "@/features/catalog/credits";
 import { getPlatformYears } from "@/features/catalog/discover";
 import { coverFitsPlatform } from "@/features/catalog/provider-images";
@@ -132,6 +132,12 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   const here = gameHref(picker.game.slug, { platform: requested.platform, region: null, release: requested.release });
   const intent = first(query.add) === picker.game.slug ? "add" : first(query.wish) === picker.game.slug ? "wish" : null;
   const game = { id: picker.game.id, slug: picker.game.slug, title: picker.game.title };
+  // V5.6: the edition the page shows, when one is chosen on its platform: the hero's ownership and wish
+  // state, and its step-by-step add, are about that edition then, never another one.
+  const shownRelease = selectedRelease && selectedRelease.platform.slug === platformSlug ? selectedRelease : null;
+  const stepByStep = shownRelease?.exactCopy
+    ? { href: `${fastAddHref(picker.game.slug, { platform: platformSlug, region: shownRelease.region.code, edition: editionKey(shownRelease.edition), release: shownRelease.id })}#choose-release`, label: "Add this edition step by step" }
+    : { href: fastAddHref(picker.game.slug, { platform: platformSlug }), label: "Add step by step" };
 
   const tabs: GameTab[] = [
     { id: "overview", label: "Overview", content: <OverviewTab game={picker.game} overview={overview} summary={summary} provider={provider} wikidata={wikidata} credits={credits} /> },
@@ -183,7 +189,7 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
           {/* M12 W2's wishlist panel: what the collector wants of this game, at any level. */}
           <div className="mt-6 max-w-2xl">
             <Suspense fallback={<GameWishlistSkeleton />}>
-              <GameWishlist gameId={picker.game.id} title={picker.game.title} releases={all.releases} returnPath={here} />
+              <GameWishlist gameId={picker.game.id} title={picker.game.title} releases={all.releases} returnPath={here} shown={{ platform: platformSlug, release: shownRelease }} />
             </Suspense>
           </div>
         </div>
@@ -235,7 +241,14 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
           <div className="gs-area-act">
             <div className="gs-actions">
               <Suspense fallback={<HeroActionsSkeleton />}>
-                <HeroActions game={game} platform={platformSlug} returnPath={here} autoOpen={intent} />
+                <HeroActions
+                  game={game}
+                  platform={platform ? { slug: platform.slug, shortName: platform.shortName } : null}
+                  release={shownRelease ? { id: shownRelease.id, regionCode: shownRelease.region.code } : null}
+                  stepByStep={stepByStep}
+                  returnPath={here}
+                  autoOpen={intent}
+                />
               </Suspense>
             </div>
             <ShowcaseFacts firstRelease={picker.game.firstRelease?.value.slice(0, 4) ?? null} developers={credits.developers} publisher={publisher} genres={credits.genres} />

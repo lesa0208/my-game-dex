@@ -2,7 +2,7 @@
 
 import { CircleAlert, CircleCheck, Heart, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { startTransition, useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { uuidv7 } from "@/features/collection/uuid";
@@ -121,6 +121,20 @@ export function AddWishForm({
  */
 export function WantReleaseForm({ releaseId, label, initialItemId, wishId }: { releaseId: string; label: string; initialItemId: string; wishId: string | null }) {
   const [round, setRound] = useState({ key: 0, itemId: initialItemId, wishId, removed: false });
+  // V5.6: the wish the toggle shows now, reported by the toggle after each commit. When the page's own read
+  // says otherwise (the edition was wanted or removed elsewhere on the page: the hero, the wishlist form), the
+  // toggle starts again from the page's read, so it is never stale. A change made here already matches it and
+  // keeps its message: the toggle's effect runs before this one, so the comparison sees its new state even
+  // when the action's answer and the refreshed page arrive together.
+  const known = useRef(wishId);
+  const report = useCallback((id: string | null) => {
+    known.current = id;
+  }, []);
+  useEffect(() => {
+    if (wishId === known.current) return;
+    known.current = wishId;
+    setRound((r) => ({ key: r.key + 1, itemId: uuidv7(), wishId, removed: false }));
+  }, [wishId]);
   return (
     <WantReleaseToggle
       key={round.key}
@@ -129,7 +143,11 @@ export function WantReleaseForm({ releaseId, label, initialItemId, wishId }: { r
       initialItemId={round.itemId}
       wishId={round.wishId}
       removed={round.removed}
-      onRemoved={() => setRound((r) => ({ key: r.key + 1, itemId: uuidv7(), wishId: null, removed: true }))}
+      onShown={report}
+      onRemoved={() => {
+        known.current = null;
+        setRound((r) => ({ key: r.key + 1, itemId: uuidv7(), wishId: null, removed: true }));
+      }}
     />
   );
 }
@@ -140,6 +158,7 @@ function WantReleaseToggle({
   initialItemId,
   wishId,
   removed,
+  onShown,
   onRemoved,
 }: {
   releaseId: string;
@@ -147,12 +166,14 @@ function WantReleaseToggle({
   initialItemId: string;
   wishId: string | null;
   removed: boolean;
+  onShown: (wishId: string | null) => void;
   onRemoved: () => void;
 }) {
   const [state, action, pending] = useActionState(addKeepingId, { status: "idle", message: null, itemId: initialItemId, wishId });
   const [removing, startRemoving] = useTransition();
   const [failure, setFailure] = useState<string | null>(null);
   const wanted = state.wishId;
+  useEffect(() => onShown(wanted), [wanted, onShown]);
   if (wanted) {
     return (
       <div className="flex flex-col items-end gap-1">
