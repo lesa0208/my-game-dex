@@ -232,6 +232,9 @@
 @utility media-shadow {
   filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / 65%)) drop-shadow(0 10px 12px rgb(0 0 0 / 40%));
   transition: filter 250ms ease;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 @utility media-glow {
@@ -2798,5 +2801,83 @@
   }
   .featured-item {
     filter: none;
+  }
+}
+
+/*
+ * V5.7 forced colours (Windows contrast themes), for every page. The browser replaces text, border and
+ * background colours and drops box-shadows; what the app said with those is said here with system
+ * colours. Nothing opts out of the theme except where Highlight itself marks what is chosen.
+ */
+@media (forced-colors: active) {
+  /* Focus rings are box-shadows (ring-3), which the theme drops: a real outline instead. */
+  :focus-visible,
+  label:has(> input:focus-visible) {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+  /* Inside rows and lists that clip what stands outside them. */
+  [role="tab"]:focus-visible,
+  nav[aria-label="Main"].fixed a:focus-visible {
+    outline-offset: -4px !important;
+  }
+
+  /* The page you are on and the tab shown: chosen by a background and an icon's violet otherwise. */
+  nav[aria-label="Main"] a[aria-current="page"],
+  [role="tab"][aria-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  nav[aria-label="Main"] a[aria-current="page"] *,
+  [role="tab"][aria-selected="true"] * {
+    background: transparent;
+    color: inherit !important;
+  }
+  nav[aria-label="Main"].fixed a[aria-current="page"]:focus-visible,
+  [role="tab"][aria-selected="true"]:focus-visible {
+    outline-color: HighlightText !important;
+  }
+
+  /* A menu's edge is a box-shadow otherwise. */
+  [role="menu"] {
+    border: 1px solid CanvasText;
+  }
+  /* A menu's current item: by a background otherwise. Only that one is marked. */
+  [role^="menuitem"]:not(:focus) {
+    outline: none;
+  }
+  [role^="menuitem"]:focus {
+    forced-color-adjust: none;
+    outline: none !important;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  /* Line icons keep their own colour in a forced theme (SVG), faint on a light one: their text's. */
+  svg.lucide {
+    color: inherit !important;
+  }
+
+  /* The wall is an image, which stays: dark under the theme's dark borders and icons on a light one. */
+  .open-shelf-wall {
+    background: Canvas;
+  }
+  /* A system's wordmark is drawn for a dark card (white letters in many): it keeps a dark plate. */
+  .glossy-logo {
+    forced-color-adjust: none;
+    border-radius: 2px;
+    background: #17131e;
+    box-shadow: 0 0 0 6px #17131e;
+  }
+
+  /* Bars that text scrolls under: solid. */
+  .backdrop-blur {
+    background: Canvas;
+    backdrop-filter: none;
+  }
+  /* A row of tabs fades at its edge while more lie beyond: plain here. */
+  [role="tablist"] {
+    mask-image: none !important;
   }
 }

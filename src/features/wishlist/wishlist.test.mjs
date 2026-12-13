@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { levelOf, minimumLabel, MINIMUMS, ownedLine, readDetails, readTarget, sameTarget, stateNotice, targetLine, tidyNote, wishErrorMessage } from "./format.ts";
+import { levelOf, minimumLabel, MINIMUMS, ownedLine, readDetails, readTarget, sameTarget, stateNotice, targetLine, tidyNote, wishCovers, wishErrorMessage } from "./format.ts";
 import { DEFAULT_WISHLIST_PARAMS, readWishlistParams, wishHref, wishlistHref } from "./params.ts";
 
 const G = "0190a0b0-0000-7000-8000-000000000001";
@@ -110,4 +110,32 @@ test("writes go only through W1's functions: no table writes, no owner from a fo
   assert.ok(!/owner_id|p_owner/.test(actions), "the owner is never sent");
   const queries = readFileSync(join(import.meta.dirname, "queries.ts"), "utf8");
   assert.ok(!/SECRET_KEY|service_role/i.test(actions + queries), "no secret key");
+});
+
+test("V5.6: a wish covers what the page shows, never another edition, platform or region", () => {
+  const gb = { slug: "game-boy", name: "Game Boy", short_name: "GB" };
+  const ntsc = { code: "ntsc-uc", label: "NTSC-U/C" };
+  const page = { platform: "snes", release: null };
+  const palEdition = { platform: "snes", release: { id: R, regionCode: "pal" } };
+  const otherEdition = { platform: "snes", release: { id: G, regionCode: "pal" } };
+  const ntscEdition = { platform: "snes", release: { id: P, regionCode: "ntsc-uc" } };
+  const any = item();
+  const onSnes = item({ platform: snes });
+  const snesPal = item({ platform: snes, region: pal });
+  const exact = item({ kind: "release", platform: snes, region: pal, release: { id: R } });
+  const exactGb = item({ kind: "release", platform: gb, region: pal, release: { id: R } });
+  for (const shown of [page, palEdition, otherEdition, ntscEdition]) {
+    assert.equal(wishCovers(any, shown), true, "any version covers everything");
+    assert.equal(wishCovers(onSnes, shown), true, "a platform wish covers its platform");
+    assert.equal(wishCovers(exactGb, shown), false, "another platform's edition never covers");
+  }
+  assert.equal(wishCovers(snesPal, page), true);
+  assert.equal(wishCovers(snesPal, palEdition), true);
+  assert.equal(wishCovers(snesPal, ntscEdition), false, "another region's edition isn't covered by a region wish");
+  assert.equal(wishCovers(exact, page), true, "an edition on the platform covers the platform page");
+  assert.equal(wishCovers(exact, palEdition), true);
+  assert.equal(wishCovers(exact, otherEdition), false, "another edition is never the wished one");
+  assert.equal(wishCovers(item({ platform: snes, region: ntsc }), palEdition), false);
+  assert.equal(wishCovers(item({ state: "unavailable" }), page), false, "an entry whose record left the catalog covers nothing");
+  assert.equal(wishCovers(onSnes, { platform: null, release: null }), false);
 });

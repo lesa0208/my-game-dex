@@ -22,7 +22,7 @@ function SidebarNavLinks({ pathname, items }: { pathname: string | null; items: 
                 aria-current={isActive ? "page" : undefined}
                 title={label}
                 className={cn(
-                  "flex h-11 items-center justify-center gap-3 rounded-lg text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring lg:justify-start lg:px-3",
+                  "flex h-11 items-center justify-center gap-3 rounded-lg text-sm font-medium transition-colors motion-reduce:transition-none outline-none focus-visible:ring-3 focus-visible:ring-ring lg:justify-start lg:px-3",
                   isActive
                     ? "bg-sidebar-accent text-foreground"
                     : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",

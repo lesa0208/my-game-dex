@@ -1,6 +1,6 @@
 /**
- * M17b Game Details: the hero (an approved image of the real item or an honest "no artwork" panel,
- * never a shelf or a made-up label), the platform choice, Add and Wishlist, the tabs, Other titles,
+ * M17b Game Details: the hero (V5.3: the Collector Showcase, the game's IGDB artwork apart from the
+ * edition's model, its label blank unless approved, never a made-up label), the platform choice, Add and Wishlist, the tabs, Other titles,
  * and the collector's own copies with View and Edit, on the running demo preview
  * (http://127.0.0.6:3006) in a real browser, with collectors who register through the sign-up page
  * and confirm from Mailpit: a visitor, a collector who adds the game from the hero, another
@@ -149,7 +149,7 @@ try {
   await guest.goto(`${ORIGIN}/games/super-mario-world`, { waitUntil: "networkidle" });
   const smw = await mainText(guest);
   check("the hero: title, its system, Add to Collection and Wishlist", (await guest.getByRole("heading", { level: 1, name: "Super Mario World" }).count()) === 1 && (await guest.locator("[data-action=add]").count()) === 1 && (await guest.locator("[data-action=wish]").count()) === 1);
-  check("the page opens on the game's earliest system (SNES), the other a click away", (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [aria-hidden]').innerText()) === "SNES" && (await guest.locator('nav[aria-label="Game platform"] a[aria-current]').getAttribute("title")) === "Super Nintendo Entertainment System" && (await guest.locator('nav[aria-label="Game platform"] a').count()) === 2);
+  check("the page opens on the game's earliest system (SNES), the other a click away", (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [data-platform-short]').innerText()) === "SNES" && (await guest.locator('nav[aria-label="Game platform"] a[aria-current]').getAttribute("title")) === "Super Nintendo Entertainment System" && (await guest.locator('nav[aria-label="Game platform"] a').count()) === 2);
   const layout = await guest.evaluate(() => {
     const box = (el) => el?.getBoundingClientRect();
     const art = box(document.querySelector("[data-game-image]"));
@@ -157,21 +157,23 @@ try {
     return art && title ? { order: art.right < title.left, top: Math.abs(art.top - title.top) } : null;
   });
   check("at 1440 the artwork stands left of the game, side by side", Boolean(layout?.order) && layout.top < 200, JSON.stringify(layout));
-  check("no shelf under the artwork", (await guest.locator("article[aria-labelledby=game-title] .wood-top").count()) === 0);
+  // V5.3 (A2): one board across the hero, the display standing on it.
+  check("one shelf across the hero, the display standing on it", (await guest.locator("article[aria-labelledby=game-title] .wood-board").count()) === 1 && (await guest.evaluate(() => { const shelf = document.querySelector("[data-hero] .gs-shelf").getBoundingClientRect(); const hero = document.querySelector("[data-hero]").getBoundingClientRect(); return shelf.width > hero.width * 0.95; })));
   // M18a: Super Mario World is enriched from IGDB on the demo; Tetris (held for review) keeps the empty states, checked below.
   const caption = (await guest.locator("[data-artwork-caption]").textContent()).replace(/\s+/g, " ");
-  check("IGDB's cover as standalone game artwork, credited, its full wording a tap away", (await heroImage(guest)) === "igdb-cover" && caption.includes("Game artwork · IGDB.com") && caption.includes("General game artwork, not verified for a specific platform, region or edition"));
-  check("the cover keeps its own proportions, from a size never upscaled", await guest.locator('[data-game-image="igdb-cover"] img').evaluate((i) => { const r = i.getBoundingClientRect(); return i.complete && i.naturalWidth > 0 && Math.abs(r.width / r.height - i.naturalWidth / i.naturalHeight) < 0.01; }));
-  check("the backdrop is the cover's own wash, the cover being authorized for the SNES", (await guest.locator("[data-hero-backdrop]").getAttribute("data-hero-backdrop")) === "artwork");
-  check("a meta line: the catalog's year, then IGDB's developer and genre, marked as IGDB's", await guest.locator("[data-hero-meta]").evaluate((p) => p.textContent.startsWith("1990") && p.textContent.includes("(from IGDB)")));
-  check("a description preview from IGDB, credited, with Read more", (await guest.locator('[data-hero-description="igdb"]').count()) === 1 && (await guest.locator('[data-hero-description="igdb"]').innerText()).includes("Description from IGDB.com"));
+  check("IGDB's cover as game artwork apart from the model, credited as not this edition", (await heroImage(guest)) === "igdb-cover" && caption.includes("Artwork: IGDB.com") && caption.includes("not this edition") && caption.includes("Representative SNES cartridge · blank label") && (await guest.locator("[data-hero] [data-model] img[src^='/media/igdb/']").count()) === 0);
+  check("the cover keeps its own proportions, from a size never upscaled", await guest.locator('[data-game-image="igdb-cover"] [data-game-artwork] img').evaluate((i) => { const r = i.getBoundingClientRect(); return i.complete && i.naturalWidth > 0 && Math.abs(r.width / r.height - i.naturalWidth / i.naturalHeight) < 0.01; }));
+  check("the cover, authorized for the SNES, is shown once in the hero", (await guest.locator('[data-hero] img[src^="/media/igdb/"]').count()) === 1);
+  check("the facts: the game's first release (any platform), then IGDB's developer and genres, marked as IGDB's", await guest.locator("[data-hero-meta]").evaluate((p) => p.textContent.includes("First release, any platform1990") && p.textContent.includes("(from IGDB)")));
+  check("no description preview in the hero: the description is said once, in Overview", (await guest.locator("[data-hero-description]").count()) === 0 && !(await guest.locator("[data-hero]").innerText()).includes("Description from"));
   check("the hero's facts: no lone \"None yet\" with no verified release; the year in the meta line, the full date left to Overview", await guest.locator("[data-hero]").innerText().then((t) => !t.includes("None yet") && !t.includes("Verified releases") && !/\bEditions?\b/.test(t) && !/First released/.test(t)));
   check("each fact said once: the first release date appears once, in Overview's catalog details", smw.split("November 21, 1990").length === 2 && (await guest.locator("[data-catalog-facts]").innerText()).includes("November 21, 1990") && !smw.includes("Release Information"));
   // Game Details 2.0, Phase 2: no sidebar; the tabs take the page's width.
   check("no Game Details sidebar: the tabs span the content width", (await guest.locator("[data-game-facts]").count()) === 0 && (await guest.evaluate(() => { const tabs = document.querySelector("[data-game-tabs]").getBoundingClientRect(); const hero = document.querySelector("[data-hero]").getBoundingClientRect(); return Math.abs(tabs.width - hero.width) < 2; })));
   // UX-2: with no published edition, Overview's Platforms names the systems and says nothing about releases.
   check("Overview's Platforms: each system by its full name, and no release wording without editions", await (async () => { const t = await guest.locator("[data-game-platforms]").innerText(); return t.includes("Super Nintendo Entertainment System") && t.includes("Game Boy Advance") && !/release|edition/i.test(t) && (await guest.locator("[data-platforms-unverified]").count()) === 0; })());
-  check("the catalog's details and IGDB's side by side, each under its own source heading", (await guest.locator("[data-catalog-facts] h3").innerText()).includes("My Game Dex catalog") && (await guest.locator("[data-provider-facts=igdb] h3").innerText()).includes("From IGDB") && (await guest.locator("[data-catalog-facts]").evaluate((c) => c.getBoundingClientRect().top)) === (await guest.locator("[data-provider-facts=igdb]").evaluate((c) => c.getBoundingClientRect().top)));
+  // V5.6b (the A2 Overview): one Game Details card, the catalog's group first, then IGDB's, never mixed.
+  check("the catalog's details and IGDB's in one Game Details card, each under its own source heading", (await guest.locator("[data-catalog-facts] h3").innerText()).includes("My Game Dex catalog") && (await guest.locator("[data-provider-facts=igdb] h3").innerText()).includes("From IGDB") && (await guest.locator("[data-game-information] [data-catalog-facts] + [data-provider-facts=igdb]").count()) === 1);
   check("IGDB's facts say they're about the game, verifying no release, and link to IGDB.com", await guest.locator("[data-provider-facts=igdb]").innerText().then((t) => t.includes("don't verify any physical release") && t.includes("Game data from IGDB.com")) && (await guest.locator("[data-provider-facts=igdb] [data-igdb-credit] a").getAttribute("href")).startsWith("https://www.igdb.com/games/"));
   const pubs = guest.locator("[data-provider-facts=igdb] details").first();
   check("a long list (4 publishers) shows two, with an accessible Show all", (await guest.locator("[data-provider-facts=igdb]").innerText()).includes("Show all 4") && (await pubs.locator("summary").textContent()).includes("Show all 4 publishers"));
@@ -182,8 +184,6 @@ try {
   check("real tabs: Overview, My Copies, and Gallery for IGDB's screenshots; no Editions tab without editions (UX-2)", JSON.stringify((await tabNames(guest)).map((t) => t.replace(/\s*\(\d+\)$/, ""))) === JSON.stringify(["Overview", "My Copies", "Gallery"]));
   check("Overview shows; the other tabs' content doesn't", JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-overview"]));
   check("Overview: About the Game with IGDB's full description, credited; Other titles among the catalog's details", smw.includes("About the Game") && smw.includes("Description from IGDB.com") && !smw.includes("No description yet.") && (await guest.locator('[data-catalog-facts] ul[aria-label="Other titles"] li').count()) >= 1);
-  await guest.locator("[data-hero-description] a", { hasText: "Read more" }).click();
-  check("the hero's Read more lands on Overview, focused, the description in view", await eventually(async () => (await guest.evaluate(() => document.activeElement?.getAttribute("data-panel"))) === "overview" && (await guest.locator("#about-game").evaluate((h) => { const r = h.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }))));
   check("the other titles aren't between the title and the facts", !(await guest.locator("article[aria-labelledby=game-title]").innerText()).includes("Regional title"));
   check("no add steps or wishlist form on the page itself", (await guest.locator("#choose-release").count()) === 0 && (await guest.locator("#add-wish:visible").count()) === 0);
   const outsideIgdb = smw.replace((await guest.locator("[data-provider-facts]").innerText().catch(() => "")).replace(/\s+/g, " "), "");
@@ -191,9 +191,9 @@ try {
   const empty = await guest.context().newPage();
   await empty.goto(`${ORIGIN}/games/tetris`, { waitUntil: "networkidle" });
   const tetris = await mainText(empty);
-  check("a game without IGDB data (Tetris, held): the plain cartridge shape, not a made-up label", (await heroImage(empty)) === "none" && !tetris.includes("Artwork not available") && tetris.includes("No artwork for this game yet.") && tetris.includes("Shown: a neutral GB cartridge, without a label.") && (await empty.locator("[data-neutral-shell]").count()) === 1);
+  check("a game without IGDB data (Tetris, held): the plain cartridge shape, not a made-up label", (await heroImage(empty)) === "none" && !tetris.includes("Artwork not available") && !tetris.includes("Artwork: IGDB") && tetris.includes("Representative GB cartridge · blank label") && (await empty.locator("[data-neutral-shell]").count()) === 1);
   check("its label recess carries no words at all", (await empty.locator("[data-neutral-shell]").innerText()).trim() === "");
-  check("and its backdrop stays the generic light, with no description preview invented", (await empty.locator("[data-hero-backdrop]").getAttribute("data-hero-backdrop")) === "generic" && (await empty.locator("[data-hero-description]").count()) === 0);
+  check("and no artwork in its hero, with no description preview invented", (await empty.locator('[data-hero] img[src^="/media/igdb/"]').count()) === 0 && (await empty.locator("[data-hero-description]").count()) === 0);
   check("and its tabs: Overview, My Copies; no Gallery without images, no Editions without editions", JSON.stringify((await tabNames(empty)).map((t) => t.replace(/\s*\(\d+\)$/, ""))) === JSON.stringify(["Overview", "My Copies"]));
   // UX-2: no empty About the Game; the systems stand alone.
   check("no About the Game without a description, and nothing from IGDB", !tetris.includes("About the Game") && !tetris.includes("No description yet.") && (await empty.locator('[data-game-platforms][data-summary="none"]').count()) === 1 && !tetris.includes("IGDB") && (await empty.locator("[data-provider-facts]").count()) === 0);
@@ -217,11 +217,14 @@ try {
   check("an old #releases link, with no editions, opens Overview", await eventually(async () => JSON.stringify(await shownPanel(guest)) === JSON.stringify(["panel-overview"]), 5000) && (await guest.locator("[data-physical-releases]").count()) === 0);
 
   await guest.goto(`${ORIGIN}/games/space-invaders`, { waitUntil: "networkidle" });
-  check("a game on seven systems: seven to choose, opening on its earliest (NES)", (await guest.locator('nav[aria-label="Game platform"] a').count()) === 7 && (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [aria-hidden]').innerText()) === "NES");
+  // V5.3: a few chips and one disclosure listing every platform (a native popover, nothing else hidden).
+  const allPlatforms = guest.locator('nav[aria-label="Game platform"] [data-platform-menu]');
+  await allPlatforms.click();
+  check("a game on seven systems: seven to choose in All 7, opening on its earliest (NES)", (await allPlatforms.getAttribute("aria-expanded")) === "true" && (await guest.locator("[data-platform-list] a:visible").count()) === 7 && (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [data-platform-short]').innerText()) === "NES");
   await shoot(guest, "07-game-multi-platform-space-invaders-desktop-1440");
-  await guest.locator('nav[aria-label="Game platform"]').getByRole("link", { name: "PlayStation", exact: true }).click();
+  await guest.locator("[data-platform-list]").getByRole("link", { name: /^PlayStation(,|$)/ }).click();
   await guest.waitForURL(/platform=playstation/);
-  check("choosing another system shows it, with that system's case shape", (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [aria-hidden]').innerText()).includes("PS1") && (await mainText(guest)).includes("Shown: a neutral PS1 case, without a label."));
+  check("choosing another system shows it, with that system's case shape", (await guest.locator('nav[aria-label="Game platform"] a[aria-current] [data-platform-short]').innerText()).includes("PS1") && (await mainText(guest)).includes("Representative PS1 case · blank label"));
   const old = await fetch(`${ORIGIN}/games/super-mario-world?platform=snes&region=pal`, { redirect: "manual" });
   check("an old step address goes to the step-by-step add", old.status === 308 && old.headers.get("location")?.endsWith("/games/super-mario-world/add?platform=snes&region=pal"), `${old.status} ${old.headers.get("location")}`);
   const phoneGuest = await (await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, colorScheme: "dark" })).newPage();
@@ -233,10 +236,10 @@ try {
     const add = box("main [data-action=add]");
     const wish = box("main [data-action=wish]");
     const art = box("[data-game-image]");
-    return title && add && wish && art ? { addBottom: Math.round(add.bottom), wishBottom: Math.round(wish.bottom), titleAboveArt: title.bottom <= art.top, view: innerHeight } : null;
+    return title && add && wish && art ? { addBottom: Math.round(add.bottom), wishBottom: Math.round(wish.bottom), artBeside: art.right <= title.left && art.left >= 0, view: innerHeight } : null;
   });
-  check("on a phone the title, system, Add to Collection and Wishlist come first, before the artwork", Boolean(phoneHero?.titleAboveArt) && phoneHero.addBottom < phoneHero.view * 0.7 && phoneHero.wishBottom < phoneHero.view * 0.7, JSON.stringify(phoneHero));
-  check("and the artwork follows, prominent but within the screen", await phoneGuest.locator("[data-game-image]").evaluate((el) => el.getBoundingClientRect().width <= 260 && el.getBoundingClientRect().width > 160));
+  // V5.3 (M2): the model beside the title, then Add to Collection and Wishlist, in the first screen.
+  check("on a phone the model stands beside the title, and Add to Collection and Wishlist follow in the first screen", Boolean(phoneHero?.artBeside) && phoneHero.addBottom < phoneHero.view * 0.7 && phoneHero.wishBottom < phoneHero.view * 0.7, JSON.stringify(phoneHero));
   await shoot(phoneGuest, "06-game-super-mario-world-mobile-390", { fullPage: true });
   await shoot(phoneGuest, "06-game-super-mario-world-mobile-390-first-screen");
   await axe(phoneGuest, "game page, visitor, 390");
@@ -283,7 +286,8 @@ try {
   }));
   check("its recorded completeness and condition, as badges", await eventually(async () => { const t = await panel.innerText().catch(() => ""); return t.includes("Complete in box") && t.includes("Very good") && !t.includes("not recorded"); }));
   check("a copy without a linked release says so in collector's words", await panel.innerText().then((t) => t.includes("Exact release not identified") && !t.includes("Not linked to a release")));
-  check("no picture in Your copies: not the cover, not a cartridge", (await panel.locator("img, svg image, [data-copy-illustration]").count()) === 0 && !(await panel.innerText()).includes("Super Mario World"));
+  // V5.3 (A2): the copy drawn in its own shell, its label blank (no release identified), never the game's cover.
+  check("the copy as its own shell, label blank: not the cover, no title printed", (await panel.locator("[data-media][data-label=blank]").count()) === 1 && (await panel.locator('img[src^="/media/igdb/"]').count()) === 0 && !(await panel.innerText()).includes("Super Mario World"));
   check("nothing private in the panel: no price, purchase or notes", !/price|paid|purchase|notes?:/i.test(await panel.innerText()));
   check("compact: the panel is no taller than the hero's centre", await (async () => { const h = await panel.evaluate((el) => el.getBoundingClientRect().height); return h > 0 && h < 380; })());
   check("with Edit and View copy", (await panel.getByRole("link", { name: /^Edit, / }).count()) === 1 && (await panel.getByRole("link", { name: /^View copy, / }).count()) === 1);
@@ -344,7 +348,7 @@ try {
   check("each whole and undistorted: shown contained, its proportions the original's (16:9, 8:7 and 6:5 alike)", frames.every((f) => f.fit === "contain" && Math.abs(f.natural - f.recorded) < 0.01) && new Set(frames.map((f) => f.recorded.toFixed(1))).size >= 3, JSON.stringify(frames.map((f) => [f.natural.toFixed(3), f.recorded.toFixed(3)])));
   check("frames of one shape, in a grid of four at 1440", await viewer.$$eval("[data-gallery-item] button", (bs) => { const r = bs.map((b) => b.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.width))).size === 1 && new Set(r.map((x) => Math.round(x.height))).size === 1 && new Set(r.map((x) => Math.round(x.top))).size === 2; }));
   check("no repeated visible \"Screenshot 1, 2, …\" under the thumbnails; each still named for assistive technology", !/Screenshot \d/.test(await viewer.locator("[data-gallery]").innerText()) && (await thumbs.nth(2).getAttribute("aria-label")) === "Screenshot 3, 3 of 8: open larger");
-  check("IGDB credited beside the screenshots, game-level", (await viewer.locator("[data-gallery] [data-igdb-credit]").innerText()).includes("Game screenshots from IGDB.com, not tied to a platform or release"));
+  check("IGDB credited beside the screenshots, game-level", /Game screenshots from IGDB\.com\s*\(opens in a new tab\)\s*, not tied to a platform or release/.test(await viewer.locator("[data-gallery] [data-igdb-credit]").innerText()));
   await thumbs.nth(0).focus();
   await viewer.keyboard.press("Enter");
   const viewerDialog = viewer.getByRole("dialog");

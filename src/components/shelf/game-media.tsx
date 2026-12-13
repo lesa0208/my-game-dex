@@ -32,7 +32,7 @@ export function BlankLabel({ radius, style, tone = "dark" }: { radius: string; s
  * reads as stuck into the plastic rather than floating on it. The shell's own highlight stays
  * underneath, as with every label.
  */
-function ApprovedLabel({ label, shell, sizes, style }: { label: ShelfLabel; shell: Shell; sizes: string; style: React.CSSProperties }) {
+export function ApprovedLabel({ label, shell, sizes, style }: { label: ShelfLabel; shell: Shell; sizes: string; style: React.CSSProperties }) {
   const { radius } = shell;
   return (
     <div data-label-image={label.id} className="absolute overflow-hidden" style={{ ...style, borderRadius: radius }}>

@@ -1,5 +1,7 @@
 # Game Details: a collector's dashboard (M17b)
 
+> V5.3 replaced the hero described here with the Collector Showcase: see [Game Details V5](game-details-v5.md). The data, the tabs and their rules below still apply.
+
 The game page (`src/app/(app)/games/[slug]/page.tsx`) follows the product owner's Chrono Trigger reference: a hero in three columns, then the game's content as tabs with the catalog's facts beside them. Nothing is invented: no ratings, rankings, genres, screenshots or community counts.
 
 ## Layout

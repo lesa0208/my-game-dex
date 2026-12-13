@@ -17,7 +17,7 @@ import { getMyCopiesOfGame } from "@/features/shelf/collection";
  * the viewer's own copies, read with their session; nothing at all for a visitor. No
  * acquisition, price or storage details: those stay on the copy's own page.
  */
-export async function GameCopies({ gameId, title }: { gameId: string; title: string }) {
+export async function GameCopies({ gameId, title, addHref = "#choose-release" }: { gameId: string; title: string; /** Where "Add your copy" goes: the step-by-step add on the game page (V5.3), its own steps on /add. */ addHref?: string }) {
   const viewer = await getCurrentViewer().catch(() => null);
   if (!viewer?.handle) return null;
   const [ownership, copies] = await Promise.all([getMyGameOwnership(gameId), getMyCopiesOfGame(gameId, title)]);
@@ -31,7 +31,7 @@ export async function GameCopies({ gameId, title }: { gameId: string; title: str
           Your copies
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">Not in your collection yet.</p>
-        <Link href="#choose-release" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
+        <Link href={addHref} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
           <Plus aria-hidden="true" className="size-4" />
           Add your copy
         </Link>

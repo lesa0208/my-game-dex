@@ -5,7 +5,11 @@ import { isSeedDataEnabled } from "@/config/features";
 import { AUTH_COOKIE_OPTIONS, supabaseConfig } from "@/features/auth/cookies";
 import { isProtectedPath, signInHref } from "@/features/auth/redirect";
 import { selfRegistrationOpen } from "@/features/auth/registration";
+import { gameIsMissing, gamePageSlug, isGamePageLoad } from "@/features/catalog/game-exists";
 import { bodyTooLarge } from "@/lib/body-limit";
+
+/** A client in Next.js's default htmlLimitedBots list: its pages are rendered whole, without the static shell. */
+const HTML_ONLY_CLIENT = "Bingbot";
 
 /**
  * Refreshes the Supabase session before anything renders, following the
@@ -46,7 +50,17 @@ export async function proxy(request: NextRequest) {
   const config = supabaseConfig();
   if (!config) return NextResponse.next({ request });
 
-  let response = NextResponse.next({ request });
+  // V5.7: a game that doesn't exist (or isn't public) is a real 404. The page can't answer it alone: its
+  // prerendered shell goes out first, with the shell's own 200, over any status set here. Next.js renders
+  // a page without that shell for clients that read only HTML (its htmlLimitedBots), so the page of a
+  // missing game is asked for that way: the app's own "Game not found", with this status. Rendering such a
+  // page is all the user agent is used for. One catalog read, on a game page's document load only.
+  const slug = gamePageSlug(path);
+  const missing = slug !== null && isGamePageLoad(request.method, request.headers.get("sec-fetch-dest")) && (await gameIsMissing(slug));
+  if (missing) request.headers.set("user-agent", `${request.headers.get("user-agent") ?? ""} ${HTML_ONLY_CLIENT}`.trim());
+  const proceed = () => NextResponse.next({ request, ...(missing ? { status: 404 } : {}) });
+
+  let response = proceed();
   const supabase = createServerClient(config.url, config.key, {
     cookieOptions: AUTH_COOKIE_OPTIONS,
     cookies: {
@@ -55,7 +69,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet, headers) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
+        response = proceed();
         for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
         // No-store headers, so a shared cache never serves one user's cookies to another.
         for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);

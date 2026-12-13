@@ -112,7 +112,7 @@ export function Breadcrumbs({ items }: { items: { label: string; href?: string }
           <li key={item.label} className="flex items-center gap-1">
             {i > 0 ? <ChevronRight aria-hidden="true" className="size-3.5 opacity-60" /> : null}
             {item.href ? (
-              <Link href={item.href} className="rounded-sm transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring">
+              <Link href={item.href} className="rounded-sm transition-colors motion-reduce:transition-none outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring">
                 {item.label}
               </Link>
             ) : (

@@ -11,6 +11,8 @@ import { uuidv7 } from "@/features/collection/uuid";
 import { addWish, removeWishNow } from "@/features/wishlist/actions";
 import { cn } from "@/lib/utils";
 
+import { showGameWishlist } from "@/components/wishlist/show-wishlist";
+
 import { QuickAddDialog } from "./quick-add-dialog";
 
 /** Who is looking: what the buttons can do for them. */
@@ -45,6 +47,9 @@ export function ResultActions({
   ownedHref,
   returnPath,
   autoOpen,
+  addAnother = false,
+  optimisticOwned = true,
+  wishPanel,
 }: {
   game: { id: string; slug: string; title: string };
   viewer: ExploreViewer;
@@ -60,6 +65,23 @@ export function ResultActions({
   returnPath: string;
   /** Opened by a return from signing in. */
   autoOpen: "add" | "wish" | null;
+  /**
+   * V5.6, Game Details only: once owned here, a visible "Add another copy" (the same quick add), so a
+   * further copy is never behind a menu. Explore's cards leave it off (UX-7: they say In your collection).
+   */
+  addAnother?: boolean;
+  /**
+   * V5.6, Game Details only: whether a copy just added may be shown as owned at once. Off when "here" is
+   * one exact edition: the quick add may record another, so the page's own read decides.
+   */
+  optimisticOwned?: boolean;
+  /**
+   * V5.6, Game Details only: the collector's wishes when the toggle can't speak for them (more than one,
+   * or one that isn't "any version"). The button then opens the page's Your wishlist section instead of
+   * removing a wish it can't name; `covers` says whether one of them covers what the page shows, so a
+   * different edition is never called wishlisted.
+   */
+  wishPanel?: { count: number; covers: boolean };
 }) {
   const router = useRouter();
   const [adding, setAdding] = useState(autoOpen === "add" && viewer === "ready");
@@ -93,11 +115,14 @@ export function ResultActions({
   // Owned here at once only when the copy went on this page's platform (or the card has none).
   const onAdded = useCallback(
     (_copies: number | null, platform: string | null) => {
-      if (!presetPlatform || platform === presetPlatform) setJustAdded(true);
+      if (optimisticOwned && (!presetPlatform || platform === presetPlatform)) setJustAdded(true);
       router.refresh();
     },
-    [router, presetPlatform],
+    [router, presetPlatform, optimisticOwned],
   );
+  // V5.6: the hero's wishes, when the toggle can't speak for them (see wishPanel): the page passes a
+  // wishId only when its one wish is "any version".
+  const choose = Boolean(wishPanel && wishPanel.count > 0 && !(wishPanel.count === 1 && wishId));
 
   function removeWish() {
     const id = wish.id;
@@ -173,12 +198,38 @@ export function ResultActions({
           </Button>
         )}
 
-        {(wish.status === "saved" || wish.status === "removing") && wish.id && several ? (
+        {choose && wishPanel && viewer === "ready" ? (
+          // V5.6, Game Details: open the page's own list of wishes, where each is shown and managed.
+          <Button
+            asChild
+            variant="secondary"
+            size="lg"
+            className={cn("h-10", wishPanel.covers && "text-primary-text")}
+            data-action="wish"
+            data-wished={wishPanel.covers ? "" : undefined}
+            data-wish-choose=""
+          >
+            <a
+              href="#my-copies"
+              onClick={(event) => {
+                event.preventDefault();
+                showGameWishlist();
+              }}
+              aria-label={`${wishPanel.covers ? "Wishlisted" : "Wishlist"} ${wishPanel.count}: ${game.title}, ${wishPanel.count} ${wishPanel.count === 1 ? "wish" : "wishes"}${wishPanel.covers ? "" : ", none for what this page shows"}. See your wishlist for this game`}
+            >
+              <Heart aria-hidden="true" className={cn(wishPanel.covers && "fill-current")} />
+              <span className="max-[359px]:sr-only" data-wish-label="">{wishPanel.covers ? "Wishlisted" : "Wishlist"}</span>{" "}
+              <span aria-hidden="true" className="rounded-full bg-white/10 px-1.5 text-xs leading-5 tabular-nums" data-wish-count="">
+                {wishPanel.count}
+              </span>
+            </a>
+          </Button>
+        ) : (wish.status === "saved" || wish.status === "removing") && wish.id && several ? (
           // Wanted more than once: the game's wishlist panel lists each, to choose from.
           <Button asChild variant="secondary" size="lg" className="h-10 text-primary-text" data-action="wish" data-wished="" data-wish-choose="">
             <Link href={`/games/${game.slug}#my-copies`} aria-label={`Wishlisted: ${game.title}, ${wishCount} wishes. Choose which to change or remove`}>
               <Heart aria-hidden="true" className="fill-current" />
-              <span className="max-[359px]:sr-only">Wishlisted</span>
+              <span className="max-[359px]:sr-only" data-wish-label="">Wishlisted</span>
             </Link>
           </Button>
         ) : (wish.status === "saved" || wish.status === "removing") && wish.id && viewer === "ready" ? (
@@ -195,7 +246,7 @@ export function ResultActions({
             data-wished=""
           >
             {wish.status === "removing" ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Heart aria-hidden="true" className="fill-current" />}
-            <span className="max-[359px]:sr-only">Wishlisted</span>
+            <span className="max-[359px]:sr-only" data-wish-label="">Wishlisted</span>
           </Button>
         ) : viewer === "ready" ? (
           <Button
@@ -210,17 +261,26 @@ export function ResultActions({
             data-action="wish"
           >
             {wish.status === "saving" ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Heart aria-hidden="true" />}
-            <span className="max-[359px]:sr-only">Wishlist</span>
+            <span className="max-[359px]:sr-only" data-wish-label="">Wishlist</span>
           </Button>
         ) : viewer === "inactive" ? null : (
           <Button asChild variant="secondary" size="lg" className="h-10" data-action="wish">
             <Link href={viewer === "signed_out" ? back("wish") : welcome} aria-label={`Wishlist: sign in to add ${game.title}`}>
               <Heart aria-hidden="true" />
-              <span className="max-[359px]:sr-only">Wishlist</span>
+              <span className="max-[359px]:sr-only" data-wish-label="">Wishlist</span>
             </Link>
           </Button>
         )}
       </div>
+      {viewer === "ready" && ownedHere && addAnother ? (
+        // V5.6: a further copy, without a menu: the same quick add as Add to Collection.
+        <div>
+          <Button type="button" variant="ghost" size="sm" className="h-9 gap-1.5 px-2 text-primary-text" onClick={() => setAdding(true)} data-add-another="">
+            <Plus aria-hidden="true" className="size-4" />
+            Add another copy
+          </Button>
+        </div>
+      ) : null}
       <p aria-live="polite" className={cn("min-h-4 text-xs", wish.status === "error" || wish.failed ? "text-destructive" : "text-muted-foreground")}>
         {wish.status === "error" || wish.failed
           ? wish.message

@@ -4,21 +4,24 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { gameHref } from "@/components/catalog/release-picker";
-import { GameCopies, GameCopiesSkeleton } from "@/components/collection/game-copies";
+import { GameCopiesSkeleton } from "@/components/collection/game-copies";
+import { GameCopyCards } from "@/components/collection/game-copy-cards";
 import { GameDetailsSkeleton, PhysicalReleases } from "@/components/games/game-details";
 import { GameGallery } from "@/components/games/game-gallery";
-import { GameArtwork, GameHeroInfo, GameIdentity, type HeroDescription, HeroBackdrop } from "@/components/games/game-hero";
 import { OverviewTab } from "@/components/games/game-overview";
 import { PlatformUnidentified, ReleaseOwned } from "@/components/games/release-ownership";
 import { HeroActions, HeroActionsSkeleton, MyCopiesVisitor, MyCopyPanel } from "@/components/games/game-sections";
+import { ShowcaseCaption, ShowcaseDisplay, ShowcaseFacts, ShowcaseHeading, ShowcaseHero, ShowcaseShelf, showcaseModel } from "@/components/games/game-showcase";
 import { type GameTab, GameTabs } from "@/components/games/game-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Breadcrumbs } from "@/components/shelf/shelf-parts";
+import { PlatformSelector } from "@/components/games/platform-selector";
 import { GameWishlist, GameWishlistSkeleton, WantRelease } from "@/components/wishlist/game-wishlist";
+import { editionKey, fastAddHref } from "@/features/collection/fast-add";
 import { gameCredits } from "@/features/catalog/credits";
 import { getPlatformYears } from "@/features/catalog/discover";
 import { coverFitsPlatform } from "@/features/catalog/provider-images";
-import { getProviderMetadata, igdbImageUrl } from "@/features/catalog/provider-metadata";
+import { getProviderMetadata } from "@/features/catalog/provider-metadata";
 import { getGameSummary, getReleasePicker, resolveMergedRelease } from "@/features/catalog/queries";
 import { getWikidataFacts } from "@/features/catalog/wikidata-facts";
 import { LICENSE_LABELS } from "@/features/media/game-images";
@@ -27,20 +30,29 @@ import { approvedImageFor, approvedImagesOf } from "@/features/media/registry";
 import { gameOverview } from "@/features/shelf/copies";
 import { getSubmissionOptions } from "@/features/submissions/queries";
 
-export const metadata: Metadata = {
-  title: "Game",
-};
+/**
+ * V5.3: the window's title names the game (it said "Game" on every game, V5.1). The picker read is
+ * cached and shared with the page, so this costs no second catalog call; with Cache Components the
+ * title streams with the page, which reads the same params.
+ */
+export async function generateMetadata({ params }: PageProps<"/games/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const outcome = await getReleasePicker(slug, null, null, null);
+  if (!outcome.ok) return { title: "Game" };
+  return { title: outcome.data ? outcome.data.game.title : "Game not found" };
+}
 
 function first(value: string | string[] | undefined) {
   return (Array.isArray(value) ? value[0] : value)?.trim() || null;
 }
 
 /**
- * M17b: a game's page as a collector's dashboard. The hero (Game Details 2.0): the artwork on
- * the left, the game and the collector's actions beside it, their copies (owners only). Below it,
- * the game's content as tabs, full width; the game's information in Overview (Phase 2). Adding goes through the
- * quick add (the hero, or the My Copy panel); the step-by-step add has its own page
- * (/games/<slug>/add), linked from the hero's "More" menu and from each release.
+ * M17b: a game's page as a collector's dashboard. V5.3: the hero is the approved Collector Showcase
+ * (V5.2b A2): the physical display on one shelf across the hero, the game and the collector's
+ * actions beside it, My Copy standing on the shelf (owners only). Below it, the game's content as
+ * tabs, full width; the game's information in Overview (Phase 2). Adding goes through the quick add
+ * (the hero); the step-by-step add has its own page (/games/<slug>/add), linked from the hero's
+ * "More" menu, from each release and from an empty My Copies.
  */
 async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">) {
   const { slug } = await params;
@@ -94,14 +106,17 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   const igdbFits = provider ? coverFitsPlatform(provider.platformIds, platformSlug) : false;
   const igdbImages = { cover: igdbFits ? (provider?.cover ?? null) : null, screenshots: igdbFits ? (provider?.screenshots ?? []) : [] };
   const heroCover = igdbImages.cover;
-  // The hero's description preview: the catalog's own summary first, else IGDB's, credited.
-  const heroDescription: HeroDescription | null = summary ? { text: summary, source: "catalog", url: null } : provider?.summary ? { text: provider.summary, source: "igdb", url: provider.url } : null;
   const selectedRelease = picker.releases.find((r) => r.id === picker.selection.releaseId) ?? null;
   const releaseRegion = selectedRelease?.region.code ?? null;
   const regionName = options?.regions.find((r) => r.code === releaseRegion)?.label ?? null;
   const image = approvedImageFor({ game: picker.game.slug, platform: platformSlug, region: releaseRegion, release: picker.selection.releaseId });
   const publishers = new Set(all.releases.map((r) => r.publisherName));
-  const publisher = publishers.size === 1 ? ([...publishers][0] ?? null) : null;
+  const catalogPublisher = publishers.size === 1 ? ([...publishers][0] ?? null) : null;
+  // The hero's publisher: the catalog's own where every release agrees, else IGDB's or Wikidata's first.
+  const publisher = catalogPublisher ? { name: catalogPublisher, source: null } : credits.publishers?.items[0] ? { name: credits.publishers.items[0], source: credits.publishers.source } : null;
+  // D15: what the showcase draws (game-showcase.tsx); the IGDB cover stands apart from it.
+  const model = showcaseModel(picker.game.slug, platformSlug, selectedRelease);
+  const editionsOn = (p: string) => overview.groups.find((g) => g.platform.slug === p)?.releases.length ?? 0;
   // Game Details 2.0, Phase 3: the Gallery's items. The registry's approved photos of the page's
   // platform only (an image is never shown for another platform), then IGDB's screenshots where
   // they fit the platform (above); nothing else.
@@ -117,9 +132,31 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
   const here = gameHref(picker.game.slug, { platform: requested.platform, region: null, release: requested.release });
   const intent = first(query.add) === picker.game.slug ? "add" : first(query.wish) === picker.game.slug ? "wish" : null;
   const game = { id: picker.game.id, slug: picker.game.slug, title: picker.game.title };
+  // V5.6: the edition the page shows, when one is chosen on its platform: the hero's ownership and wish
+  // state, and its step-by-step add, are about that edition then, never another one.
+  const shownRelease = selectedRelease && selectedRelease.platform.slug === platformSlug ? selectedRelease : null;
+  const stepByStep = shownRelease?.exactCopy
+    ? { href: `${fastAddHref(picker.game.slug, { platform: platformSlug, region: shownRelease.region.code, edition: editionKey(shownRelease.edition), release: shownRelease.id })}#choose-release`, label: "Add this edition step by step" }
+    : { href: fastAddHref(picker.game.slug, { platform: platformSlug }), label: "Add step by step" };
 
   const tabs: GameTab[] = [
-    { id: "overview", label: "Overview", content: <OverviewTab game={picker.game} overview={overview} summary={summary} provider={provider} wikidata={wikidata} credits={credits} /> },
+    {
+      id: "overview",
+      label: "Overview",
+      content: (
+        <OverviewTab
+          game={picker.game}
+          overview={overview}
+          summary={summary}
+          provider={provider}
+          wikidata={wikidata}
+          credits={credits}
+          platform={platformSlug}
+          // V5.6b: the Gallery's own screenshots (IGDB's, where they fit the platform), never a photo of a release.
+          screenshots={{ items: galleryList.filter((i) => i.source === "igdb"), offset: galleryList.filter((i) => i.source !== "igdb").length, total: galleryList.length }}
+        />
+      ),
+    },
     // UX-2: "Editions", only when the game has published physical editions. The tab keeps its id,
     // so links to #releases still open it.
     ...(overview.releaseCount
@@ -132,6 +169,7 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
         <PhysicalReleases
           slug={picker.game.slug}
           overview={overview}
+          current={{ platform: platformSlug, release: picker.selection.releaseId }}
           renderOwned={(release) => (
             <Suspense fallback={null}>
               <ReleaseOwned gameId={picker.game.id} releaseId={release.id} />
@@ -156,17 +194,18 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
       id: "my-copies",
       label: "My Copies",
       content: (
-        <div id="your-copies" className="max-w-2xl">
+        <div id="your-copies">
+          {/* V5.5b: the copies as Collector Cards, the tab's full width; the wishlist below as it was. */}
           <Suspense fallback={<GameCopiesSkeleton />}>
-            <GameCopies gameId={picker.game.id} title={picker.game.title} />
+            <GameCopyCards gameId={picker.game.id} title={picker.game.title} platforms={overview.platforms} current={platformSlug} addHref={`${fastAddHref(picker.game.slug, { platform: platformSlug })}#choose-release`} />
           </Suspense>
           <Suspense fallback={null}>
             <MyCopiesVisitor returnPath={here} />
           </Suspense>
           {/* M12 W2's wishlist panel: what the collector wants of this game, at any level. */}
-          <div className="mt-6">
+          <div className="mt-6 max-w-2xl">
             <Suspense fallback={<GameWishlistSkeleton />}>
-              <GameWishlist gameId={picker.game.id} title={picker.game.title} releases={all.releases} returnPath={here} />
+              <GameWishlist gameId={picker.game.id} title={picker.game.title} releases={all.releases} returnPath={here} shown={{ platform: platformSlug, release: shownRelease }} />
             </Suspense>
           </div>
         </div>
@@ -188,49 +227,55 @@ async function GameContent({ params, searchParams }: PageProps<"/games/[slug]">)
     <>
       <Breadcrumbs items={[{ label: "Explore", href: "/explore" }, { label: picker.game.title }]} />
 
-      {/* Game Details 2.0, Phase 1: the hero. A phone reads the identity and actions first, then
-          the artwork, then the collector's copies (owners only). From md up the artwork stands on
-          the left; from xl a third column holds Your copies, only when there is a copy to show:
-          the column has no width otherwise, so a visitor's hero is two columns. */}
-      <article aria-labelledby="game-title" className="relative mt-4 overflow-hidden rounded-3xl border border-white/10 bg-[#100e16]" data-hero="">
-        <HeroBackdrop platform={platformSlug} artwork={heroCover ? igdbImageUrl(heroCover, "cover_big") : null} />
-        <div className="relative flex flex-col gap-6 p-5 sm:p-7 md:grid md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:content-center md:gap-x-9 md:gap-y-5 md:[grid-template-areas:'art_head'_'art_info'_'art_copy'] lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto] xl:gap-x-0 xl:gap-y-6 xl:p-9 xl:[grid-template-areas:'art_head_copy'_'art_info_copy'] 2xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_auto]">
-          <div className="order-1 min-w-0 md:[grid-area:head] md:self-end xl:pl-10">
-            <GameIdentity
+      {/* V5.3, the approved A2 hero. On a phone (M2) the model stands beside the title, then the
+          board, the caption, the actions and My Copy. From 600px the display stands left of the
+          title and actions; from 1060px My Copy is a third column standing on the board, only when
+          there is a copy to show: no column is reserved otherwise. */}
+      <ShowcaseHero>
+        <div className="gs-grid" data-art={heroCover ? "igdb" : "none"}>
+          <div className="gs-area-stage">
+            <ShowcaseDisplay title={picker.game.title} seed={picker.game.id} model={model} cover={heroCover} photo={image} captionId="game-showcase-caption" />
+          </div>
+          <ShowcaseShelf />
+          <ShowcaseCaption
+            id="game-showcase-caption"
+            title={picker.game.title}
+            model={model}
+            platform={platform}
+            cover={heroCover}
+            coverUrl={provider?.url ?? null}
+            providerKnown={Boolean(provider?.cover)}
+            photo={image}
+            regionName={regionName}
+          />
+          <div className="gs-area-head">
+            <ShowcaseHeading
               game={picker.game}
-              overview={overview}
-              platform={platform}
-              developers={credits.developers}
-              genre={credits.genres}
-              actions={
-                <Suspense fallback={<HeroActionsSkeleton />}>
-                  <HeroActions game={game} platform={platformSlug} returnPath={here} autoOpen={intent} />
-                </Suspense>
-              }
+              selector={<PlatformSelector slug={picker.game.slug} title={picker.game.title} platforms={overview.platforms} current={platform} editions={editionsOn} />}
             />
           </div>
-          <div className="order-2 mx-auto w-full max-w-[15rem] min-w-0 md:mx-0 md:max-w-none md:self-start md:[grid-area:art] xl:self-center">
-            <GameArtwork
-              image={image}
-              cover={heroCover && provider ? { image: heroCover, url: provider.url } : null}
-              providerKnown={Boolean(provider?.cover)}
-              platform={platform}
-              release={selectedRelease}
-              region={releaseRegion}
-              regionName={regionName}
-              title={picker.game.title}
-            />
+          <div className="gs-area-act">
+            <div className="gs-actions">
+              <Suspense fallback={<HeroActionsSkeleton />}>
+                <HeroActions
+                  game={game}
+                  platform={platform ? { slug: platform.slug, shortName: platform.shortName } : null}
+                  release={shownRelease ? { id: shownRelease.id, regionCode: shownRelease.region.code } : null}
+                  stepByStep={stepByStep}
+                  returnPath={here}
+                  autoOpen={intent}
+                />
+              </Suspense>
+            </div>
+            <ShowcaseFacts firstRelease={picker.game.firstRelease?.value.slice(0, 4) ?? null} developers={credits.developers} publisher={publisher} genres={credits.genres} />
           </div>
-          <div className="order-3 min-w-0 empty:hidden md:[grid-area:copy] xl:self-center">
+          <div className="gs-area-copy empty:hidden">
             <Suspense fallback={null}>
-              <MyCopyPanel game={game} platform={platformSlug} platforms={overview.platforms} returnPath={here} />
+              <MyCopyPanel game={game} platform={platformSlug} platforms={overview.platforms} />
             </Suspense>
           </div>
-          <div className="order-4 min-w-0 md:[grid-area:info] md:self-start xl:pl-10">
-            <GameHeroInfo overview={overview} publisher={publisher} description={heroDescription} />
-          </div>
         </div>
-      </article>
+      </ShowcaseHero>
 
       {/* Game Details 2.0, Phase 2: no sidebar; the tabs take the page's width, and the game's
           information lives in Overview, each source on its own. */}

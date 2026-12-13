@@ -96,6 +96,26 @@ export function targetLine(item: Pick<WishlistItem, "kind" | "platform" | "regio
   }
 }
 
+/**
+ * V5.6: whether an entry covers what the game page shows: its platform, or one exact edition on it when one
+ * is chosen. Any version covers everything; a platform wish, that platform; a region wish, that platform
+ * (and the chosen edition's region); an exact wish, only its own edition (with no edition chosen, its
+ * platform). A wish for another edition, platform or region never covers the shown one, and an entry whose
+ * record left the catalog covers nothing.
+ */
+export function wishCovers(
+  item: Pick<WishlistItem, "kind" | "state" | "platform" | "region" | "release">,
+  shown: { platform: string | null; release: { id: string; regionCode: string } | null },
+) {
+  if (item.state !== "available") return false;
+  const level = levelOf(item);
+  if (level === "game") return true;
+  if (!shown.platform || item.platform?.slug !== shown.platform) return false;
+  if (level === "platform") return true;
+  if (level === "region") return !shown.release || item.region?.code === shown.release.regionCode;
+  return !shown.release || item.release?.id === shown.release.id;
+}
+
 /** The exact release's catalog facts: format, packaging and product code, when recorded. */
 export function releaseFacts(release: WishlistItem["release"]) {
   if (!release) return [];
