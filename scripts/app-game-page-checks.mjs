@@ -348,7 +348,7 @@ try {
   check("each whole and undistorted: shown contained, its proportions the original's (16:9, 8:7 and 6:5 alike)", frames.every((f) => f.fit === "contain" && Math.abs(f.natural - f.recorded) < 0.01) && new Set(frames.map((f) => f.recorded.toFixed(1))).size >= 3, JSON.stringify(frames.map((f) => [f.natural.toFixed(3), f.recorded.toFixed(3)])));
   check("frames of one shape, in a grid of four at 1440", await viewer.$$eval("[data-gallery-item] button", (bs) => { const r = bs.map((b) => b.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.width))).size === 1 && new Set(r.map((x) => Math.round(x.height))).size === 1 && new Set(r.map((x) => Math.round(x.top))).size === 2; }));
   check("no repeated visible \"Screenshot 1, 2, …\" under the thumbnails; each still named for assistive technology", !/Screenshot \d/.test(await viewer.locator("[data-gallery]").innerText()) && (await thumbs.nth(2).getAttribute("aria-label")) === "Screenshot 3, 3 of 8: open larger");
-  check("IGDB credited beside the screenshots, game-level", (await viewer.locator("[data-gallery] [data-igdb-credit]").innerText()).includes("Game screenshots from IGDB.com, not tied to a platform or release"));
+  check("IGDB credited beside the screenshots, game-level", /Game screenshots from IGDB\.com\s*\(opens in a new tab\)\s*, not tied to a platform or release/.test(await viewer.locator("[data-gallery] [data-igdb-credit]").innerText()));
   await thumbs.nth(0).focus();
   await viewer.keyboard.press("Enter");
   const viewerDialog = viewer.getByRole("dialog");

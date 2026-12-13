@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -16,11 +16,29 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 export function DialogContent({ className, children, title, description, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: ReactNode; description?: ReactNode }) {
+  // Radix returns focus to a DialogTrigger. A dialog opened by state has none, so focus would be lost to the
+  // page: what had it is remembered here (with its place, in case it is replaced by what the dialog did).
+  const opener = useRef<{ element: HTMLElement; parent: HTMLElement | null } | null>(null);
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:data-[state=open]:animate-none" />
       <DialogPrimitive.Content
         {...props}
+        onOpenAutoFocus={(event) => {
+          const element = document.activeElement;
+          opener.current = element instanceof HTMLElement && element !== document.body ? { element, parent: element.parentElement } : null;
+          props.onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          props.onCloseAutoFocus?.(event);
+          // Only when focus is nowhere: the caller, or what closed the dialog, may have moved it already.
+          if (event.defaultPrevented || !opener.current || (document.activeElement && document.activeElement !== document.body)) return;
+          const { element, parent } = opener.current;
+          const target = element.isConnected ? element : parent?.isConnected ? parent.querySelector<HTMLElement>("a[href], button:not([disabled])") : null;
+          if (!target) return;
+          event.preventDefault();
+          target.focus({ preventScroll: true });
+        }}
         // Without a description, Radix would warn; one is always given or opted out.
         aria-describedby={description ? undefined : props["aria-describedby"]}
         className={cn(

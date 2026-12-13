@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 import "./game-overview.css";
 
 type Overview = ReturnType<typeof gameOverview>;
-type Row = { label: string; value: ReactNode };
+/** `long`: on the narrowest phones the value takes the card's width, under its label (game-overview.css). */
+type Row = { label: string; value: ReactNode; long?: boolean };
 
 // Game Details 2.0, Phase 2: Overview, the game's information in one place, now that the page has
 // no sidebar. The full description; the game's platforms in the catalog, each with its verified
@@ -76,7 +77,7 @@ function SourceGroup({ id, title, marker, rows, empty, footer, data }: { id: str
       {rows.length ? (
         <dl className="gov-rows">
           {rows.map((row) => (
-            <div key={row.label} className="gov-row">
+            <div key={row.label} className="gov-row" data-long={row.long ? "" : undefined}>
               <dt>{row.label}</dt>
               <dd>{row.value}</dd>
             </div>
@@ -142,6 +143,7 @@ export function OverviewTab({
     aliases.length
       ? {
           label: "Other titles",
+          long: true,
           // Three shown; the rest a disclosure away (Super Mario World has ten).
           value: (
             <>

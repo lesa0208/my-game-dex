@@ -190,6 +190,19 @@
   }
 }
 
+/* The narrowest phones: a narrower label column, and the long lists (other titles, many of them in
+   Japanese) across the card under their label. */
+@media (max-width: 359px) {
+  .gov-row {
+    grid-template-columns: 5.75rem minmax(0, 1fr);
+    gap: 10px;
+  }
+  .gov-row[data-long] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
 .gov-row:last-child {
   border-bottom: 0;
 }
@@ -202,6 +215,8 @@
   min-width: 0;
   color: #fff;
   overflow-wrap: anywhere;
+  /* Japanese titles never start a line with a long-vowel mark or a small kana. */
+  line-break: strict;
   text-wrap: pretty;
 }
 

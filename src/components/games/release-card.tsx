@@ -200,6 +200,7 @@ export function EditionCard({
             <span className="ged-card-name">{region}</span>
           )}
         </Heading>
+        {release.id === current.release ? <p className="sr-only">The edition shown at the top of this page.</p> : null}
         {release.variantName ? (
           <p className="ged-card-variant" data-release-variant="">
             Variant: {release.variantName}

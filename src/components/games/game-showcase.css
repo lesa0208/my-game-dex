@@ -117,6 +117,17 @@
   margin-top: 4px;
 }
 
+/* Phones: no empty line kept for a message that isn't there; My Copy a little clear of the status. */
+@container gs (max-width: 599px) {
+  .gs-actions p[aria-live]:empty {
+    min-height: 0;
+    margin-top: -6px;
+  }
+  .gs-area-copy {
+    margin-top: 12px;
+  }
+}
+
 /* Tablets: the display beside the title and actions, the board across, My Copy under it. */
 @container gs (min-width: 600px) {
   .gs-grid {
@@ -441,8 +452,40 @@
   }
 }
 
+/* The actions fit their own width: Add to Collection, Wishlist and More always 8px apart, none over
+   another. Where the words don't fit, Wishlist keeps its heart and its count; its name (aria-label)
+   is the same. The widths are those of the widest pair: "In your collection" with "Wishlisted 4"
+   (348px), then with "Wishlisted" (326px). */
 .gs-actions {
   min-width: 0;
+  container: act / inline-size;
+}
+
+@container act (max-width: 351px) {
+  .gs-actions [data-wish-choose] [data-wish-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container act (max-width: 325px) {
+  .gs-actions [data-wish-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* The narrowest phones, with a count: the main action's icon gives way, never its words. */
+@container act (max-width: 279px) {
+  .gs-actions div:has(> [data-wish-choose]) > [data-action]:not([data-wish-choose]) > svg {
+    display: none;
+  }
 }
 
 .gs-facts-wrap {
@@ -602,6 +645,24 @@
 .gs-platform-single .gs-platform-icon {
   width: 30px;
   height: 21px;
+}
+.gs-platform-single [data-platform-short] {
+  display: none;
+}
+
+/* Phones narrower than 390px: one line (the short name), the full name for assistive technology. */
+@container gs (max-width: 325px) {
+  .gs-platform-single [data-platform-full] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .gs-platform-single [data-platform-short] {
+    display: inline;
+  }
 }
 
 /* On a phone: the selected platform and the disclosure, which lists every platform; with two
@@ -1037,6 +1098,41 @@
   }
 }
 
+/* The narrowest phones (the panel's content under 266px): Edit and View copy share the panel's whole
+   width under the details, and the link to all copies stays on one line, under the small models. */
+@media (max-width: 639px) {
+  @container own (max-width: 265px) {
+    .gs-own-body {
+      display: contents;
+    }
+    .gs-own-rows {
+      grid-column: 2;
+    }
+    .gs-own-media {
+      grid-row: 1;
+    }
+    .gs-own-note {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+    .gs-own-actions {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      justify-content: stretch;
+    }
+    .gs-own-actions a {
+      min-width: 0;
+    }
+    .gs-own-rest {
+      flex-wrap: wrap;
+    }
+    .gs-own-all {
+      margin-left: -6px;
+      white-space: nowrap;
+    }
+  }
+}
+
 /* --- Preferences ------------------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1064,6 +1160,12 @@
   .gs-platform-pop,
   .gs-own {
     border-color: CanvasText;
+  }
+  .gs-platform-chip,
+  .gs-platform-more,
+  .gs-own {
+    background: Canvas;
+    backdrop-filter: none;
   }
   .gs-platform-chip[data-active] {
     border-width: 2px;

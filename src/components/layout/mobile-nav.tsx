@@ -24,7 +24,7 @@ function MobileNavLinks({ pathname, mobileItems }: { pathname: string | null; mo
                 aria-label={label}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex h-14 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset",
+                  "flex h-14 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors motion-reduce:transition-none outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset",
                   isActive ? "text-foreground" : "text-muted-foreground",
                 )}
               >

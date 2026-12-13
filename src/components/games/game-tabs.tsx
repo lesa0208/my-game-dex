@@ -94,6 +94,19 @@ export function GameTabs({ tabs }: { tabs: GameTab[] }) {
     if (reveal) showPanel(root.current, reveal.id);
   }, [reveal]);
 
+  // V5.7: the chosen tab is in view in its row, also when the address chose it (on a phone "#gallery"
+  // opened with its tab beyond the row's edge). Only the row scrolls, clear of its faded edges.
+  useEffect(() => {
+    const el = list.current;
+    const tab = el?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(value)}"]`);
+    if (!el || !tab) return;
+    const row = el.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    const edge = 48;
+    if (box.left < row.left + edge) el.scrollLeft += box.left - row.left - edge;
+    else if (box.right > row.right - edge) el.scrollLeft += box.right - row.right + edge;
+  }, [value]);
+
   useEffect(() => {
     const el = list.current;
     if (!el) return;

@@ -68,7 +68,7 @@ export function WishTargetFields({
             <label
               key={option.value}
               className={cn(
-                "flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring",
+                "flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition-colors motion-reduce:transition-none has-focus-visible:ring-3 has-focus-visible:ring-ring",
                 level === option.value ? "border-primary/60 bg-primary/10" : "border-white/10 hover:bg-white/[0.03]",
               )}
             >

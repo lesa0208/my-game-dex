@@ -218,7 +218,7 @@ export function ResultActions({
               aria-label={`${wishPanel.covers ? "Wishlisted" : "Wishlist"} ${wishPanel.count}: ${game.title}, ${wishPanel.count} ${wishPanel.count === 1 ? "wish" : "wishes"}${wishPanel.covers ? "" : ", none for what this page shows"}. See your wishlist for this game`}
             >
               <Heart aria-hidden="true" className={cn(wishPanel.covers && "fill-current")} />
-              <span className="max-[359px]:sr-only">{wishPanel.covers ? "Wishlisted" : "Wishlist"}</span>{" "}
+              <span className="max-[359px]:sr-only" data-wish-label="">{wishPanel.covers ? "Wishlisted" : "Wishlist"}</span>{" "}
               <span aria-hidden="true" className="rounded-full bg-white/10 px-1.5 text-xs leading-5 tabular-nums" data-wish-count="">
                 {wishPanel.count}
               </span>
@@ -229,7 +229,7 @@ export function ResultActions({
           <Button asChild variant="secondary" size="lg" className="h-10 text-primary-text" data-action="wish" data-wished="" data-wish-choose="">
             <Link href={`/games/${game.slug}#my-copies`} aria-label={`Wishlisted: ${game.title}, ${wishCount} wishes. Choose which to change or remove`}>
               <Heart aria-hidden="true" className="fill-current" />
-              <span className="max-[359px]:sr-only">Wishlisted</span>
+              <span className="max-[359px]:sr-only" data-wish-label="">Wishlisted</span>
             </Link>
           </Button>
         ) : (wish.status === "saved" || wish.status === "removing") && wish.id && viewer === "ready" ? (
@@ -246,7 +246,7 @@ export function ResultActions({
             data-wished=""
           >
             {wish.status === "removing" ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Heart aria-hidden="true" className="fill-current" />}
-            <span className="max-[359px]:sr-only">Wishlisted</span>
+            <span className="max-[359px]:sr-only" data-wish-label="">Wishlisted</span>
           </Button>
         ) : viewer === "ready" ? (
           <Button
@@ -261,13 +261,13 @@ export function ResultActions({
             data-action="wish"
           >
             {wish.status === "saving" ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Heart aria-hidden="true" />}
-            <span className="max-[359px]:sr-only">Wishlist</span>
+            <span className="max-[359px]:sr-only" data-wish-label="">Wishlist</span>
           </Button>
         ) : viewer === "inactive" ? null : (
           <Button asChild variant="secondary" size="lg" className="h-10" data-action="wish">
             <Link href={viewer === "signed_out" ? back("wish") : welcome} aria-label={`Wishlist: sign in to add ${game.title}`}>
               <Heart aria-hidden="true" />
-              <span className="max-[359px]:sr-only">Wishlist</span>
+              <span className="max-[359px]:sr-only" data-wish-label="">Wishlist</span>
             </Link>
           </Button>
         )}

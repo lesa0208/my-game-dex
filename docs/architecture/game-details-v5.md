@@ -12,11 +12,11 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.5 | My Copies: two isolated prototypes, A (Collector Cards) and B (Collector Shelf), on `/design/my-copies` (see [below](#v55-my-copies-prototypes)) | approved: A, Collector Cards, on desktop, tablet and phone (ea24cb0); B recorded for V6 |
 | V5.5b | Collector Cards integrated in the real My Copies tab (see [below](#v55b-collector-cards)) | approved (3334797); the longer phone section for many copies accepted |
 | V5.6 | Collection and wishlist actions: one action hierarchy across the hero, Editions and My Copies, and a compact Your wishlist section (see [below](#v56-collection-and-wishlist-actions)) | approved (2257eab): the action hierarchy, the ownership and exact-edition distinctions, the compact Your wishlist section, the A2/M2 hero kept |
-| V5.6b | Overview and Gallery presentation: the V5.2 A2 Overview layout integrated, the Gallery aligned (see [below](#v56b-overview-and-gallery)) | awaiting visual review |
-| V5.7 | Responsive and accessibility integration: the open items [below](#open-for-v57) | not started |
+| V5.6b | Overview and Gallery in the approved A2 organization (see [below](#v56b-overview-and-gallery)) | approved (0853b74) |
+| V5.7 | Responsive and accessibility polish, with no new design: every recorded issue resolved (see [below](#v57-responsive-and-accessibility-polish)) | awaiting final review |
 | V5.8 | (to be briefed) | not started |
 
-V5.6b (Overview and Gallery) follows the V5.6 approval and is the last major visual step of V5; V5.7 (responsive and accessibility integration), V5.8 and V6 follow.
+V5.6b was the last major visual step. The visual design is frozen from its approval: V5.7 changes only what the recorded issues and the accessibility audit require. V5.8 and V6 follow.
 
 ## V5.3: the hero
 
@@ -68,9 +68,9 @@ The production tabs keep their behaviour and availability rules (Overview always
 - An edition's approved artwork now shows in the hero, in its own shell.
 - The platform selector's accessibility (above).
 
-### Unknown games (soft 404)
+### Unknown games
 
-An unknown game shows the "Game not found" page with `noindex`, but the response is 200. With Cache Components the layout's static shell is sent before the page decides, so `notFound()` cannot change the status. A real 404 needs the proxy to look the slug up in the catalog before rendering, which would add a catalog read to every game request and has to keep the merged-game and slug-by-id redirects. That is outside V5.3's scope; it is deferred to V5.7.
+Until V5.7 an unknown game showed the "Game not found" page with a 200. It is now a real 404: see [V5.7](#a-real-404-for-a-game-that-isnt-there).
 
 ## V5.4: Editions
 
@@ -117,8 +117,8 @@ The approved compact design changed what some existing assertions read; none was
 
 ### Accessibility notes
 
-- axe finds no violation in normal rendering. Under emulated forced colors axe reports color contrast; see [Forced-colors contrast (open)](#forced-colors-contrast-open). The cards keep a `CanvasText` outline and the pressed chip a `Highlight` border.
-- With reduced motion the Editions controls have no transition. The shared button's own transition is recorded for V5.7.
+- axe finds no violation in normal rendering. Under emulated forced colors axe reports color contrast; the cause is established in [V5.7](#forced-colors). The cards keep a `CanvasText` outline and the pressed chip a `Highlight` border.
+- With reduced motion the Editions controls have no transition. The shared button's own transition is off too since V5.7.
 
 ## V5.5: My Copies prototypes
 
@@ -269,21 +269,67 @@ A link into a tab from the page (the screenshots' "See all", "See editions", the
 
 - `app:game-page-checks`: "the catalog's details and IGDB's side by side" required the two panels' tops to align. In the A2 card they are consecutive groups, so the check now requires the catalog's group followed by IGDB's inside the Game Details card, each under its own heading. Its source headings, notes, credit link, "Show all 4" disclosure and the "no genres outside IGDB's" rule are checked as before.
 
-## Open for V5.7
+## V5.7: responsive and accessibility polish
 
-Carried forward, not addressed in V5.6b:
+No new component, layout or feature. Every change answers a recorded issue or a finding of the final audit.
 
-- The forced-colors findings on the hero, navigation and Explore (see [below](#forced-colors-contrast-open)).
-- A proper HTTP 404 for a nonexistent game (see [above](#unknown-games-soft-404)).
-- The shared button's transitions under reduced motion.
-- My Copy's "View copy" button alignment at 320px.
-- Too little separation between the Wishlist and More controls on some narrow layouts.
-- Too much vertical space between the phone hero's actions, its status lines and the My Copy panel.
-- Long platform names taking too much height at 320px (the hero).
+### A real 404 for a game that isn't there
 
-## Forced-colors contrast (open)
+With Cache Components a page whose parameters aren't known at build time is answered with its static shell first, with a 200, before anything is read. `notFound()`, at any level of the page, comes too late. The proxy therefore decides (`src/proxy.ts`, `src/features/catalog/game-exists.ts`):
 
-Under Playwright's emulated forced colors, axe reports color-contrast on the game page (the hero, Editions) and on Explore. The cause is not established. axe appears to compare the author text color with the forced canvas, but this has not been checked against a real Windows high-contrast theme. The findings are open for investigation in V5.7. The checks stay enabled, and each milestone records the findings with its accessibility results.
+- For a page load of `/games/<slug>` or `/games/<slug>/add`, it asks the catalog the page's own question (`get_release_picker`, as anon, with the publishable key). The same rule decides in both places: a published game, a merged game's address and a link by id are there; an unknown, unpublished, rejected or excluded game isn't. The answer tells a visitor nothing the page doesn't.
+- When there is no game, the response goes on with the status 404. Next would replace that status with its static shell's 200, except for clients it treats as readers of HTML only (`htmlLimitedBots`), which get the page rendered whole. The proxy therefore adds such a token to the user agent the renderer sees, for that one request only. The page is the same "Game not found", inside the app, with one h1, its title and `noindex`.
+- **Cost.** One small indexed call for each page load. The app's own navigations and prefetches (`Sec-Fetch-Dest: empty`) make none. They show the same not-found page, and have no document status to set. Nothing else about caching changes.
+- **Failure.** If the catalog doesn't answer in 2 seconds, or fails, the proxy doesn't say the game is missing: the page renders and reports the problem itself.
+
+This depends on two Next.js behaviours: a static shell overrides the proxy's status, and `htmlLimitedBots` clients skip it. `v5-7/checks.mjs` checks the real status, so an upgrade that changes either is seen at once.
+
+### Forced colors
+
+Every finding was checked against the painted pixels, in both emulated palettes (light and dark).
+
+- **axe's color-contrast findings are a testing limitation.** axe reads `-webkit-text-fill-color` before `color`. In forced colors the browser replaces `color` but reports the author's value for the other, so axe compares a color nobody sees with the theme's canvas. The text as painted is at least 4.5:1 everywhere measured (most of it above 12:1). No axe rule is turned off.
+- **Real defects, found by looking rather than by axe, and fixed** in one block at the end of `globals.css` and in the components' own styles:
+  - The focus ring is a shadow, which forced colors removes, so most controls had no visible focus. They now have a 2px `Highlight` outline.
+  - The current navigation item, the open tab and the edition shown were marked by tint alone. They now use `Highlight`.
+  - The wall's texture stayed dark behind themed text in a light theme. The walls are `Canvas` there, and the system logos keep a dark plate, so their white parts stay visible.
+  - Icons kept their author color; they now follow the text. Open menus have an edge.
+- `forced-color-adjust` is used only on the physical models and logos, which are pictures, never on text.
+- Tested with the browser's forced-colors emulation, not by switching Windows itself to a contrast theme.
+
+### Reduced motion
+
+The shared button, input, dialog overlay, dropdown menu, skeleton, navigation, breadcrumbs and wishlist fields have no transition or animation when reduced motion is asked for. Hover, press, loading and status feedback stay, at once. Nothing on the game page or in Explore's search animates in that mode.
+
+### Narrow widths
+
+| Issue | Now |
+| --- | --- |
+| My Copy's **View copy** crossed the panel's edge at 320px | In the narrow panel Edit and View copy share its width, and **Manage all copies** has its own line |
+| The wishlist button touched or covered **More** | 8px between them at every width. Where a count doesn't fit beside the word, the button shows its icon and the count; its accessible name stays whole |
+| Empty space between the phone hero's actions, its status and My Copy | The empty live region takes no height; 12px above My Copy. It is still announced when it fills |
+| A long platform name took three lines below 390px | One platform with a name over 20 characters shows the catalog's own short name there (SNES); the full name is what a screen reader reads, and shows wherever it fits. Nothing is abbreviated that the catalog doesn't abbreviate |
+| The open tab could be out of view in the tab row | Opening a tab by any way (tap, arrow keys, a link, the address) brings it into view |
+| Overview's labels and values at 320px | A wider label column; other titles take the card's width; Japanese titles break by the strict rule |
+
+### Accessibility audit
+
+- "My Copies" the section and "My Copy" the hero's panel have different names ("My Copies, summary" for the panel with several copies).
+- The edition shown in the hero says so among the cards, for a screen reader and in forced colors, not only by its tint.
+- "Game not found" has an h1, for the game page and its add steps.
+- A dialog opened by a button without a Radix trigger (the quick add) lost the focus to the page when it closed. The shared dialog now returns it to what opened it or, when that was replaced (Add to Collection becomes In your collection), to the control in its place. Focus moved elsewhere on purpose is left alone.
+- The Gallery's IGDB credit says that its link opens in a new tab, as the others do.
+
+### Known and accepted
+
+- React can log its recoverable error #419 in the console when leaving "Game not found": the page's boundary ended in `notFound()`. It did so before V5.7 too, at the same rate, and nothing of it is seen.
+- A missing address with letters outside a–z (no catalog slug has any) makes Next.js log "Unexpected cache miss" on the server. The answer is still the right 404 page.
+
+### Test updates
+
+- The V5.6b check of the Gallery's credit reads the sentence without the new "(opens in a new tab)" of its link. The V5.3 check of an unknown game now requires the 404. The V5.3 and V5.4 reduced-motion checks now cover the shared controls, which they used to list apart. `app:game-page-checks` and `app:igdb-checks` now require the credit with its "(opens in a new tab)".
+
+The V5.1 audit's findings and their final status are in the V5.7 review material.
 
 ## V6 backlog from V5
 
@@ -295,3 +341,6 @@ Accepted at the V5.2b approval and deferred to V6. None blocks V5.
 - The attribution's typography and spacing.
 - Editions: an edition's model 10–15% larger (optional polish, accepted at the V5.4 approval).
 - My Copies: the V5.5 concept B, Collector Shelf (every copy on one continuous shelf, a plate under each), as an optional display mode, especially for collectors with many copies.
+- Overview: larger screenshot thumbnails where the width allows (V5.6b approval).
+- Gallery: a better presentation for a game with one screenshot (V5.6b approval).
+- Overview: further balancing of the two columns when the metadata's length differs much (V5.6b approval).

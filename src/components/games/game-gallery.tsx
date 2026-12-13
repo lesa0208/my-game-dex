@@ -219,6 +219,7 @@ export function GameGallery({ title, items, igdbUrl }: { title: string; items: G
               Game screenshots from{" "}
               <a href={igdbUrl ?? "https://www.igdb.com"} className="underline underline-offset-2 hover:text-foreground" rel="noopener noreferrer" target="_blank">
                 IGDB.com
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
               , not tied to a platform or release.
             </p>

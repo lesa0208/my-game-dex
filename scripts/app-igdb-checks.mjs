@@ -245,7 +245,7 @@ try {
   check("never laid on a cartridge: no label overlay with the cover", (await page.locator('[data-game-image="igdb-cover"]').innerText()).includes("Artwork not available") === false);
   await page.getByRole("tab", { name: /Gallery/ }).click();
   const gallery = await page.locator('[data-panel="gallery"]').innerText();
-  check("the Gallery tab holds IGDB's screenshots, credited", (await page.locator("[data-screenshot=igdb]").count()) === 3 && gallery.includes("Game screenshots from IGDB.com, not tied to a platform or release"), gallery.slice(0, 160));
+  check("the Gallery tab holds IGDB's screenshots, credited", (await page.locator("[data-screenshot=igdb]").count()) === 3 && /Game screenshots from IGDB\.com\s*\(opens in a new tab\)\s*, not tied to a platform or release/.test(gallery), gallery.slice(0, 160));
   // Game Details 2.0, Phase 3: thumbnails and viewer only through the app's route, at a proportional size.
   const thumbSrcs = await page.$$eval("[data-gallery-item] img", (imgs) => imgs.map((i) => i.getAttribute("src")));
   check("its thumbnails come from the app's route at IGDB's proportional size, never the cropped one", JSON.stringify(thumbSrcs) === JSON.stringify(["/media/igdb/720p/sc9102m18a.jpg", "/media/igdb/720p/sc9102bm18a.jpg", "/media/igdb/720p/sc9102cm18a.jpg"]), thumbSrcs.join(","));

@@ -205,6 +205,8 @@ export async function MyCopyPanel({
         <div className="gs-own-head">
           <h2 id="my-copy" className="gs-own-title">
             {count === 1 ? "My Copy" : "My Copies"}
+            {/* The tab's section is "My Copies" too: the two headings (and regions) have names of their own. */}
+            {count === 1 ? null : <span className="sr-only">, summary</span>}
           </h2>
           <span className="gs-own-count" data-owned="">
             {count === 1 ? "Owned: Yes" : `Owned: ${count.toLocaleString("en")} copies`}

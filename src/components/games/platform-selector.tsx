@@ -7,6 +7,9 @@ import { type MenuPlatform, PlatformMenu } from "./platform-menu";
 
 type Platform = { slug: string; name: string; shortName: string };
 
+/** Up to this many characters a platform's name takes at most two lines beside the model at 320px. */
+const LONG_NAME = 20;
+
 /** The page's address on a platform: the game page's own parameter, no release (UX-2). */
 export function platformHref(slug: string, platform: string) {
   return `/games/${slug}?platform=${encodeURIComponent(platform)}`;
@@ -40,7 +43,18 @@ export function PlatformSelector({
     return current ? (
       <p className="gs-platform-single" data-platform-label="">
         {kind ? <ConsoleArt kind={kind} sizes="48px" className="gs-platform-icon" /> : null}
-        {current.name}
+        {/* On the narrowest phones a long name ("Super Nintendo Entertainment System") would take three lines
+            beside the model: the catalog's short name shows there (as on the chips), the full name still read. */}
+        {current.name.length <= LONG_NAME ? (
+          current.name
+        ) : (
+          <>
+            <span data-platform-full="">{current.name}</span>
+            <span aria-hidden="true" data-platform-short="" title={current.name}>
+              {current.shortName}
+            </span>
+          </>
+        )}
       </p>
     ) : null;
   }

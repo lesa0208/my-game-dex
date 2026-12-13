@@ -557,6 +557,7 @@
   .ged-chip {
     border: 1px solid CanvasText;
   }
+  .ged-card[data-current-release],
   .ged-chip[aria-pressed="true"] {
     border: 2px solid Highlight;
   }
