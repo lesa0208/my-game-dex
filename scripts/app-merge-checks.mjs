@@ -231,7 +231,14 @@ try {
   const hidden = await new Browser().get(`/games/starfall-odyssey?release=${submitted.release_id}`);
   const unknown = await new Browser().get(`/games/starfall-odyssey?release=${uuidv7()}`);
   check("a link to the merged submission doesn't redirect", hidden.response.status === 200 && unknown.response.status === 200 && !redirectsTo(hidden));
-  check("and the page is the same as for an id that doesn't exist", visible(hidden.html) === visible(unknown.html));
+  // V5.3 gave the page the game's own title, read from the catalog: on the first request after the cache is
+  // cleared it streams later in the HTML. So that first pair is compared without the title (which the next
+  // check compares), and a second pair, both read from the cache, is compared whole.
+  const untitled = (html) => visible(html.replace(/<title>[^<]*<\/title>/g, " "));
+  check("and the page is the same as for an id that doesn't exist", untitled(hidden.html) === untitled(unknown.html));
+  const hiddenAgain = await new Browser().get(`/games/starfall-odyssey?release=${submitted.release_id}`);
+  const unknownAgain = await new Browser().get(`/games/starfall-odyssey?release=${uuidv7()}`);
+  check("and word for word, in the same order, when asked again", hiddenAgain.response.status === 200 && unknownAgain.response.status === 200 && visible(hiddenAgain.html) === visible(unknownAgain.html));
   const titleOf = (html) => /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? null;
   check("with the same page title", titleOf(hidden.html) === titleOf(unknown.html));
   check("and nothing of the submission anywhere in the response, scripts and metadata included",

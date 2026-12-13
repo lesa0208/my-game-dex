@@ -13,8 +13,10 @@ V5 redesigns the game page (`/games/<slug>`) as a collector's showcase. It build
 | V5.5b | Collector Cards integrated in the real My Copies tab (see [below](#v55b-collector-cards)) | approved (3334797); the longer phone section for many copies accepted |
 | V5.6 | Collection and wishlist actions: one action hierarchy across the hero, Editions and My Copies, and a compact Your wishlist section (see [below](#v56-collection-and-wishlist-actions)) | approved (2257eab): the action hierarchy, the ownership and exact-edition distinctions, the compact Your wishlist section, the A2/M2 hero kept |
 | V5.6b | Overview and Gallery in the approved A2 organization (see [below](#v56b-overview-and-gallery)) | approved (0853b74) |
-| V5.7 | Responsive and accessibility polish, with no new design: every recorded issue resolved (see [below](#v57-responsive-and-accessibility-polish)) | awaiting final review |
-| V5.8 | (to be briefed) | not started |
+| V5.7 | Responsive and accessibility polish, with no new design: every recorded issue resolved (see [below](#v57-responsive-and-accessibility-polish)) | approved (b9ec558) |
+| V5.8 | Final integration audit and release readiness, no redesign (see [below](#v58-final-integration-audit)) | awaiting release approval |
+
+**Design freeze.** With V5.7's approval the A2 hero (desktop and tablet) and the M2 hero (phone), the Editions, My Copies, Overview and Gallery layouts are frozen for V5. Further visual changes go to the [V6 backlog](#v6-backlog-from-v5).
 
 V5.6b was the last major visual step. The visual design is frozen from its approval: V5.7 changes only what the recorded issues and the accessibility audit require. V5.8 and V6 follow.
 
@@ -331,6 +333,34 @@ The shared button, input, dialog overlay, dropdown menu, skeleton, navigation, b
 
 The V5.1 audit's findings and their final status are in the V5.7 review material.
 
+## V5.8: final integration audit
+
+The whole branch was audited against its base, V4 (`b2e82d6`), and tested on scratch only. No layout, rule or flow changed.
+
+- **Scope.** No migration, SQL, dependency, configuration or CI change. No server action and no read of a collector's data changed: the hero, My Copies and Your wishlist use the existing session reads. The one new read is the proxy's public catalog question ([above](#a-real-404-for-a-game-that-isnt-there)).
+- **Prototypes.** `/design/game-details` and `/design/my-copies` name scratch fixture ids in their example lists. They hold no data or artwork, nothing outside `/design` imports them, and the proxy answers 404 for them without sample data. TEST LABEL images exist only in scratch review material, read only with `MGD_STACK=scratch` and `MGD_LABEL_FIXTURES`.
+- **Journeys.** Explore, My Collection, the shelves, and the wishlist's shelf and list all reach the game page and return. A collector's whole cycle (quick add, step by step, another copy, edit, view, remove; four independent wishes, one edited, two removed one by one) was compared with the database after every step, for the platform page and each of four editions: the hero, Editions, My Copies and Your wishlist always agreed, and the collector's other games and wishes never changed.
+- **One fix.** An edition's approved photo credit now says that its source link opens a new tab. No photo is registered today, so no page shows it yet.
+- **One changed check.** `app-merge-checks.mjs` is outside the V5 regression and failed here. It requires a link to a merged submission to look exactly like a link to an id that doesn't exist. V5.3's real page title is read from the catalog, so on the first request after the cache is cleared it streams later in the HTML, whichever of the two links is asked first. The words and the title are the same, so nothing about the submission shows. The check now compares that first pair without the title (compared on its own, as before) and a second pair word for word.
+
+### Not verified by hand
+
+These stay open. Nothing in V5 claims them as done:
+
+- a real Windows contrast theme (the browser's emulation was used, in a light and a dark palette);
+- a screen reader (names, roles, reading order, live regions and focus were checked in the page and by keyboard).
+
+### Found, not caused by V5
+
+| Finding | Effect | Class |
+| --- | --- | --- |
+| React's recoverable error #419 in the console when leaving "Game not found" | None observed: in every run the navigation arrived without a reload, the next pages worked, the session and the data were unchanged | Existing, accepted |
+| A closed `/sign-up` answers 500 when the server is bound to a loopback address other than localhost | The page is closed either way, but the status is wrong | **Required before public hosting**, outside V5 |
+| After a visitor presses Add to Collection or Wishlist and signs in, they return to the right page, platform and edition, but the dialog doesn't open by itself. The kept page starts with the signed-out state. It opens after a refresh or a second press. The same in V4, on the game page and in Explore | One more press. Nothing is lost or added | Existing, a small follow-up |
+| Explore's cover-art credit opens IGDB.com in a new tab without saying so | Minor, for screen readers | Existing, a small follow-up |
+| `batches:test` fails one check: the admin's list of distribution formats (`features/batches/form.ts`) lacks the formats ACP-2 added to the importer, such as HuCard and Nintendo Game Card. CI doesn't run this test | The admin's review-batch pages don't know the new formats | Existing since ACP-2, a follow-up; also add the test to CI |
+| `app:publication-checks` fails one check: it expects "No verified physical release recorded yet" on the page of a game without editions. UX-2 removed the Editions tab there on purpose, and `app:catalog-identity-checks` requires its absence | The check is out of date, and so are two admin texts that promise the sentence | Existing since UX-2, a follow-up |
+
 ## V6 backlog from V5
 
 Accepted at the V5.2b approval and deferred to V6. None blocks V5.
@@ -340,6 +370,8 @@ Accepted at the V5.2b approval and deferred to V6. None blocks V5.
 - The scale of the model in the My Copy panel.
 - The attribution's typography and spacing.
 - Editions: an edition's model 10–15% larger (optional polish, accepted at the V5.4 approval).
+- The balance of the artwork and the model on a phone.
+- The tab row on a phone: a clearer sign that more tabs lie beyond its edge.
 - My Copies: the V5.5 concept B, Collector Shelf (every copy on one continuous shelf, a plate under each), as an optional display mode, especially for collectors with many copies.
 - Overview: larger screenshot thumbnails where the width allows (V5.6b approval).
 - Gallery: a better presentation for a game with one screenshot (V5.6b approval).

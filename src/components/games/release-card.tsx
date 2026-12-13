@@ -94,6 +94,7 @@ function PhotoCredit({ image }: { image: GameImage }) {
       {image.source.url ? (
         <a href={image.source.url} className="underline underline-offset-2 hover:text-foreground" rel="noopener noreferrer" target="_blank">
           {image.source.name}
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       ) : (
         image.source.name
